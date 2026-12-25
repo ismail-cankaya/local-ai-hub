@@ -111,7 +111,7 @@ main.home { justify-content: center; padding-bottom: 14vh; }
 .choices { display: grid; gap: 0.7rem; margin: 0; padding: 0; border: 0; }
 .choices legend { margin-bottom: 0.6rem; padding: 0; }
 .fields .choices label { display: flex; align-items: baseline; gap: 0.6rem; font-weight: 400; }
-.fields .choices input { flex: none; width: auto; margin: 0; accent-color: var(--turquoise); }
+.fields .choices input[type] { flex: none; width: auto; margin: 0; accent-color: var(--turquoise); }
 .sources a { font-size: 0.875rem; color: var(--turquoise); }
 .app.with-panel { grid-template-columns: 17rem minmax(0, 1fr) minmax(0, 1fr); }
 .panel { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; min-height: 0; padding: 1.25rem; overflow: hidden; background: var(--glaze); border-left: 1px solid var(--line); }
@@ -299,3 +299,11 @@ progress { display: block; width: 100%; height: 0.5rem; margin-block: 0.5rem; ac
 .picture.blank { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem; padding: 1rem; text-align: center; font-size: 0.9rem; }
 .picture.blank progress { width: 80%; }
 .picture-detail img { display: block; max-width: 100%; height: auto; max-height: 70vh; width: auto; margin: 0.75rem 0; border-radius: 10px; }
+.canvas { position: relative; width: 100%; }
+.canvas :is(img, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 10px; }
+.canvas canvas { opacity: 0.55; cursor: crosshair; touch-action: none; }
+.picture-editor > .quiet { justify-self: start; }
+.picture-editor .actions label { display: flex; align-items: center; gap: 0.6rem; }
+.upload { position: relative; display: inline-block; cursor: pointer; }
+.upload input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.upload:focus-within { outline: 2px solid var(--turquoise); outline-offset: 2px; }

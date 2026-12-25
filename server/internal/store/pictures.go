@@ -14,6 +14,8 @@ const StatusQueued = "queued"
 type Picture struct {
 	ID         string `json:"id"`
 	Status     string `json:"status"`
+	Kind       string `json:"kind"`
+	SourceID   string `json:"sourceId,omitempty"` // düzenlenen görsel
 	Prompt     string `json:"prompt"`
 	Model      string `json:"model"`
 	Width      int    `json:"width"`
@@ -25,10 +27,10 @@ type Picture struct {
 	CreatedAt  int64  `json:"createdAt"`
 }
 
-const pictureColumns = `id, status, prompt, model, width, height, seed, COALESCE(image_id, ''), error_code, duration_ms, created_at`
+const pictureColumns = `id, status, prompt, model, width, height, seed, COALESCE(image_id, ''), error_code, duration_ms, created_at, kind, COALESCE(source_id, '')`
 
 func scanPicture(row interface{ Scan(...any) error }) (p Picture, err error) {
-	err = row.Scan(&p.ID, &p.Status, &p.Prompt, &p.Model, &p.Width, &p.Height, &p.Seed, &p.ImageID, &p.ErrorCode, &p.DurationMS, &p.CreatedAt)
+	err = row.Scan(&p.ID, &p.Status, &p.Prompt, &p.Model, &p.Width, &p.Height, &p.Seed, &p.ImageID, &p.ErrorCode, &p.DurationMS, &p.CreatedAt, &p.Kind, &p.SourceID)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound
 	}
@@ -37,9 +39,12 @@ func scanPicture(row interface{ Scan(...any) error }) (p Picture, err error) {
 
 // AddPicture görseli sıraya yazar.
 func (s *Store) AddPicture(ctx context.Context, userID string, p Picture) (Picture, error) {
+	if p.Kind == "" {
+		p.Kind = "create"
+	}
 	p.ID, p.Status, p.CreatedAt = rand.Text(), StatusQueued, now()
-	_, err := s.db.ExecContext(ctx, `INSERT INTO pictures (id, user_id, status, prompt, model, width, height, seed, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		p.ID, userID, p.Status, p.Prompt, p.Model, p.Width, p.Height, p.Seed, p.CreatedAt)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO pictures (id, user_id, status, prompt, model, width, height, seed, created_at, kind, source_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''))`,
+		p.ID, userID, p.Status, p.Prompt, p.Model, p.Width, p.Height, p.Seed, p.CreatedAt, p.Kind, p.SourceID)
 	return p, err
 }
 
@@ -80,15 +85,15 @@ func (s *Store) FinishPicture(ctx context.Context, userID, id, status, errorCode
 				return err
 			}
 		}
-		return oneRow(tx.ExecContext(ctx, `UPDATE pictures SET status = ?, error_code = ?, duration_ms = ?, image_id = ? WHERE id = ? AND user_id = ?`, status, errorCode, took.Milliseconds(), image, id, userID))
+		return oneRow(tx.ExecContext(ctx, `UPDATE pictures SET status = ?, error_code = ?, duration_ms = ?, image_id = ?, width = ?, height = ? WHERE id = ? AND user_id = ?`, status, errorCode, took.Milliseconds(), image, width, height, id, userID))
 	})
 }
 
-// DeletePicture kaydı ve başka yerde kullanılmıyorsa görselini siler.
+// DeletePicture kaydı siler; sonucu ve kaynağı da başka yerde kullanılmıyorsa gider.
 func (s *Store) DeletePicture(ctx context.Context, userID, id string) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
-		var image string
-		err := tx.QueryRowContext(ctx, `SELECT COALESCE(image_id, '') FROM pictures WHERE id = ? AND user_id = ?`, id, userID).Scan(&image)
+		var image, source string
+		err := tx.QueryRowContext(ctx, `SELECT COALESCE(image_id, ''), COALESCE(source_id, '') FROM pictures WHERE id = ? AND user_id = ?`, id, userID).Scan(&image, &source)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -98,7 +103,7 @@ func (s *Store) DeletePicture(ctx context.Context, userID, id string) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM pictures WHERE id = ?`, id); err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `DELETE FROM images WHERE id = ? AND `+unusedImage, image)
+		_, err = tx.ExecContext(ctx, `DELETE FROM images WHERE id IN (?, ?) AND `+unusedImage, image, source)
 		return err
 	})
 }

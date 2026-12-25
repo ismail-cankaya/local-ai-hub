@@ -31,7 +31,7 @@ func (s *Store) ReadImage(ctx context.Context, userID, id string) (mime string, 
 	return mime, data, err
 }
 
-const unusedImage = `id NOT IN (SELECT image_id FROM message_images) AND id NOT IN (SELECT image_id FROM pictures WHERE image_id IS NOT NULL)`
+const unusedImage = `id NOT IN (SELECT image_id FROM message_images) AND id NOT IN (SELECT image_id FROM pictures WHERE image_id IS NOT NULL) AND id NOT IN (SELECT source_id FROM pictures WHERE source_id IS NOT NULL)`
 
 // PruneImages verilen andan önce yüklenip hiçbir mesajda ve galeride kullanılmayan görselleri siler.
 func (s *Store) PruneImages(ctx context.Context, before time.Time) error {

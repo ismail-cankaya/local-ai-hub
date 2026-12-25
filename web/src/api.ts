@@ -259,7 +259,7 @@ export const imageUrl = (image: Image) => `/api/v1/images/${image.id}`
 /** Servis bu cihazı artık tanımadığında yayımlanır. */
 export const UNPAIRED = 'hub:unpaired'
 
-export type HelperKind = 'speech-program' | 'speech-model' | 'voice-program' | 'voice' | 'image-program' | 'image-model'
+export type HelperKind = 'speech-program' | 'speech-model' | 'voice-program' | 'voice' | 'image-program' | 'image-model' | 'image-upscaler'
 
 export interface PictureSettings {
   prompt: string
@@ -270,8 +270,19 @@ export interface PictureSettings {
   seed: number
 }
 
+export interface PictureEdit {
+  kind: 'edit' | 'upscale'
+  source: string
+  prompt?: string
+  /** Beyaz yerleri değişecek PNG, base64. */
+  mask?: string
+}
+
 export interface Picture extends PictureSettings {
   id: string
+  kind: 'create' | 'edit' | 'upscale'
+  /** Düzenlenen görsel. */
+  sourceId?: string
   status: Status | 'queued'
   imageId?: string
   errorCode?: string
@@ -282,7 +293,7 @@ export interface Picture extends PictureSettings {
 }
 
 export interface Helpers {
-  items: { id: 'whisper' | 'whisper-turbo' | 'whisper-medium' | 'whisper-small' | 'sherpa' | 'voice-fettah' | 'voice-fahrettin' | 'voice-dfki' | 'sd' | 'flux2-klein' | 'z-image'; kind: HelperKind; sizeBytes: number; installed: boolean }[]
+  items: { id: 'whisper' | 'whisper-turbo' | 'whisper-medium' | 'whisper-small' | 'sherpa' | 'voice-fettah' | 'voice-fahrettin' | 'voice-dfki' | 'sd' | 'flux2-klein' | 'z-image' | 'upscaler'; kind: HelperKind; sizeBytes: number; installed: boolean }[]
   downloads: Download[]
 }
 
@@ -362,8 +373,8 @@ export const api = {
   transcribe: (wav: Blob) => request<{ text: string }>('/speech/transcribe', wav).then((r) => r.text),
   recordSentence: (n: number, wav: Blob) => request<Speech>(`/speech/test/${n}`, wav),
   measureSpeech: (model: string) => request<Speech>('/speech/test', { model }),
-  pictures: (before?: number) => request<{ models: string[]; pictures: Picture[]; more: boolean }>(`/pictures${before ? `?before=${before}` : ''}`),
-  startPicture: (settings: PictureSettings) => request<unknown>('/pictures', settings),
+  pictures: (before?: number) => request<{ models: string[]; canEdit: boolean; canUpscale: boolean; pictures: Picture[]; more: boolean }>(`/pictures${before ? `?before=${before}` : ''}`),
+  startPicture: (settings: PictureSettings | PictureEdit) => request<unknown>('/pictures', settings),
   cancelPicture: (id: string) => request<unknown>(`/pictures/${id}/cancel`, {}),
   deletePicture: (id: string) => request<unknown>(`/pictures/${id}`, {}, 'DELETE'),
   voice: () => request<Voice>('/voice'),

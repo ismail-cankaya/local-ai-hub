@@ -3,10 +3,11 @@ package api
 import (
 	"bytes"
 	"image"
-	"image/color"
 	"image/jpeg"
 	"net/http"
 	"strconv"
+
+	"golang.org/x/image/draw"
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/paint"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
@@ -36,12 +37,12 @@ func (s *server) listPictures(w http.ResponseWriter, r *http.Request) {
 		step, steps := s.Paint.Progress(p.ID)
 		items = append(items, pictureItem{p, step, steps})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"models": s.Paint.Models(), "pictures": items, "more": more})
+	writeJSON(w, http.StatusOK, map[string]any{"models": s.Paint.Models(), "canEdit": s.Paint.Can(paint.KindEdit), "canUpscale": s.Paint.Can(paint.KindUpscale), "pictures": items, "more": more})
 }
 
 func (s *server) startPicture(w http.ResponseWriter, r *http.Request) {
 	var in paint.Request
-	if !readJSON(w, r, &in) {
+	if !readJSONUpTo(w, r, &in, maxImageBytes) { // seçim PNG'si de gelir
 		return
 	}
 	p, err := s.Paint.Start(r.Context(), store.LocalUserID, in)
@@ -83,30 +84,11 @@ func (s *server) thumbnail(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "image/jpeg")
 	w.Header().Set("Cache-Control", "private, max-age=86400, immutable")
-	_ = jpeg.Encode(w, shrink(src, thumbSide), &jpeg.Options{Quality: 85})
-}
-
-// shrink uzun kenarı side'a indirir; her nokta karşılığı olan alanın ortalamasıdır.
-func shrink(src image.Image, side int) image.Image {
 	b := src.Bounds()
-	long := max(b.Dx(), b.Dy())
-	if long <= side {
-		return src
+	if long := max(b.Dx(), b.Dy()); long > thumbSide {
+		small := image.NewRGBA(image.Rect(0, 0, max(1, b.Dx()*thumbSide/long), max(1, b.Dy()*thumbSide/long)))
+		draw.BiLinear.Scale(small, small.Bounds(), src, b, draw.Src, nil)
+		src = small
 	}
-	w, h := max(1, b.Dx()*side/long), max(1, b.Dy()*side/long)
-	out := image.NewRGBA(image.Rect(0, 0, w, h))
-	for y := range h {
-		top, bottom := b.Min.Y+y*b.Dy()/h, b.Min.Y+(y+1)*b.Dy()/h
-		for x := range w {
-			var red, green, blue, n uint32
-			for sy := top; sy < bottom; sy++ {
-				for sx := b.Min.X + x*b.Dx()/w; sx < b.Min.X+(x+1)*b.Dx()/w; sx++ {
-					r, g, b, _ := src.At(sx, sy).RGBA()
-					red, green, blue, n = red+r>>8, green+g>>8, blue+b>>8, n+1
-				}
-			}
-			out.SetRGBA(x, y, color.RGBA{uint8(red / n), uint8(green / n), uint8(blue / n), 255})
-		}
-	}
-	return out
+	_ = jpeg.Encode(w, src, &jpeg.Options{Quality: 85})
 }

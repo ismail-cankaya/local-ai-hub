@@ -39,6 +39,13 @@ func TestMain(m *testing.M) {
 		fmt.Println("vk::Device::allocateMemory: ErrorOutOfDeviceMemory")
 		os.Exit(1)
 	}
+	if value(os.Args, "-M") == "upscale" {
+		f, _ := os.Open(value(os.Args, "-i"))
+		img, _ := png.Decode(f)
+		data, _ := encode(resize(img, 4*img.Bounds().Dx(), 4*img.Bounds().Dy()))
+		_ = os.WriteFile(value(os.Args, "-o"), data, 0o600)
+		return
+	}
 	prompt, _ := os.ReadFile(value(os.Args, "--prompt-file"))
 	w, _ := strconv.Atoi(value(os.Args, "-W"))
 	h, _ := strconv.Atoi(value(os.Args, "-H"))

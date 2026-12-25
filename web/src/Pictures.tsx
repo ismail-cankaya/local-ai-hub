@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { api, codeOf, type Picture, type PictureSettings } from './api'
+import { api, ApiError, codeOf, type Picture, type PictureSettings } from './api'
 import { HelperList, useHelpers } from './Helpers'
 import { errorText, t } from './i18n'
+import { shrink } from './image'
+import { PictureEditor } from './PictureEditor'
 
 const shapes = {
   square: [1024, 1024],
@@ -11,11 +13,13 @@ const shapes = {
 } as const
 type Shape = keyof typeof shapes
 
+const label = (p: Picture) => p.prompt || t('edit.upscaled')
 const pending = (p: Picture) => p.status === 'queued' || p.status === 'running'
 
 /** Galeri; süren iş varken saniyede bir okunur. */
 function usePictures() {
   const [models, setModels] = useState<string[] | null>(null)
+  const [can, setCan] = useState({ edit: false, upscale: false })
   const [pictures, setPictures] = useState<Picture[]>([])
   const [more, setMore] = useState(false)
   const paged = useRef(false) // eski sayfalar açıldı
@@ -23,6 +27,7 @@ function usePictures() {
   const load = useCallback(async () => {
     const page = await api.pictures()
     setModels(page.models)
+    setCan({ edit: page.canEdit, upscale: page.canUpscale })
     // Açılmış eski sayfalar yerinde kalır.
     const oldest = page.pictures.at(-1)?.createdAt ?? 0
     setPictures((old) => [...page.pictures, ...(page.more ? old.filter((p) => p.createdAt < oldest) : [])])
@@ -40,14 +45,15 @@ function usePictures() {
     setPictures((old) => [...old, ...page.pictures])
     setMore(page.more)
   }
-  return { models, pictures, more, load, loadMore }
+  return { models, can, pictures, more, load, loadMore }
 }
 
 export function PicturesPage() {
-  const { models, pictures, more, load, loadMore } = usePictures()
+  const { models, can, pictures, more, load, loadMore } = usePictures()
   const helpers = useHelpers(useCallback(() => void load().catch(() => undefined), [load]))
   const [failure, setFailure] = useState<string | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
+  const [editing, setEditing] = useState<{ imageId: string; width: number; height: number; prompt?: string } | null>(null)
   const [settings, setSettings] = useState<PictureSettings>({ prompt: '', model: '', width: 1024, height: 1024, seed: 0 })
   const attempt = async (action: () => Promise<unknown>) => {
     setFailure(null)
@@ -68,28 +74,51 @@ export function PicturesPage() {
         <h1>{t('pictures.title')}</h1>
         <p className="lead">{t('pictures.lead')}</p>
         {failure && <p className="warning" role="alert">{errorText(failure)}</p>}
-        {open ? (
+        {editing ? (
+          <PictureEditor
+            source={editing}
+            prompt={editing.prompt}
+            onBack={() => setEditing(null)}
+            onSubmit={async (edit) => { if (await attempt(() => api.startPicture(edit))) { setEditing(null); setOpenId(null) } }}
+          />
+        ) : open ? (
           <Detail
+            key={open.id}
             picture={open}
+            onEdit={can.edit ? () => setEditing({ imageId: open.imageId!, width: open.width, height: open.height }) : undefined}
+            onUpscale={can.upscale && Math.max(open.width, open.height) <= 2048 ? async () => { if (await attempt(() => api.startPicture({ kind: 'upscale', source: open.imageId! }))) setOpenId(null) } : undefined}
             onBack={() => setOpenId(null)}
-            onReuse={() => { setSettings({ prompt: open.prompt, model: open.model, width: open.width, height: open.height, seed: open.seed }); setOpenId(null) }}
+            onReuse={open.kind === 'upscale' ? undefined : () => { if (open.kind === 'edit') return setEditing({ imageId: open.sourceId!, width: open.width, height: open.height, prompt: open.prompt }); setSettings({ prompt: open.prompt, model: open.model, width: open.width, height: open.height, seed: open.seed }); setOpenId(null) }}
             onDelete={async () => { if (await attempt(() => api.deletePicture(open.id))) setOpenId(null) }}
           />
         ) : (
           <>
             {ready && <Form settings={settings} onSettings={setSettings} models={models!} onSubmit={() => attempt(() => api.startPicture(settings))} />}
+            {can.edit && (
+              <label className="upload quiet">{t('edit.upload')}
+                <input type="file" accept="image/*" onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  e.target.value = ''
+                  if (file) void attempt(async () => {
+                    const data = await shrink(file).catch(() => { throw new ApiError('bad_image') })
+                    const image = await api.addImage(data)
+                    setEditing({ imageId: image.id, width: image.width, height: image.height })
+                  })
+                }} />
+              </label>
+            )}
             {pictures.length > 0 && (
               <ul className="gallery" aria-label={t('pictures.gallery')}>
                 {pictures.map((p) => (
                   <li key={p.id}>
                     {p.imageId ? (
-                      <button type="button" className="picture" aria-label={t('pictures.open', { prompt: p.prompt })} onClick={() => setOpenId(p.id)}>
+                      <button type="button" className="picture" aria-label={t('pictures.open', { prompt: label(p) })} onClick={() => setOpenId(p.id)}>
                         <img src={`/api/v1/images/${p.imageId}/thumbnail`} alt="" width={p.width} height={p.height} loading="lazy" />
                       </button>
                     ) : (
                       <Waiting picture={p} ahead={pictures.filter((x) => pending(x) && x.createdAt < p.createdAt).length} attempt={attempt} />
                     )}
-                    <p title={p.prompt}>{p.prompt}</p>
+                    <p title={label(p)}>{label(p)}</p>
                   </li>
                 ))}
               </ul>
@@ -98,7 +127,7 @@ export function PicturesPage() {
             <section>
               <h2>{t('pictures.setup')}</h2>
               <p>{t(ready ? 'pictures.on' : 'pictures.off')}</p>
-              <HelperList kinds={['image-program', 'image-model']} state={helpers} onChanged={() => void load().catch(() => undefined)} />
+              <HelperList kinds={['image-program', 'image-model', 'image-upscaler']} state={helpers} onChanged={() => void load().catch(() => undefined)} />
             </section>
           </>
         )}
@@ -163,17 +192,21 @@ function Waiting({ picture: p, ahead, attempt }: { picture: Picture; ahead: numb
   )
 }
 
-function Detail({ picture: p, onBack, onReuse, onDelete }: { picture: Picture; onBack: () => void; onReuse: () => void; onDelete: () => void }) {
+function Detail({ picture: p, onBack, onReuse, onEdit, onUpscale, onDelete }: { picture: Picture; onBack: () => void; onReuse?: () => void; onEdit?: () => void; onUpscale?: () => void; onDelete: () => void }) {
+  const [original, setOriginal] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const src = `/api/v1/images/${p.imageId}`
   return (
     <article className="picture-detail">
       <button type="button" className="quiet" onClick={onBack}>{t('pictures.back')}</button>
-      <img src={src} alt={p.prompt} width={p.width} height={p.height} />
-      <p>{p.prompt}</p>
-      <p className="fit">{t('pictures.made', { model: t(`helper.${p.model as 'z-image'}`), width: p.width, height: p.height, seed: p.seed, seconds: Math.round((p.durationMs ?? 0) / 1000) })}</p>
+      <img src={original ? `/api/v1/images/${p.sourceId}` : src} alt={original ? t('edit.source') : label(p)} width={p.width} height={p.height} />
+      <p>{label(p)}</p>
+      <p className="fit">{t(p.kind === 'upscale' ? 'edit.made' : 'pictures.made', { model: t(`helper.${p.model as 'z-image'}`), width: p.width, height: p.height, seed: p.seed, seconds: Math.round((p.durationMs ?? 0) / 1000) })}</p>
       <div className="actions">
-        <button type="button" className="send" onClick={onReuse}>{t('pictures.reuse')}</button>
+        {onEdit && <button type="button" className="send" onClick={onEdit}>{t('edit.open')}</button>}
+        {p.sourceId && <button type="button" className="quiet" aria-pressed={original} onClick={() => setOriginal(!original)}>{t(original ? 'edit.showResult' : 'edit.showSource')}</button>}
+        {onUpscale && <button type="button" className="quiet" onClick={onUpscale}>{t('edit.upscale')}</button>}
+        {onReuse && <button type="button" className="quiet" onClick={onReuse}>{t('pictures.reuse')}</button>}
         <a className="quiet" href={src} download={`${p.id}.png`}>{t('pictures.save')}</a>
         {confirming ? (
           <>
