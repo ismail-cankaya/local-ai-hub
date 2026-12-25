@@ -56,4 +56,14 @@ type PullProgress struct {
 type ModelStore interface {
 	Pull(ctx context.Context, name string, onProgress func(PullProgress)) error
 	Delete(ctx context.Context, name string) error
+	Loaded(ctx context.Context) ([]LoadedModel, error)
+	Load(ctx context.Context, name string, contextTokens int) error
+	Unload(ctx context.Context, name string) error
+}
+
+// LoadedModel bellekte duran modeldir; OnGPU kartta duran bayt sayısıdır.
+type LoadedModel struct {
+	Name  string `json:"name"`
+	Size  int64  `json:"size"`
+	OnGPU int64  `json:"onGpu"`
 }

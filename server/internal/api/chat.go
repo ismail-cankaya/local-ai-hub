@@ -134,7 +134,7 @@ func (s *server) streamRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer sub.Close()
-	if event("snapshot", map[string]string{"content": sub.Snapshot}) != nil {
+	if event("snapshot", map[string]any{"content": sub.Snapshot, "queued": sub.Queued}) != nil {
 		return
 	}
 	beat := time.NewTicker(15 * time.Second)
@@ -154,6 +154,12 @@ func (s *server) streamRun(w http.ResponseWriter, r *http.Request) {
 			if ev.Done {
 				_ = event("done", done{ev.Status, ev.ErrorCode})
 				return
+			}
+			if ev.Text == "" {
+				if event("state", map[string]bool{"queued": ev.Queued}) != nil {
+					return
+				}
+				continue
 			}
 			if event("delta", map[string]string{"text": ev.Text}) != nil {
 				return

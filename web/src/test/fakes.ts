@@ -30,6 +30,7 @@ export class FakeServer {
     disk: { path: 'C:\\m', free: 50 * 2 ** 30, total: 500 * 2 ** 30 },
     limits: { gpu: 5.3 * 2 ** 30, any: 19 * 2 ** 30 },
     onBattery: true,
+    loaded: [],
   }
   calls: string[] = []
   nextError: { status: number; code: string } | null = null
@@ -53,6 +54,14 @@ export class FakeServer {
   private handle(method: string, path: string, body: { content?: string; model?: string; name?: string }): [number, unknown] {
     if (path === '/health') return [200, { status: 'ok', version: 't', engine: this.engine }]
     if (path === '/system/resources') return [200, this.resources]
+    if (path === '/system/release-gpu') {
+      this.resources = { ...this.resources, loaded: [] }
+      return [200, { ok: true }]
+    }
+    if (path === '/models/load') {
+      this.resources = { ...this.resources, loaded: [{ name: body.model ?? '', size: 4, onGpu: 3 }] }
+      return [200, { ok: true }]
+    }
     if (path === '/downloads') return [200, { downloads: this.downloads }]
     if (path === '/models' && method === 'GET') {
       return this.engine.ok

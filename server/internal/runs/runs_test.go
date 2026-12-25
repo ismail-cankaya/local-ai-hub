@@ -230,3 +230,46 @@ func TestEngineReceivesHistory(t *testing.T) {
 		t.Fatalf("%+v", e.last)
 	}
 }
+
+func TestSecondChatWaitsForGPU(t *testing.T) {
+	m, s, e, first := setup(t)
+	c, err := s.CreateChat(ctx, store.LocalUserID, "m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := send(t, m, first, "bir")
+	e.parts <- "a" // ilk üretim kartı aldı
+	b := send(t, m, c.ID, "iki")
+	sub, _ := m.Subscribe(b.RunID)
+	defer sub.Close()
+	if !sub.Queued {
+		if ev := <-sub.Events; !ev.Queued {
+			t.Fatalf("sırada olduğu bildirilmedi: %+v", ev)
+		}
+	}
+	if !m.Busy() {
+		t.Error("üretim sürerken boşta göründü")
+	}
+	m.Cancel(a.RunID)
+	waitStatus(t, s, a.RunID, store.StatusCancelled)
+	e.parts <- "b"
+	for ev := range sub.Events {
+		if ev.Text == "b" {
+			return
+		}
+		if ev.Done {
+			break
+		}
+	}
+	t.Fatal("sıradaki üretim başlamadı")
+}
+
+func TestQueuedRunCanBeCancelled(t *testing.T) {
+	m, s, e, first := setup(t)
+	c, _ := s.CreateChat(ctx, store.LocalUserID, "m")
+	send(t, m, first, "bir")
+	e.parts <- "a"
+	b := send(t, m, c.ID, "iki")
+	m.Cancel(b.RunID)
+	waitStatus(t, s, b.RunID, store.StatusCancelled)
+}

@@ -33,7 +33,7 @@ function Answer({ message: m, onRegenerate }: { message: Message; onRegenerate?:
   const text = note(m)
   return (
     <article className="answer" aria-busy={m.status === 'running'}>
-      {m.content ? <Markdown text={m.content} /> : m.status === 'running' && <Waiting />}
+      {m.content ? <Markdown text={m.content} /> : m.status === 'running' && (m.queued ? <p className="waiting" role="status">{t('answer.queued')}</p> : <Waiting />)}
       {text && <p className={m.status === 'failed' ? 'note failed' : 'note'}>{text}</p>}
       {m.status !== 'running' && (
         <footer>

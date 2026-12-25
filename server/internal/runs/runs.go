@@ -28,6 +28,7 @@ type Options struct {
 
 type Event struct {
 	Text      string
+	Queued    bool // yalnızca Text boş ve Done değilken anlamlı
 	Done      bool
 	Status    string
 	ErrorCode string
@@ -42,16 +43,18 @@ type Manager struct {
 	closed bool
 	active map[string]*live
 	wg     sync.WaitGroup
+	gpu    chan struct{} // tek yer: aynı anda tek üretim (ADR-0008)
 }
 
 type live struct {
 	cancel context.CancelCauseFunc
 	text   strings.Builder
+	queued bool
 	subs   map[chan Event]struct{}
 }
 
 func New(s *store.Store, e engine.Engine, o Options) *Manager {
-	return &Manager{store: s, engine: e, opts: o, active: map[string]*live{}}
+	return &Manager{store: s, engine: e, opts: o, active: map[string]*live{}, gpu: make(chan struct{}, 1)}
 }
 
 func (m *Manager) Send(ctx context.Context, userID, chatID, content, model string) (store.Turn, error) {
@@ -128,6 +131,11 @@ func (m *Manager) run(ctx context.Context, userID, chatID string, turn store.Tur
 }
 
 func (m *Manager) generate(ctx context.Context, userID, chatID string, turn store.Turn) (engine.Result, error) {
+	release, err := m.acquire(ctx, turn.RunID)
+	if err != nil {
+		return engine.Result{}, err
+	}
+	defer release()
 	path, err := m.store.PathTo(ctx, userID, chatID, turn.Assistant.ParentID)
 	if err != nil {
 		return engine.Result{}, err
@@ -146,6 +154,41 @@ func (m *Manager) generate(ctx context.Context, userID, chatID string, turn stor
 		l.publish(Event{Text: text})
 	})
 }
+
+// acquire ekran kartı sırasını bekler; beklemek gerekirse izleyenlere bildirir.
+func (m *Manager) acquire(ctx context.Context, runID string) (release func(), err error) {
+	release = func() { <-m.gpu }
+	select {
+	case m.gpu <- struct{}{}:
+		return release, nil
+	default:
+	}
+	m.setQueued(runID, true)
+	select {
+	case m.gpu <- struct{}{}:
+		m.setQueued(runID, false)
+		return release, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func (m *Manager) setQueued(runID string, queued bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	l := m.active[runID]
+	l.queued = queued
+	l.publish(Event{Queued: queued})
+}
+
+// Busy süren ya da sırada bekleyen üretim olup olmadığını söyler.
+func (m *Manager) Busy() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return len(m.active) > 0
+}
+
+func (m *Manager) ContextTokens() int { return m.opts.ContextTokens }
 
 // flushLoop yarım metni aralıklarla kaydeder; dönen fonksiyon son yazmanın bitmesini bekler.
 func (m *Manager) flushLoop(runID string) (stop func()) {
@@ -192,6 +235,7 @@ func (l *live) publish(ev Event) {
 
 type Subscription struct {
 	Snapshot string
+	Queued   bool
 	Events   <-chan Event
 	Close    func()
 }
@@ -206,7 +250,7 @@ func (m *Manager) Subscribe(runID string) (*Subscription, bool) {
 	}
 	ch := make(chan Event, 256)
 	l.subs[ch] = struct{}{}
-	return &Subscription{Snapshot: l.text.String(), Events: ch, Close: func() {
+	return &Subscription{Snapshot: l.text.String(), Queued: l.queued, Events: ch, Close: func() {
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		if _, ok := l.subs[ch]; ok {

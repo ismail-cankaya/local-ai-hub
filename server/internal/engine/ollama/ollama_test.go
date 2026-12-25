@@ -128,3 +128,32 @@ func TestDeleteSendsModelName(t *testing.T) {
 		t.Fatalf("%s %+v %v", method, sent, err)
 	}
 }
+
+func TestLoadedLoadAndUnload(t *testing.T) {
+	var sent []map[string]any
+	c := fake(t, "0.40.0", map[string]http.HandlerFunc{
+		"/api/ps": func(w http.ResponseWriter, r *http.Request) {
+			fmt.Fprint(w, `{"models":[{"name":"m","size":10,"size_vram":7}]}`)
+		},
+		"/api/generate": func(w http.ResponseWriter, r *http.Request) {
+			var b map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&b)
+			sent = append(sent, b)
+			fmt.Fprint(w, `{"done":true}`)
+		},
+	})
+	got, err := c.Loaded(context.Background())
+	if err != nil || len(got) != 1 || got[0] != (engine.LoadedModel{Name: "m", Size: 10, OnGPU: 7}) {
+		t.Fatalf("%+v %v", got, err)
+	}
+	if err := c.Load(context.Background(), "m", 8192); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Unload(context.Background(), "m"); err != nil {
+		t.Fatal(err)
+	}
+	// Bağlam boyutu sohbettekiyle aynı olmazsa motor modeli yeniden yükler.
+	if sent[0]["options"].(map[string]any)["num_ctx"] != 8192.0 || sent[1]["keep_alive"] != 0.0 {
+		t.Fatalf("%v", sent)
+	}
+}
