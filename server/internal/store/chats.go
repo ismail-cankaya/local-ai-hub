@@ -148,23 +148,23 @@ func (s *Store) PathTo(ctx context.Context, userID, chatID, leafID string) ([]Me
 // StartTurn kullanıcı mesajını ve boş cevabı birlikte kaydeder.
 func (s *Store) StartTurn(ctx context.Context, userID, chatID, content, model string) (Turn, error) {
 	var turn Turn
-	err := s.tx(ctx, func(tx *sql.Tx) error {
+	err := s.change(ctx, func(tx *sql.Tx) (string, error) {
 		c, err := idleChat(ctx, tx, userID, chatID)
 		if err != nil {
-			return err
+			return "", err
 		}
 		user := Message{ID: rand.Text(), ParentID: c.activeLeafID, Role: "user", Content: content, Status: StatusComplete, CreatedAt: now()}
 		if err := insertMessage(ctx, tx, userID, chatID, user); err != nil {
-			return err
+			return "", err
 		}
 		if c.Title == "" {
 			if _, err := tx.ExecContext(ctx, `UPDATE chats SET title = ? WHERE id = ?`, makeTitle(content), chatID); err != nil {
-				return err
+				return "", err
 			}
 		}
 		turn, err = startRun(ctx, tx, userID, chatID, user.ID, model)
 		turn.User = &user
-		return err
+		return chatID, err
 	})
 	return turn, err
 }
@@ -172,20 +172,20 @@ func (s *Store) StartTurn(ctx context.Context, userID, chatID, content, model st
 // StartRegenerate aynı soruya yeni bir cevap açar; eski cevap ağaçta kalır.
 func (s *Store) StartRegenerate(ctx context.Context, userID, chatID, messageID, model string) (Turn, error) {
 	var turn Turn
-	err := s.tx(ctx, func(tx *sql.Tx) error {
+	err := s.change(ctx, func(tx *sql.Tx) (string, error) {
 		if _, err := idleChat(ctx, tx, userID, chatID); err != nil {
-			return err
+			return "", err
 		}
 		var parent string
 		err := tx.QueryRowContext(ctx, `SELECT parent_id FROM messages WHERE id = ? AND chat_id = ? AND role = 'assistant'`, messageID, chatID).Scan(&parent)
 		if errors.Is(err, sql.ErrNoRows) {
-			return ErrNotFound
+			return "", ErrNotFound
 		}
 		if err != nil {
-			return err
+			return "", err
 		}
 		turn, err = startRun(ctx, tx, userID, chatID, parent, model)
-		return err
+		return chatID, err
 	})
 	return turn, err
 }
@@ -241,13 +241,13 @@ func (s *Store) SaveProgress(ctx context.Context, runID, content string) error {
 }
 
 func (s *Store) FinishRun(ctx context.Context, runID string, r RunResult) error {
-	return s.tx(ctx, func(tx *sql.Tx) error {
+	return s.change(ctx, func(tx *sql.Tx) (chatID string, err error) {
 		if _, err := tx.ExecContext(ctx, `UPDATE messages SET content = ? WHERE id = (SELECT message_id FROM runs WHERE id = ?)`, r.Content, runID); err != nil {
-			return err
+			return "", err
 		}
-		_, err := tx.ExecContext(ctx, `UPDATE runs SET status = ?, error_code = ?, prompt_tokens = ?, output_tokens = ?, finished_at = ? WHERE id = ?`,
-			r.Status, r.ErrorCode, r.PromptTokens, r.OutputTokens, now(), runID)
-		return err
+		err = tx.QueryRowContext(ctx, `UPDATE runs SET status = ?, error_code = ?, prompt_tokens = ?, output_tokens = ?, finished_at = ? WHERE id = ? RETURNING chat_id`,
+			r.Status, r.ErrorCode, r.PromptTokens, r.OutputTokens, now(), runID).Scan(&chatID)
+		return chatID, err
 	})
 }
 

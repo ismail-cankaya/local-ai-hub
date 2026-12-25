@@ -58,6 +58,7 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("GET /api/v1/chats/{id}", s.getChat)
 	mux.HandleFunc("POST /api/v1/chats/{id}/messages", s.sendMessage)
 	mux.HandleFunc("POST /api/v1/chats/{id}/messages/{message}/regenerate", s.regenerate)
+	mux.HandleFunc("GET /api/v1/events", s.events)
 	mux.HandleFunc("GET /api/v1/runs/{id}/stream", s.streamRun)
 	mux.HandleFunc("POST /api/v1/runs/{id}/cancel", s.cancelRun)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {

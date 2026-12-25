@@ -182,4 +182,9 @@ progress { display: block; width: 100%; height: 0.5rem; margin-block: 0.5rem; ac
   .side.open { display: flex; }
   main { grid-area: 2 / 1; padding-inline: 0.75rem; padding-bottom: 0.75rem; }
   .column, .welcome { padding-inline: 0.25rem; }
+  main { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+  .menu { padding-top: max(0.7rem, env(safe-area-inset-top)); }
+  .quiet { min-height: 2.75rem; }
+  .side .page, .side li a { padding-block: 0.65rem; }
+  .side { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
 }

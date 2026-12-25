@@ -93,3 +93,12 @@ func TestServesWebWithFallbackAndSecurityHeaders(t *testing.T) {
 		t.Errorf("eksik uç: kod=%d %s", w.Code, w.Body.String())
 	}
 }
+
+func TestManifestIsServedWithItsType(t *testing.T) {
+	web := testWeb()
+	web["manifest.webmanifest"] = &fstest.MapFile{Data: []byte("{}")}
+	w := do(New(Options{Web: web}), "GET", "/manifest.webmanifest", "", nil)
+	if got := w.Header().Get("Content-Type"); !strings.HasPrefix(got, "application/manifest+json") {
+		t.Fatalf("tür: %q", got)
+	}
+}
