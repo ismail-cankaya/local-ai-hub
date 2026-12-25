@@ -35,6 +35,7 @@ type Chat struct {
 	Tags         []string `json:"tags"`
 	AssistantID  string   `json:"assistantId,omitempty"`
 	CollectionID string   `json:"collectionId,omitempty"`
+	ProjectID    string   `json:"projectId,omitempty"`
 	DeletedAt    int64    `json:"deletedAt,omitempty"`
 	activeLeafID string
 }
@@ -78,24 +79,25 @@ func (s *Store) CreateChat(ctx context.Context, userID, model string) (Chat, err
 }
 
 // NewChat açılacak sohbetin seçimleridir; boş kimlik seçim yok demektir.
-type NewChat struct{ Model, AssistantID, CollectionID string }
+type NewChat struct{ Model, AssistantID, CollectionID, ProjectID string }
 
 func (s *Store) CreateChatWith(ctx context.Context, userID string, n NewChat) (Chat, error) {
 	t := now()
-	c := Chat{ID: rand.Text(), Model: n.Model, CreatedAt: t, UpdatedAt: t, Tags: []string{}, AssistantID: n.AssistantID, CollectionID: n.CollectionID}
-	return c, oneRow(s.db.ExecContext(ctx, `INSERT INTO chats (id, user_id, title, model, created_at, updated_at, assistant_id, collection_id)
-		SELECT ?1, ?2, '', ?3, ?4, ?4, nullif(?5, ''), nullif(?6, '')
+	c := Chat{ID: rand.Text(), Model: n.Model, CreatedAt: t, UpdatedAt: t, Tags: []string{}, AssistantID: n.AssistantID, CollectionID: n.CollectionID, ProjectID: n.ProjectID}
+	return c, oneRow(s.db.ExecContext(ctx, `INSERT INTO chats (id, user_id, title, model, created_at, updated_at, assistant_id, collection_id, project_id)
+		SELECT ?1, ?2, '', ?3, ?4, ?4, nullif(?5, ''), nullif(?6, ''), nullif(?7, '')
 		WHERE (?5 = '' OR EXISTS (SELECT 1 FROM assistants WHERE id = ?5 AND user_id = ?2))
-		AND (?6 = '' OR EXISTS (SELECT 1 FROM collections WHERE id = ?6 AND user_id = ?2))`,
-		c.ID, userID, n.Model, t, n.AssistantID, n.CollectionID))
+		AND (?6 = '' OR EXISTS (SELECT 1 FROM collections WHERE id = ?6 AND user_id = ?2 AND project_id IS NULL))
+		AND (?7 = '' OR EXISTS (SELECT 1 FROM projects WHERE id = ?7 AND user_id = ?2))`,
+		c.ID, userID, n.Model, t, n.AssistantID, n.CollectionID, n.ProjectID))
 }
 
 const chatColumns = `c.id, c.title, c.model, c.created_at, c.updated_at, coalesce(c.active_leaf_id, ''), c.pinned, coalesce(c.folder_id, ''),
-	coalesce(c.deleted_at, 0), coalesce(c.assistant_id, ''), coalesce(c.collection_id, ''), (SELECT coalesce(group_concat(tag, ','), '') FROM chat_tags WHERE chat_id = c.id)`
+	coalesce(c.deleted_at, 0), coalesce(c.assistant_id, ''), coalesce(c.collection_id, ''), coalesce(c.project_id, ''), (SELECT coalesce(group_concat(tag, ','), '') FROM chat_tags WHERE chat_id = c.id)`
 
 func scanChat(row interface{ Scan(...any) error }, extra ...any) (c Chat, err error) {
 	var tags string
-	err = row.Scan(append([]any{&c.ID, &c.Title, &c.Model, &c.CreatedAt, &c.UpdatedAt, &c.activeLeafID, &c.Pinned, &c.FolderID, &c.DeletedAt, &c.AssistantID, &c.CollectionID, &tags}, extra...)...)
+	err = row.Scan(append([]any{&c.ID, &c.Title, &c.Model, &c.CreatedAt, &c.UpdatedAt, &c.activeLeafID, &c.Pinned, &c.FolderID, &c.DeletedAt, &c.AssistantID, &c.CollectionID, &c.ProjectID, &tags}, extra...)...)
 	c.Tags = strings.FieldsFunc(tags, func(r rune) bool { return r == ',' })
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound

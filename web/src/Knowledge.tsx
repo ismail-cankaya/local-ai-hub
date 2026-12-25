@@ -37,7 +37,7 @@ export function KnowledgePage({ local, models }: { local: boolean; models: Model
         {failure && <p className="warning" role="alert">{errorText(failure)}</p>}
         {models && !canEmbed && <p className="help">{t('knowledge.noEmbedding')} <a className="quiet" href="/models" onClick={follow}>{t('nav.models')}</a></p>}
         <ul className="devices">
-          {list?.map((c) => <Pool key={c.id} pool={c} canEmbed={canEmbed ?? false} attempt={attempt} />)}
+          {list?.map((c) => <li key={c.id}><Pool named pool={c} canEmbed={canEmbed ?? false} attempt={attempt} /></li>)}
         </ul>
         {adding ? (
           <NewPool local={local} onCancel={() => setAdding(false)} onSave={async (name, folder) => { if (await attempt(() => api.addCollection(name, folder))) setAdding(false) }} />
@@ -73,11 +73,12 @@ function NewPool({ local, onSave, onCancel }: { local: boolean; onSave: (name: s
   )
 }
 
-function Pool({ pool: c, canEmbed, attempt }: { pool: Collection; canEmbed: boolean; attempt: Attempt }) {
+/** Havuzun durumu ve dosyaları. named değilse (proje havuzu) adı ve silme düğmesi görünmez. */
+export function Pool({ named, pool: c, canEmbed, attempt }: { named?: boolean; pool: Collection; canEmbed: boolean; attempt: Attempt }) {
   const [items, setItems] = useState<Item[] | null>(null)
   const [asking, setAsking] = useState(false)
   const [adding, setAdding] = useState(false)
-  const load = async () => setItems(await api.items(c.id))
+  const load = async () => setItems((await api.collection(c.id)).items)
   const upload = async (files: File[]) => {
     setAdding(true)
     for (const file of files) {
@@ -87,9 +88,9 @@ function Pool({ pool: c, canEmbed, attempt }: { pool: Collection; canEmbed: bool
     setAdding(false)
   }
   return (
-    <li>
+    <div>
       <div className="row">
-        <h3>{c.name}</h3>
+        {named && <h3>{c.name}</h3>}
         <span>{t('knowledge.count', { files: String(c.files), parts: String(c.parts) })}</span>
       </div>
       {c.folder && <p className="clamp">{c.folder}</p>}
@@ -114,7 +115,7 @@ function Pool({ pool: c, canEmbed, attempt }: { pool: Collection; canEmbed: bool
               void upload(files)
             }} />
           </label>
-          <button type="button" className="quiet danger" onClick={() => setAsking(true)}>{t('models.delete')}</button>
+          {named && <button type="button" className="quiet danger" onClick={() => setAsking(true)}>{t('models.delete')}</button>}
         </div>
       )}
       {items && (
@@ -128,6 +129,6 @@ function Pool({ pool: c, canEmbed, attempt }: { pool: Collection; canEmbed: bool
           ))}
         </ul>
       )}
-    </li>
+    </div>
   )
 }

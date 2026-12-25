@@ -101,6 +101,8 @@ main.home { justify-content: center; padding-bottom: 14vh; }
 .files a { color: var(--turquoise); }
 .composer .files { margin: 0 0.5rem 0.6rem; }
 .composer .files button { margin-left: 0.3rem; padding: 0 0.4rem; border: 0; background: none; color: var(--muted); font-size: 1.1rem; line-height: 1; }
+.devices a { color: var(--question); }
+.instructions { white-space: pre-wrap; }
 .cite { margin-inline: 0.15rem; padding: 0 0.35rem; border: 0; border-radius: 6px; background: color-mix(in srgb, var(--turquoise) 16%, transparent); color: var(--turquoise); font-size: 0.8em; font-weight: 600; line-height: 1.5; vertical-align: 0.15em; }
 .cite:hover { background: color-mix(in srgb, var(--turquoise) 28%, transparent); }
 .sources { margin-block: 1rem 0.5rem; padding-left: 0.9rem; border-left: 2px solid var(--line); font-size: 0.9rem; }

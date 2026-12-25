@@ -19,16 +19,8 @@ func (s *server) addCollection(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) || !requireText(w, 60, in.Name) {
 		return
 	}
-	if in.Folder != "" {
-		// Telefon bilgisayardaki rastgele bir klasörü okutamaz.
-		if !callerOf(r).local {
-			writeError(w, http.StatusForbidden, "local_only")
-			return
-		}
-		if err := knowledge.CheckFolder(in.Folder); err != nil {
-			fail(w, err)
-			return
-		}
+	if !s.allowFolder(w, r, in.Folder) {
+		return
 	}
 	c, err := s.Store.AddCollection(r.Context(), store.LocalUserID, in.Name, in.Folder)
 	if err == nil && in.Folder != "" {
@@ -50,8 +42,13 @@ func (s *server) deleteCollection(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) listItems(w http.ResponseWriter, r *http.Request) {
-	items, err := s.Store.ListItems(r.Context(), store.LocalUserID, r.PathValue("id"))
-	respond(w, err, map[string]any{"items": items})
+	c, err := s.Store.GetCollection(r.Context(), store.LocalUserID, r.PathValue("id"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	items, err := s.Store.ListItems(r.Context(), store.LocalUserID, c.ID)
+	respond(w, err, map[string]any{"collection": c, "items": items})
 }
 
 func (s *server) addItem(w http.ResponseWriter, r *http.Request) {

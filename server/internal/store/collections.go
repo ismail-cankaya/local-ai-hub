@@ -11,6 +11,7 @@ import (
 
 type Collection struct {
 	ID        string `json:"id"`
+	UserID    string `json:"-"`
 	Name      string `json:"name"`
 	Folder    string `json:"folder,omitempty"`
 	ErrorCode string `json:"errorCode,omitempty"`
@@ -60,13 +61,34 @@ func (s *Store) RenameCollection(ctx context.Context, userID, id, name string) e
 	return oneRow(s.db.ExecContext(ctx, `UPDATE collections SET name = ? WHERE id = ? AND user_id = ?`, makeTitle(name), id, userID))
 }
 
+// ListCollections projelere ait olmayan havuzları verir.
 func (s *Store) ListCollections(ctx context.Context, userID string) ([]Collection, error) {
+	return s.collections(ctx, `c.user_id = ? AND c.project_id IS NULL`, userID)
+}
+
+func (s *Store) GetCollection(ctx context.Context, userID, id string) (Collection, error) {
+	list, err := s.collections(ctx, `c.user_id = ? AND c.id = ?`, userID, id)
+	if err == nil && len(list) == 0 {
+		err = ErrNotFound
+	}
+	if err != nil {
+		return Collection{}, err
+	}
+	return list[0], nil
+}
+
+// FolderCollections bütün kullanıcıların klasörlü havuzlarını, proje havuzları dahil verir.
+func (s *Store) FolderCollections(ctx context.Context) ([]Collection, error) {
+	return s.collections(ctx, `c.folder <> ''`)
+}
+
+func (s *Store) collections(ctx context.Context, where string, args ...any) ([]Collection, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT c.id, c.name, c.folder, c.error_code, c.synced_at,
 		(SELECT count(*) FROM collection_items WHERE collection_id = c.id AND file_id IS NOT NULL),
 		(SELECT count(*) FROM collection_items WHERE collection_id = c.id AND error_code <> ''),
 		(SELECT count(*) FROM collection_items i JOIN file_parts p ON p.file_id = i.file_id WHERE i.collection_id = c.id),
-		(SELECT count(*) FROM collection_items i JOIN file_parts p ON p.file_id = i.file_id JOIN part_vectors v ON v.part_id = p.id WHERE i.collection_id = c.id)
-		FROM collections c WHERE c.user_id = ? ORDER BY c.created_at, c.rowid`, userID)
+		(SELECT count(*) FROM collection_items i JOIN file_parts p ON p.file_id = i.file_id JOIN part_vectors v ON v.part_id = p.id WHERE i.collection_id = c.id), c.user_id
+		FROM collections c WHERE `+where+` ORDER BY c.created_at, c.rowid`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +96,7 @@ func (s *Store) ListCollections(ctx context.Context, userID string) ([]Collectio
 	out := []Collection{}
 	for rows.Next() {
 		var c Collection
-		if err := rows.Scan(&c.ID, &c.Name, &c.Folder, &c.ErrorCode, &c.SyncedAt, &c.Files, &c.Failed, &c.Parts, &c.Embedded); err != nil {
+		if err := rows.Scan(&c.ID, &c.Name, &c.Folder, &c.ErrorCode, &c.SyncedAt, &c.Files, &c.Failed, &c.Parts, &c.Embedded, &c.UserID); err != nil {
 			return nil, err
 		}
 		out = append(out, c)
@@ -93,7 +115,7 @@ func (s *Store) DeleteCollection(ctx context.Context, userID, id string) error {
 		if err != nil {
 			return err
 		}
-		if err := oneRow(tx.ExecContext(ctx, `DELETE FROM collections WHERE id = ? AND user_id = ?`, id, userID)); err != nil {
+		if err := oneRow(tx.ExecContext(ctx, `DELETE FROM collections WHERE id = ? AND user_id = ? AND project_id IS NULL`, id, userID)); err != nil {
 			return err
 		}
 		return dropFiles(ctx, tx, files)
@@ -297,12 +319,3 @@ func (s *Store) SaveSources(ctx context.Context, messageID string, sources []Sou
 
 const sourcesOf = `(SELECT coalesce(json_group_array(json_object('n', n, 'fileId', file_id, 'name', name, 'label', label, 'text', content) ORDER BY n), '[]')
 	FROM message_sources WHERE message_id = m.id)`
-
-// ChatCollections sohbetin baktığı havuzları verir.
-func (s *Store) ChatCollections(ctx context.Context, userID, chatID string) ([]string, error) {
-	c, err := s.GetChat(ctx, userID, chatID)
-	if err != nil || c.CollectionID == "" {
-		return nil, err
-	}
-	return []string{c.CollectionID}, nil
-}

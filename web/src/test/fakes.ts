@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { Assistant, Collection, FileInfo, Item, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session } from '../api'
+import type { Assistant, Collection, FileInfo, Item, Project, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session } from '../api'
 
 export class FakeEventSource extends EventTarget {
   static all: FakeEventSource[] = []
@@ -38,6 +38,7 @@ export class FakeServer {
   folders: Folder[] = []
   files: FileInfo[] = []
   collections: Collection[] = []
+  projects: Project[] = []
   items: Item[] = []
   assistants: Assistant[] = []
   prompts: Prompt[] = []
@@ -169,13 +170,23 @@ export class FakeServer {
       this.session = { local: false, paired: true }
       return [200, { ok: true }]
     }
+    if (path === '/projects' && method === 'POST') {
+      const p = { id: 'p9', collectionId: 'k9', name: '', instructions: '', model: '', ...body } as Project
+      this.projects = [...this.projects.filter((x) => x.id !== p.id), p]
+      return [200, { project: p }]
+    }
+    if (path === '/projects') return [200, { projects: this.projects }]
+    if (path.startsWith('/projects/')) {
+      this.projects = this.projects.filter((p) => !path.endsWith(p.id))
+      return [200, { ok: true }]
+    }
     if (path === '/collections' && method === 'POST') this.collections.push({ id: 'k9', name: body.name ?? '', syncedAt: 0, files: 0, failed: 0, parts: 0, embedded: 0 })
     if (path === '/collections') return [200, { collections: this.collections }]
     if (path.startsWith('/collections/') && method === 'DELETE') {
       this.collections = this.collections.filter((c) => !path.endsWith(c.id))
       return [200, { ok: true }]
     }
-    if (path.startsWith('/collections/')) return [200, { items: this.items }]
+    if (path.startsWith('/collections/')) return [200, { collection: this.collections[0] ?? { id: 'k', name: '', syncedAt: 1, files: 0, failed: 0, parts: 0, embedded: 0 }, items: this.items }]
     if (path === '/files') {
       this.files.push({ id: `file${this.files.length + 1}`, name: body.name ?? '', size: 3, parts: 1, createdAt: 1 })
       return [200, { file: this.files.at(-1) }]

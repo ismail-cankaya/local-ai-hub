@@ -55,16 +55,27 @@ func (s *Store) ListAssistants(ctx context.Context, userID string) ([]Assistant,
 	return out, rows.Err()
 }
 
-// Instructions sohbette geçerli talimatı verir: önce genel, sonra asistanın kendisininki.
+// Instructions sohbette geçerli talimatı verir: genel, projenin, sonra asistanın kendisininki.
 func (s *Store) Instructions(ctx context.Context, userID, chatID string) (string, error) {
 	general, err := s.Setting(ctx, InstructionsKey)
 	if err != nil {
 		return "", err
 	}
-	var own string
-	err = s.db.QueryRowContext(ctx, `SELECT coalesce((SELECT a.instructions FROM chats c JOIN assistants a ON a.id = c.assistant_id
-		WHERE c.id = ? AND c.user_id = ?), '')`, chatID, userID).Scan(&own)
-	return strings.TrimSpace(general + "\n\n" + own), err
+	var project, own string
+	err = s.db.QueryRowContext(ctx, `SELECT coalesce((SELECT p.instructions FROM chats c JOIN projects p ON p.id = c.project_id WHERE c.id = ?1 AND c.user_id = ?2), ''),
+		coalesce((SELECT a.instructions FROM chats c JOIN assistants a ON a.id = c.assistant_id WHERE c.id = ?1 AND c.user_id = ?2), '')`, chatID, userID).Scan(&project, &own)
+	return joinTexts(general, project, own), err
+}
+
+// joinTexts dolu metinleri boş satırla birleştirir.
+func joinTexts(texts ...string) string {
+	var out []string
+	for _, t := range texts {
+		if t = strings.TrimSpace(t); t != "" {
+			out = append(out, t)
+		}
+	}
+	return strings.Join(out, "\n\n")
 }
 
 func (s *Store) SavePrompt(ctx context.Context, userID string, p Prompt) (Prompt, error) {

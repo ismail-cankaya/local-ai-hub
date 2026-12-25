@@ -86,15 +86,12 @@ func (x *Index) Wake() {
 func (x *Index) Sync(ctx context.Context) {
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	list, err := x.store.ListCollections(ctx, store.LocalUserID)
+	list, err := x.store.FolderCollections(ctx)
 	if err != nil {
 		slog.Error("bilgi havuzları okunamadı", "hata", err)
 		return
 	}
 	for _, c := range list {
-		if c.Folder == "" {
-			continue
-		}
 		code := ""
 		if err := x.syncFolder(ctx, c); errors.Is(err, ErrFolderMissing) {
 			code = "folder_missing"
@@ -119,7 +116,7 @@ func (x *Index) syncFolder(ctx context.Context, c store.Collection) error {
 	if err != nil {
 		return err
 	}
-	items, err := x.store.ListItems(ctx, store.LocalUserID, c.ID)
+	items, err := x.store.ListItems(ctx, c.UserID, c.ID)
 	if err != nil {
 		return err
 	}
@@ -143,12 +140,12 @@ func (x *Index) syncFolder(ctx context.Context, c store.Collection) error {
 		if err != nil {
 			now.ErrorCode = documents.Code(err)
 		}
-		if _, err := x.store.PutItem(ctx, store.LocalUserID, c.ID, now, parts); err != nil {
+		if _, err := x.store.PutItem(ctx, c.UserID, c.ID, now, parts); err != nil {
 			return err
 		}
 	}
 	for _, gone := range old {
-		if err := x.store.DeleteItem(ctx, store.LocalUserID, c.ID, gone.ID); err != nil {
+		if err := x.store.DeleteItem(ctx, c.UserID, c.ID, gone.ID); err != nil {
 			return err
 		}
 	}
