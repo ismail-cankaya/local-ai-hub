@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { Chat, Download, Message, Resources } from '../api'
+import type { Chat, Download, Evals, Message, Resources } from '../api'
 
 export class FakeEventSource extends EventTarget {
   static all: FakeEventSource[] = []
@@ -32,6 +32,9 @@ export class FakeServer {
     onBattery: true,
     loaded: [],
   }
+  job: Evals['job'] = null
+  scores: Evals['scores'] = []
+  bodies: unknown[] = []
   calls: string[] = []
   nextError: { status: number; code: string } | null = null
   private n = 0
@@ -40,6 +43,7 @@ export class FakeServer {
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
       const method = init?.method ?? 'GET'
       this.calls.push(`${method} ${url}`)
+      if (init?.body) this.bodies.push(JSON.parse(String(init.body)))
       const [status, body] = this.handle(method, url.replace('/api/v1', ''), init?.body ? JSON.parse(String(init.body)) : {})
       return new Response(JSON.stringify(body), { status })
     })
@@ -62,6 +66,8 @@ export class FakeServer {
       this.resources = { ...this.resources, loaded: [{ name: body.model ?? '', size: 4, onGpu: 3 }] }
       return [200, { ok: true }]
     }
+    if (path === '/evals/cancel' && this.job) this.job = { ...this.job, running: false, cancelled: true }
+    if (path.startsWith('/evals')) return [200, { job: this.job, scores: this.scores }]
     if (path === '/downloads') return [200, { downloads: this.downloads }]
     if (path === '/models' && method === 'GET') {
       return this.engine.ok

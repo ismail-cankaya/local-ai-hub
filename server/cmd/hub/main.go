@@ -16,6 +16,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/api"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/config"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine/ollama"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/evals"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/hardware"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/library"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
@@ -44,6 +45,7 @@ func run() error {
 	defer st.Close()
 	eng := ollama.New(cfg.OllamaURL)
 	manager := runs.New(st, eng, runs.Options{ContextTokens: 8192, FlushEvery: 500 * time.Millisecond})
+	exams := evals.New(eng, manager, st)
 	downloads := library.New(eng, func() (int64, error) {
 		d, err := hardware.ReadDisk(hardware.ModelsDir())
 		return d.Free, err
@@ -54,7 +56,7 @@ func run() error {
 
 	srv := &http.Server{
 		Handler: api.New(api.Options{Version: version, Web: webui.FS(), Store: st, Engine: eng, Runs: manager,
-			ModelStore: eng, Downloads: downloads}),
+			ModelStore: eng, Downloads: downloads, Evals: exams}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	// Kapı önce alınır: ikinci kopya, çalışan servisin üretimlerini "yarıda kaldı" yapamaz.
@@ -75,6 +77,7 @@ func run() error {
 	case <-ctx.Done():
 	}
 	downloads.Shutdown()
+	exams.Shutdown()
 	manager.Shutdown() // akışlar da böylece kapanır
 	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

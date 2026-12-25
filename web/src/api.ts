@@ -48,6 +48,24 @@ export type Fit = 'gpu' | 'shared' | 'tooBig'
 export const fitOf = (size: number, limits: Resources['limits']): Fit =>
   size <= limits.gpu ? 'gpu' : size <= limits.any ? 'shared' : 'tooBig'
 
+export interface EvalAnswer {
+  model: string
+  questionId?: string
+  topic?: string
+  prompt: string
+  text: string
+  done: boolean
+  passed?: boolean
+  errorCode?: string
+  outputTokens: number
+  durationMs: number
+}
+
+export interface Evals {
+  job: { kind: 'exam' | 'compare'; models: string[]; running: boolean; cancelled: boolean; answers: EvalAnswer[] } | null
+  scores: { model: string; passed: number; total: number; outputTokens: number; durationMs: number; createdAt: number }[]
+}
+
 export interface Health {
   version: string
   engine: { name: string; ok: boolean; version: string; errorCode?: string }
@@ -89,6 +107,9 @@ export const api = {
   resources: () => request<Resources>('/system/resources'),
   releaseGpu: () => request('/system/release-gpu', {}),
   loadModel: (model: string) => request('/models/load', { model }),
+  evals: () => request<Evals>('/evals'),
+  startEval: (models: string[], prompt?: string) => request<Evals>('/evals', prompt ? { prompt, models } : { models }),
+  cancelEval: () => request<Evals>('/evals/cancel', {}),
   downloads: () => request<{ downloads: Download[] }>('/downloads').then((r) => r.downloads),
   download: (name: string) => request<{ downloads: Download[] }>('/models', { name }).then((r) => r.downloads),
   cancelDownload: (name: string) => request<{ downloads: Download[] }>('/downloads/cancel', { name }).then((r) => r.downloads),

@@ -1,0 +1,14 @@
+[
+  {"id": "hesap", "topic": "Hesap", "prompt": "Bir kitap 240 lira. Yüzde 15 indirimden sonra kaç lira olur? Yalnızca sayıyı yaz.", "expect": "\\b204\\b"},
+  {"id": "adimli-hesap", "topic": "Hesap", "prompt": "Ali'nin 3 kutusu var. Her kutuda 12 kalem var. 7 kalemi arkadaşına verdi. Kaç kalemi kaldı? Yalnızca sayıyı yaz.", "expect": "\\b29\\b"},
+  {"id": "siralama", "topic": "Mantık", "prompt": "Ayşe, Burak'tan uzun. Burak, Cem'den uzun. En kısa kim? Yalnızca adı yaz.", "expect": "(?i)\\bcem\\b", "reject": "(?i)ayşe|burak"},
+  {"id": "yazim-de", "topic": "Yazım", "prompt": "Şu cümlenin yazım yanlışını düzelt ve yalnızca doğru cümleyi yaz: \"Bende seninle geleceğim.\"", "expect": "Ben de seninle geleceğim"},
+  {"id": "yazim-ki", "topic": "Yazım", "prompt": "Şu cümlenin yazım yanlışını düzelt ve yalnızca doğru cümleyi yaz: \"Duydumki yarın gelmeyecekmişsin.\"", "expect": "Duydum ki yarın gelmeyecekmişsin"},
+  {"id": "ek", "topic": "Dil bilgisi", "prompt": "\"Kitap\" sözcüğünü belirtme hâl ekiyle (-ı, -i, -u, -ü) yaz. Yalnızca sözcüğü yaz.", "expect": "(?i)kitabı"},
+  {"id": "deyim", "topic": "Deyim", "prompt": "\"Etekleri zil çalmak\" deyimi hangi duyguyu anlatır? Tek sözcükle cevapla.", "expect": "(?i)sevin|mutlu|neşe|coşku|heyecan", "reject": "(?i)korku|öfke|üzüntü"},
+  {"id": "ceviri", "topic": "Çeviri", "prompt": "Türkçeye çevir, yalnızca çeviriyi yaz: \"The meeting was postponed until Friday.\"", "expect": "(?i)(cuma.*(ertelen|kaydırıl))|((ertelen|kaydırıl).*cuma)"},
+  {"id": "ozet-bilgi", "topic": "Okuma", "prompt": "Metin: \"Kütüphane hafta içi 09.00-20.00, cumartesi 10.00-16.00 arasında açıktır. Pazar günü kapalıdır.\" Soru: Cumartesi saat kaçta kapanır? Yalnızca saati yaz.", "expect": "16[.:]00|\\b16\\b", "reject": "20[.:]00"},
+  {"id": "metinde-yok", "topic": "Okuma", "prompt": "Metin: \"Toplantı salı günü yapılacak. Toplantıya Elif ve Mert katılacak.\" Soru: Toplantı saat kaçta? Metinde yoksa yalnızca \"Metinde yok\" yaz.", "expect": "(?i)metinde yok"},
+  {"id": "json", "topic": "Biçim", "prompt": "Şu bilgiyi yalnızca JSON olarak yaz, anahtarlar ad ve yas olsun: Zeynep 28 yaşında.", "expect": "(?s)\\{\\s*\"ad\"\\s*:\\s*\"Zeynep\"\\s*,\\s*\"yas\"\\s*:\\s*\"?28\"?\\s*\\}"},
+  {"id": "php", "topic": "Kod", "prompt": "PHP'de bir dizinin eleman sayısını veren yerleşik fonksiyonun adı nedir? Yalnızca adı yaz.", "expect": "(?i)\\bcount\\b"}
+]

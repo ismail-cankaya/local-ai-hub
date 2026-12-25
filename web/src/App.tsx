@@ -3,6 +3,7 @@ import { api, codeOf } from './api'
 import { Composer } from './Composer'
 import { Conversation } from './Conversation'
 import { navigate, useChats, useConversation, useHealth, useModels, usePath } from './hooks'
+import { ComparePage } from './Compare'
 import { errorText, t } from './i18n'
 import { ModelsPage } from './Models'
 
@@ -76,12 +77,15 @@ export function App() {
           <p className="none">{t('nav.empty')}</p>
         )}
         <a className="page" href="/models" aria-current={onModels ? 'page' : undefined} onClick={go('/models')}>{t('nav.models')}</a>
+        <a className="page" href="/compare" aria-current={path === '/compare' ? 'page' : undefined} onClick={go('/compare')}>{t('nav.compare')}</a>
         <p className={problem ? 'engine down' : 'engine'}>
           {problem === 'network' ? t('service.down') : problem ? t('engine.down') : health ? t('engine.ok', { version: health.engine.version }) : t('engine.checking')}
         </p>
       </nav>
       {onModels ? (
         <ModelsPage models={models} model={model} onModel={choose} onChanged={refreshModels} problem={problem} />
+      ) : path === '/compare' ? (
+        <ComparePage models={models} problem={problem} />
       ) : (
       <main className={chatId ? 'chat' : 'home'}>
         {chatId === null ? (

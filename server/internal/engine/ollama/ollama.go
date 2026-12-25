@@ -96,9 +96,13 @@ func (c *Client) Chat(ctx context.Context, req engine.ChatRequest, onText func(s
 	for i, m := range req.Messages {
 		messages[i] = message(m)
 	}
+	options := map[string]any{"num_ctx": req.ContextTokens, "num_predict": req.MaxTokens}
+	if req.Temperature != nil {
+		options["temperature"] = *req.Temperature
+	}
 	resp, err := c.send(ctx, http.MethodPost, "/api/chat", map[string]any{
 		"model": req.Model, "messages": messages, "stream": true,
-		"options": map[string]int{"num_ctx": req.ContextTokens, "num_predict": req.MaxTokens},
+		"options": options,
 	})
 	if err != nil {
 		return res, err
@@ -115,6 +119,7 @@ func (c *Client) Chat(ctx context.Context, req engine.ChatRequest, onText func(s
 				DoneReason      string `json:"done_reason"`
 				PromptEvalCount int    `json:"prompt_eval_count"`
 				EvalCount       int    `json:"eval_count"`
+				EvalDuration    int64  `json:"eval_duration"`
 			}
 			if err := json.Unmarshal(line, &part); err != nil {
 				return res, fmt.Errorf("Ollama cevabı okunamadı: %w", err)
@@ -127,7 +132,7 @@ func (c *Client) Chat(ctx context.Context, req engine.ChatRequest, onText func(s
 			}
 			if part.Done {
 				return engine.Result{PromptTokens: part.PromptEvalCount, OutputTokens: part.EvalCount,
-					Truncated: part.DoneReason == "length"}, nil
+					Generation: time.Duration(part.EvalDuration), Truncated: part.DoneReason == "length"}, nil
 			}
 		}
 		if readErr != nil {

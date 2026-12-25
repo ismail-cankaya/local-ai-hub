@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
 )
@@ -51,14 +52,14 @@ func TestChatStreamsTextAndSendsContextSize(t *testing.T) {
 		_ = json.NewDecoder(r.Body).Decode(&sent)
 		fmt.Fprintln(w, `{"message":{"content":"Mer"},"done":false}`)
 		fmt.Fprintln(w, `{"message":{"content":"haba"},"done":false}`)
-		fmt.Fprintln(w, `{"message":{"content":""},"done":true,"done_reason":"length","prompt_eval_count":5,"eval_count":2}`)
+		fmt.Fprintln(w, `{"message":{"content":""},"done":true,"done_reason":"length","prompt_eval_count":5,"eval_count":2,"load_duration":9000000000,"eval_duration":40000000}`)
 	}})
 	var text string
 	res, err := c.Chat(context.Background(), engine.ChatRequest{Model: "m", ContextTokens: 8192, MaxTokens: 100}, func(s string) { text += s })
 	if err != nil || text != "Merhaba" {
 		t.Fatalf("metin=%q hata=%v", text, err)
 	}
-	if res != (engine.Result{PromptTokens: 5, OutputTokens: 2, Truncated: true}) {
+	if res != (engine.Result{PromptTokens: 5, OutputTokens: 2, Truncated: true, Generation: 40 * time.Millisecond}) {
 		t.Fatalf("sonuç: %+v", res)
 	}
 	if sent.Model != "m" || !sent.Stream || sent.Options["num_ctx"] != 8192 || sent.Options["num_predict"] != 100 {
