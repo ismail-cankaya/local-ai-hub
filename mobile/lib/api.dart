@@ -96,6 +96,12 @@ class Api {
 
   Future<String> transcribe(Uint8List wav) async => (await call('POST', '/speech/transcribe', wav, const Duration(minutes: 30)))['text'] as String;
 
+  /// Ses döner; okunacak cümle kalmadıysa null.
+  Future<Uint8List?> sound(String path) async {
+    final response = await _send('GET', path, null, timeout: const Duration(minutes: 10));
+    return response.statusCode == 204 ? null : response.bodyBytes;
+  }
+
   Future<Json> get(String path) => call('GET', path);
   Future<Json> post(String path, [Json body = const {}]) => call('POST', path, body);
 

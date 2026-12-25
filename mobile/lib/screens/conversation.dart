@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models.dart';
 import '../outbox.dart';
+import '../speaker.dart';
 import '../state.dart';
 import '../strings.dart';
 import 'chat_list.dart';
@@ -91,6 +92,25 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
             ? QueuedView(queued[i - messages.length])
             : MessageView(key: ValueKey(messages[i].id), message: messages[i], chatId: widget.chatId, busy: conversation.runId != null, last: i == messages.length - 1),
       ),
+    );
+  }
+}
+
+/// Cevabı okur ya da susturur; ses kurulu değilken görünmez.
+class SpeakButton extends ConsumerWidget {
+  const SpeakButton({super.key, required this.chatId, required this.messageId});
+  final String chatId, messageId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(libraryProvider.select((l) => l.canSpeak))) return const SizedBox.shrink();
+    final speaking = ref.watch(speakerProvider) == messageId, speaker = ref.read(speakerProvider.notifier);
+    return IconButton(
+      visualDensity: VisualDensity.compact,
+      tooltip: t(speaking ? 'voice.stop' : 'voice.read'),
+      icon: Icon(speaking ? Icons.stop_circle_outlined : Icons.volume_up_outlined, size: 19),
+      color: Theme.of(context).colorScheme.secondary,
+      onPressed: () => unawaited(speaking ? speaker.stop() : attempt(context, () => speaker.read(chatId, messageId))),
     );
   }
 }
@@ -269,6 +289,7 @@ class MessageView extends ConsumerWidget {
             padding: const EdgeInsets.only(top: 8),
             child: Text(note, style: TextStyle(color: m.status == 'failed' ? scheme.error : scheme.onSurfaceVariant)),
           ),
+        if (m.running && m.content.isNotEmpty) SpeakButton(chatId: chatId, messageId: m.id),
         if (!m.running) ...[
           if (m.searchQuery.isNotEmpty)
             Padding(
@@ -286,6 +307,7 @@ class MessageView extends ConsumerWidget {
           Row(
             children: [
               if (m.content.isNotEmpty) button(t('chat.copy'), Icons.copy_outlined, () => unawaited(Clipboard.setData(ClipboardData(text: m.content)))),
+              if (m.content.isNotEmpty) SpeakButton(chatId: chatId, messageId: m.id),
               if (last)
                 button(
                   t('answer.regenerate'),

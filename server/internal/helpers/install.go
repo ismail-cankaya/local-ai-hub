@@ -2,7 +2,9 @@
 package helpers
 
 import (
+	"archive/tar"
 	"archive/zip"
+	"compress/bzip2"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -13,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
@@ -26,7 +29,7 @@ type File struct {
 	URL     string
 	SHA256  string
 	Size    int64
-	Archive bool // zip; klasörün içine açılır
+	Archive bool // zip ya da tar.bz2; klasörün içine açılır
 }
 
 type Item struct {
@@ -108,7 +111,7 @@ func (in *Installer) Pull(ctx context.Context, id string, onProgress func(engine
 	for i, f := range it.Files {
 		name := f.Name
 		if f.Archive {
-			name = fmt.Sprintf("archive-%d.zip", i)
+			name = fmt.Sprintf("archive-%d", i)
 		}
 		path := filepath.Join(part, name)
 		if err := in.fetch(ctx, f, path, func(done, total int64) {
@@ -117,7 +120,11 @@ func (in *Installer) Pull(ctx context.Context, id string, onProgress func(engine
 			return err
 		}
 		if f.Archive {
-			if err := unzip(path, part); err != nil {
+			unpack := unzip
+			if strings.HasSuffix(f.URL, ".tar.bz2") {
+				unpack = untar
+			}
+			if err := unpack(path, part); err != nil {
 				return err
 			}
 			if err := os.Remove(path); err != nil {
@@ -239,15 +246,47 @@ func unzip(path, dir string) error {
 	return nil
 }
 
-func extract(root *os.Root, f *zip.File, name string) error {
-	if err := root.MkdirAll(filepath.Dir(name), 0o700); err != nil {
+func untar(path, dir string) error {
+	file, err := os.Open(path)
+	if err != nil {
 		return err
 	}
+	defer file.Close()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	for r := tar.NewReader(bzip2.NewReader(file)); ; {
+		h, err := r.Next()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if h.Typeflag != tar.TypeReg { // klasörler dosyayla açılır, bağlantılar alınmaz
+			continue
+		}
+		if err := write(root, filepath.FromSlash(h.Name), r); err != nil {
+			return fmt.Errorf("%s: %w", h.Name, err)
+		}
+	}
+}
+
+func extract(root *os.Root, f *zip.File, name string) error {
 	src, err := f.Open()
 	if err != nil {
 		return err
 	}
 	defer src.Close()
+	return write(root, name, src)
+}
+
+func write(root *os.Root, name string, src io.Reader) error {
+	if err := root.MkdirAll(filepath.Dir(name), 0o700); err != nil {
+		return err
+	}
 	out, err := root.OpenFile(name, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o700)
 	if err != nil {
 		return err

@@ -36,6 +36,8 @@ class DeviceChannel(private val activity: Activity, messenger: BinaryMessenger) 
     private var incoming: (() -> Map<String, Any>)? = null
 
     private val recorder = Recorder()
+    private val player = Player(activity)
+    private val speaker = Executors.newSingleThreadExecutor()
     private var asking: MethodChannel.Result? = null
 
     init {
@@ -68,6 +70,17 @@ class DeviceChannel(private val activity: Activity, messenger: BinaryMessenger) 
                 }
                 "recorded" -> run(result) { recorder.finish() }
                 "discard" -> run(result) { recorder.cancel(); null }
+                "play" -> {
+                    val wav = call.arguments as ByteArray
+                    speaker.execute {
+                        val out = runCatching { player.play(wav) }
+                        main.post { out.fold(result::success) { result.error("device", it.javaClass.simpleName, null) } }
+                    }
+                }
+                "silence" -> {
+                    player.stop()
+                    result.success(null)
+                }
                 "watch" -> {
                     // Android arka plandayken hizmet açtırmaz; o durumda 15 dakikalık denetim yakalar.
                     if (MainActivity.visible) HubService.start(activity)

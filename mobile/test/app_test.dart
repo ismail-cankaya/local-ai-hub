@@ -341,6 +341,28 @@ void main() {
     await closeApp(tester);
   });
 
+  testWidgets('cevap cümle cümle okunur ve kesilir', (tester) async {
+    server
+      ..sentences = ['Bir.', 'İki.', 'Üç.']
+      ..addChat('x', [message('u', 'user', 'soru'), message('a', 'assistant', 'Bir. İki. Üç.')]);
+    await openApp(tester, server, device);
+    await tester.tap(find.byTooltip('Sohbet listesi'));
+    await settle(tester);
+    await tester.tap(find.text('soru'));
+    await settle(tester);
+    await tester.tap(find.byTooltip('Sesli oku'));
+    await settle(tester);
+    expect(device.played, ['Bir.']);
+    device.playing!.complete(true);
+    await settle(tester);
+    expect(device.played, ['Bir.', 'İki.']);
+    await tester.tap(find.byTooltip('Okumayı durdur'));
+    await settle(tester);
+    expect(device.played, ['Bir.', 'İki.']);
+    expect(find.byTooltip('Sesli oku'), findsOneWidget);
+    await closeApp(tester);
+  });
+
   testWidgets('sıradaki soru silinebilir', (tester) async {
     await openApp(tester, server, device);
     server.cut();

@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { Artifact, Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session, Speech, Helpers, WebSearch } from '../api'
+import type { Artifact, Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session, Speech, Voice, Helpers, WebSearch } from '../api'
 
 export class FakeEventSource extends EventTarget {
   static all: FakeEventSource[] = []
@@ -46,6 +46,8 @@ export class FakeServer {
   search: WebSearch = { provider: '', hasKey: false, ready: false }
   speech: Speech = { ready: false, model: 'whisper-turbo', sentences: [{ text: 'Birinci cümle.', recorded: false }], results: [] }
   heard = ''
+  voice: Voice = { voice: '', speed: 1, ready: false }
+  sentences: string[] = []
   helpers: Helpers['items'] = [{ id: 'whisper', kind: 'speech-program', sizeBytes: 9 * 2 ** 20, installed: false }, { id: 'whisper-turbo', kind: 'speech-model', sizeBytes: 547 * 2 ** 20, installed: false }]
   helperDownloads: Download[] = []
   items: Item[] = []
@@ -75,6 +77,8 @@ export class FakeServer {
       this.calls.push(`${method} ${url}`)
       const body = init?.body && !(init.body instanceof Blob) ? JSON.parse(String(init.body)) : {}
       if (init?.body) this.bodies.push(body)
+      const n = /\/speech\?n=(\d+)$/.exec(url)?.[1]
+      if (n) return this.sentences[Number(n)] ? new Response(this.sentences[Number(n)]) : new Response(null, { status: 204 })
       const [status, reply] = this.handle(method, url.replace('/api/v1', ''), body)
       return new Response(JSON.stringify(reply), { status })
     })
@@ -198,6 +202,8 @@ export class FakeServer {
       else if (/versions\/\d+$/.test(path)) return [200, { version: this.versions[Number(path.split('/').at(-1)) - 1] }]
       return [200, { artifact: this.artifact, versions: this.versions.toReversed(), edit: { running: this.editing } }]
     }
+    if (path === '/voice' && method === 'POST') this.voice = { ...this.voice, ...(body as object) }
+    if (path === '/voice') return [200, this.voice]
     if (path === '/speech/transcribe') return [200, { text: this.heard }]
     if (path === '/speech/test') this.speech = { ...this.speech, results: [{ model: body.model as 'whisper-turbo', errorRate: 0.125, seconds: 1, audioSeconds: 4, heard: [{ sentence: 0, text: 'Birinci' }], at: '' }] }
     if (path.startsWith('/speech/test/')) this.speech = { ...this.speech, sentences: this.speech.sentences.map((s) => ({ ...s, recorded: true })) }

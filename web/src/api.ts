@@ -259,14 +259,20 @@ export const imageUrl = (image: Image) => `/api/v1/images/${image.id}`
 /** Servis bu cihazı artık tanımadığında yayımlanır. */
 export const UNPAIRED = 'hub:unpaired'
 
-export type HelperKind = 'speech-program' | 'speech-model'
+export type HelperKind = 'speech-program' | 'speech-model' | 'voice-program' | 'voice'
 
 export interface Helpers {
-  items: { id: 'whisper' | 'whisper-turbo' | 'whisper-medium' | 'whisper-small'; kind: HelperKind; sizeBytes: number; installed: boolean }[]
+  items: { id: 'whisper' | 'whisper-turbo' | 'whisper-medium' | 'whisper-small' | 'sherpa' | 'voice-fettah' | 'voice-fahrettin' | 'voice-dfki'; kind: HelperKind; sizeBytes: number; installed: boolean }[]
   downloads: Download[]
 }
 
 export type HelperId = Helpers['items'][number]['id']
+
+export interface Voice {
+  voice: string
+  speed: number
+  ready: boolean
+}
 
 export interface Speech {
   ready: boolean
@@ -293,6 +299,14 @@ async function request<T>(path: string, body?: unknown, method = 'POST'): Promis
   if (res.status === 401) dispatchEvent(new Event(UNPAIRED))
   if (!res.ok || data === null) throw new ApiError(data?.error?.code ?? 'unknown')
   return data as T
+}
+
+/** Ses döner; okunacak cümle kalmadıysa null. */
+async function sound(path: string, signal: AbortSignal): Promise<ArrayBuffer | null> {
+  const res = await fetch(`/api/v1${path}`, { signal }).catch(() => { throw new ApiError('network') })
+  if (res.status === 204) return null
+  if (!res.ok) throw new ApiError((await res.json().catch(() => null))?.error?.code ?? 'unknown')
+  return res.arrayBuffer()
 }
 
 export const api = {
@@ -328,6 +342,10 @@ export const api = {
   transcribe: (wav: Blob) => request<{ text: string }>('/speech/transcribe', wav).then((r) => r.text),
   recordSentence: (n: number, wav: Blob) => request<Speech>(`/speech/test/${n}`, wav),
   measureSpeech: (model: string) => request<Speech>('/speech/test', { model }),
+  voice: () => request<Voice>('/voice'),
+  setVoice: (v: { voice: string; speed: number }) => request<Voice>('/voice', v),
+  sampleVoice: (signal: AbortSignal) => sound('/voice/sample', signal),
+  sentence: (chatId: string, messageId: string, n: number, signal: AbortSignal) => sound(`/chats/${chatId}/messages/${messageId}/speech?n=${n}`, signal),
   memories: () => request<Memories>('/memories'),
   saveMemory: (text: string, id?: string) => request<Memories>('/memories', { id, text }),
   deleteMemory: (id: string) => request<Memories>(`/memories/${id}`, {}, 'DELETE'),

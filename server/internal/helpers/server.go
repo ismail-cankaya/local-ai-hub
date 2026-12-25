@@ -1,6 +1,7 @@
 package helpers
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -11,6 +12,19 @@ import (
 	"sync"
 	"time"
 )
+
+// Run kısa ömürlü bir programı pencere açmadan çalıştırır; servis kapanırsa o da kapanır.
+func Run(cmd *exec.Cmd) (output []byte, err error) {
+	var out bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	hide(cmd)
+	if err := cmd.Start(); err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrStart, err)
+	}
+	bind(cmd.Process.Pid)
+	err = cmd.Wait()
+	return out.Bytes(), err
+}
 
 var ErrStart = errors.New("yardımcı program açılamadı")
 

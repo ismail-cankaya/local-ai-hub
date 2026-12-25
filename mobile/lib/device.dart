@@ -32,6 +32,10 @@ class Device {
   Future<Uint8List> recorded() async => (await _channel.invokeMethod<Uint8List>('recorded'))!;
   Future<void> discard() => _channel.invokeMethod('discard');
 
+  /// WAV çalar. Sonuna kadar çalındıysa true; [silence] ya da başka bir uygulama kestiyse false.
+  Future<bool> play(Uint8List wav) async => await _channel.invokeMethod<bool>('play', wav) ?? false;
+  Future<void> silence() => _channel.invokeMethod('silence');
+
   /// Süren cevabı arka planda beklemeye başlar; gerekirse bildirim izni ister.
   Future<void> watch() => _channel.invokeMethod('watch');
 

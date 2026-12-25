@@ -20,6 +20,8 @@ React 19 arayüzü. Derlemesi servisin içine gömülür (`server/internal/webui
 - **Çalışma paneli:** `Artifact.tsx`; cevaptan ve kod bloğundan açılır. Mermaid `vite.config.ts` ile `vendor/` altına konur.
 - **audio.ts, useRecorder.ts:** mikrofon kaydı ve 16 kHz WAV'a çevirme. **Speech.tsx, Helpers.tsx:** kurulum listesi ve model ölçümü.
 
+- **speaker.ts, Voice.tsx:** cevabı sırayla çalma; ses ve hız ayarı.
+
 - **Güvenlik:** Model çıktısında ham HTML işlenmez, görsel yerine bağlantı gösterilir.
 - **Hata metni:** Servis yalnızca kod gönderir; `error.<kod>` anahtarı dil dosyasındadır.
 - **Tasarım:** İznik çinisi renkleri. Soru, cevabının başlığıdır; balon yoktur. Yazı tipi pakete dahildir, dışarıdan yüklenmez.

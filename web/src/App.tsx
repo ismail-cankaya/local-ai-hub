@@ -18,6 +18,7 @@ import type { OpenArtifact } from './Markdown'
 import { MemoryPage, Suggestion } from './Memory'
 import { ModelsPage } from './Models'
 import { ProjectPage, ProjectsPage } from './Projects'
+import { speakAnswer, stopSpeaking } from './speaker'
 import { SpeechPage } from './Speech'
 import { ChatList } from './Sidebar'
 import { TrashPage } from './Trash'
@@ -51,6 +52,7 @@ function Hub({ local }: { local: boolean }) {
     if (id === null || id === chatId) void reload()
   })
   useEffect(() => setFailure(null), [path])
+  useEffect(() => stopSpeaking, [chatId]) // başka sohbete geçince susar
 
   const chat = chats.find((c) => c.id === chatId)
   const title = chat?.title
@@ -73,7 +75,7 @@ function Hub({ local }: { local: boolean }) {
   const [projectId, setProjectId] = useState('')
   const [memoryOff, setMemoryOff] = useState(false)
   const [collectionId, setCollectionId] = useState('')
-  const { assistants, prompts, collections, canSearch, canDictate } = useLibrary(path, problem !== 'network')
+  const { assistants, prompts, collections, canSearch, canDictate, canSpeak } = useLibrary(path, problem !== 'network')
   const assistant = assistants.find((a) => a.id === assistantId)
 
   const send = (text: string, extra?: { editOf?: string; images?: string[]; files?: string[]; web?: boolean }) =>
@@ -183,6 +185,7 @@ function Hub({ local }: { local: boolean }) {
         ) : messages ? (
           <Conversation
             onOpen={open}
+            onSpeak={canSpeak ? (id) => void attempt(() => speakAnswer(chatId, id)) : undefined}
             header={chat && (
               <>
                 <ChatSettings key={chat.id} chat={chat} folders={folders} collections={collections} projects={projects ?? []} attempt={attempt} onChanged={refresh} onTrashed={() => { navigate('/'); void refresh() }} />

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, codeOf, type HelperId, type Speech } from './api'
 import { HelperList, useHelpers } from './Helpers'
 import { errorText, t } from './i18n'
+import { VoiceSettings } from './Voice'
 import { clock, useRecorder } from './useRecorder'
 
 const percent = (n: number) => t('speech.percent', { n: (100 * n).toLocaleString('tr', { maximumFractionDigits: 1 }) })
@@ -11,7 +12,9 @@ export function SpeechPage() {
   const [failure, setFailure] = useState<string | null>(null)
   const load = useCallback(() => void api.speech().then(setSpeech, (e) => setFailure(codeOf(e))), [])
   useEffect(load, [load])
-  const helpers = useHelpers(load)
+  const [changes, setChanges] = useState(0)
+  const changed = useCallback(() => { load(); setChanges((n) => n + 1) }, [load])
+  const helpers = useHelpers(changed)
   const attempt = async (action: () => Promise<unknown>) => {
     setFailure(null)
     try {
@@ -28,11 +31,12 @@ export function SpeechPage() {
         {failure && <p className="warning" role="alert">{errorText(failure)}</p>}
         {speech && (
           <>
-            <p role="status">{t(speech.ready ? 'speech.on' : 'speech.off')}</p>
             <section>
-              <h2>{t('speech.models')}</h2>
+              <h2>{t('speech.dictation')}</h2>
+              <p role="status">{t(speech.ready ? 'speech.on' : 'speech.off')}</p>
               <HelperList kinds={['speech-program', 'speech-model']} state={helpers} chosen={speech.model} onChoose={(id) => attempt(async () => setSpeech(await api.setSpeech(id)))} onChanged={load} />
             </section>
+            <VoiceSettings helpers={helpers} changes={changes} />
             <Measure speech={speech} onSpeech={setSpeech} attempt={attempt} installed={helpers.helpers?.items.filter((i) => i.kind === 'speech-model' && i.installed).map((i) => i.id) ?? []} />
           </>
         )}

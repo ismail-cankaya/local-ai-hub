@@ -27,6 +27,8 @@ Tek Go programı. API'yi ve web arayüzünü sunar, veriyi SQLite'ta tutar.
 - **internal/helpers:** yardımcı program ve modellerin kurulumu; programı isteyince açan, boşta kapatan `Server` (ADR-0024).
 - **internal/speech:** yazıya dökme ve modelleri kullanıcının kayıtlarıyla ölçme.
 
+- **internal/voice:** cevabı okunacak cümlelere bölme (`text.go`) ve seslendirme (ADR-0025).
+
 - **engine, engine/ollama:** Motor arayüzü ve Ollama uygulaması (ADR-0003). Her çağrıdan önce sürüm denetlenir. `done` gelmeden biten akış hata sayılır.
 - **runs:** Üretimi yürütür (ADR-0005). Sıra önemlidir: önce sonuç kaydedilir, sonra `done` yayımlanır. `context.go` geçmişi bağlama sığdırır; parça sayısı tahminîdir ve bilerek yüksektir.
 - **Açılış sırası:** Kapı alınmadan eski üretimler `interrupted` yapılmaz, yoksa ikinci kopya çalışan servisi bozardı.

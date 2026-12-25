@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, codeOf, type HelperKind, type Helpers } from './api'
+import { api, codeOf, type HelperId, type HelperKind, type Helpers } from './api'
 import { errorText, formatSize, t } from './i18n'
 
 /** Yardımcı program ve modellerin durumu; kurulum sürerken saniyede bir bakar. */
@@ -26,7 +26,7 @@ interface Props {
   state: ReturnType<typeof useHelpers>
   /** Seçili model; seçim yapılamayan listede verilmez. */
   chosen?: string
-  onChoose?: (id: string) => void
+  onChoose?: (id: HelperId) => void
   onChanged: () => void
 }
 
@@ -60,7 +60,7 @@ export function HelperList({ kinds, state: { helpers, setHelpers, active }, chos
                   <button type="button" className="quiet" onClick={() => attempt(() => api.cancelHelper(i.id))}>{t('download.stop')}</button>
                 ) : i.installed ? (
                   <>
-                    {onChoose && (chosen === i.id ? <strong>{t('helper.chosen')}</strong> : <button type="button" className="quiet" aria-label={t('helper.chooseName', { name })} onClick={() => onChoose(i.id)}>{t('helper.choose')}</button>)}
+                    {onChoose && !i.kind.endsWith('-program') && (chosen === i.id ? <strong>{t('helper.chosen')}</strong> : <button type="button" className="quiet" aria-label={t('helper.chooseName', { name })} onClick={() => onChoose(i.id)}>{t('helper.choose')}</button>)}
                     <button type="button" className="quiet" aria-label={t('helper.removeName', { name })} onClick={() => attempt(() => api.removeHelper(i.id))}>{t('helper.remove')}</button>
                   </>
                 ) : (
