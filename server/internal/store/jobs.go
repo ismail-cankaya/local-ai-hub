@@ -40,7 +40,13 @@ type Job struct {
 	Steps        []JobStep       `json:"steps"`
 	CreatedAt    int64           `json:"createdAt"`
 	FinishedAt   int64           `json:"finishedAt,omitempty"`
+	ScheduleID   string          `json:"-"`
+	DueAt        int64           `json:"dueAt,omitempty"` // okunurken yalnızca geç başladıysa dolu
+	FileID       string          `json:"-"`
 }
+
+// Late görevin zamanından belirgin biçimde sonra başladığını söyler.
+func (j Job) Late() bool { return j.DueAt > 0 && j.CreatedAt-j.DueAt > 10*60_000 }
 
 type JobStep struct {
 	N         int    `json:"n"`
@@ -52,14 +58,14 @@ type JobStep struct {
 func (s *Store) AddJob(ctx context.Context, j Job) (Job, error) {
 	j.ID, j.CreatedAt, j.Steps = rand.Text(), now(), []JobStep{}
 	return j, s.change(ctx, func(tx *sql.Tx) (string, error) {
-		_, err := tx.ExecContext(ctx, `INSERT INTO jobs (id, user_id, chat_id, kind, goal, model, ask_plan, status, limit_minutes, limit_calls, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			j.ID, j.UserID, j.ChatID, j.Kind, j.Goal, j.Model, j.AskPlan, j.Status, j.LimitMinutes, j.LimitCalls, j.CreatedAt)
+		_, err := tx.ExecContext(ctx, `INSERT INTO jobs (id, user_id, chat_id, kind, goal, model, ask_plan, status, limit_minutes, limit_calls, created_at, schedule_id, due_at, file_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			j.ID, j.UserID, j.ChatID, j.Kind, j.Goal, j.Model, j.AskPlan, j.Status, j.LimitMinutes, j.LimitCalls, j.CreatedAt, j.ScheduleID, j.DueAt, j.FileID)
 		return j.ChatID, err
 	})
 }
 
 func (s *Store) jobs(ctx context.Context, where string, args ...any) ([]Job, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.user_id, j.chat_id, j.kind, j.goal, j.model, j.ask_plan, j.status, j.reason, j.limit_minutes * (j.extended + 1), j.limit_calls * (j.extended + 1), j.extended, j.spent_ms, j.report_id, j.review, j.created_at, coalesce(j.finished_at, 0),
+	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.user_id, j.chat_id, j.kind, j.goal, j.model, j.ask_plan, j.status, j.reason, j.limit_minutes * (j.extended + 1), j.limit_calls * (j.extended + 1), j.extended, j.spent_ms, j.report_id, j.review, j.created_at, coalesce(j.finished_at, 0), j.schedule_id, j.due_at, j.file_id,
 		(SELECT count(*) FROM tool_calls t JOIN messages m ON m.id = t.message_id WHERE m.chat_id = j.chat_id AND t.created_at >= j.created_at),
 		(SELECT coalesce(json_group_array(json_object('n', n, 'title', title, 'status', status, 'messageId', message_id) ORDER BY n), '[]') FROM job_steps WHERE job_id = j.id)
 		FROM jobs j JOIN chats c ON c.id = j.chat_id WHERE `+where, args...)
@@ -71,8 +77,11 @@ func (s *Store) jobs(ctx context.Context, where string, args ...any) ([]Job, err
 	for rows.Next() {
 		var j Job
 		var review, steps string
-		if err := rows.Scan(&j.ID, &j.UserID, &j.ChatID, &j.Kind, &j.Goal, &j.Model, &j.AskPlan, &j.Status, &j.Reason, &j.LimitMinutes, &j.LimitCalls, &j.Extended, &j.SpentMs, &j.ReportID, &review, &j.CreatedAt, &j.FinishedAt, &j.Calls, &steps); err != nil {
+		if err := rows.Scan(&j.ID, &j.UserID, &j.ChatID, &j.Kind, &j.Goal, &j.Model, &j.AskPlan, &j.Status, &j.Reason, &j.LimitMinutes, &j.LimitCalls, &j.Extended, &j.SpentMs, &j.ReportID, &review, &j.CreatedAt, &j.FinishedAt, &j.ScheduleID, &j.DueAt, &j.FileID, &j.Calls, &steps); err != nil {
 			return nil, err
+		}
+		if !j.Late() {
+			j.DueAt = 0
 		}
 		if review != "" {
 			j.Review = json.RawMessage(review)

@@ -54,3 +54,32 @@ test('denetimde bulunamayan cümle gösterilir', async () => {
   c.getByText('Ay peynirdir.')
   expect(c.queryByRole('button')).toBeNull()
 })
+
+test('görev seçilen gün ve saate kurulur', async () => {
+  history.replaceState(null, '', '/jobs')
+  render(<App />)
+  await userEvent.type(await screen.findByLabelText('Ne yapılsın?'), 'Özet')
+  await userEvent.selectOptions(screen.getByLabelText('Ne zaman?'), 'weekly')
+  await userEvent.click(screen.getByLabelText('Cumartesi'))
+  await userEvent.click(screen.getByLabelText('Pazar'))
+  await userEvent.click(screen.getByLabelText(/baştan izin ver/))
+  await userEvent.click(screen.getByRole('button', { name: 'Görevi kur' }))
+  expect(server.bodies).toContainEqual({ kind: 'weekly', goal: 'Özet', model: 'qwen3-vl:8b-instruct', minutes: 30, calls: 30, allowWeb: true, minute: 480, weekdays: 0b0111110 })
+})
+
+test('kurulu görev zamanını ve atlanma nedenini gösterir, kapatılır', async () => {
+  server.schedules = [{ id: 's1', kind: 'weekly', goal: 'Özet', model: 'm', minutes: 5, calls: 5, allowWeb: false, minute: 485, weekdays: 0b10, enabled: true, note: 'busy' }]
+  history.replaceState(null, '', '/jobs')
+  render(<App />)
+  await screen.findByText('Pazartesi, saat 08:05.')
+  screen.getByText(/önceki çalışma bitmediği için atlandı/)
+  await userEvent.click(screen.getByLabelText('Açık'))
+  expect(server.bodies).toContainEqual({ enabled: false })
+})
+
+test('geç başlayan görev bunu söyler', async () => {
+  server.task = { ...fakeJob, dueAt: 1_700_000_000_000, createdAt: 1_700_010_000_000 }
+  history.replaceState(null, '', '/chats/c1')
+  render(<App />)
+  within(await card()).getByText(/için kurulmuştu/)
+})

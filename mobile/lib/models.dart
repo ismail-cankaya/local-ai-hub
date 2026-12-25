@@ -65,12 +65,14 @@ class Job {
       limitCalls = j['limitCalls'] as int? ?? 0,
       spentMs = j['spentMs'] as int? ?? 0,
       calls = j['calls'] as int? ?? 0,
+      dueAt = j['dueAt'] as int?,
+      createdAt = j['createdAt'] as int? ?? 0,
       checked = (j['review'] as Map?)?['checked'] as int?,
       weak = ((j['review'] as Map?)?['weak'] as List? ?? const []).cast<String>(),
       steps = [for (final s in j['steps'] as List? ?? const []) (title: (s as Map)['title'] as String, status: s['status'] as String)];
   final String id, status, reason;
-  final int limitMinutes, limitCalls, spentMs, calls;
-  final int? checked;
+  final int limitMinutes, limitCalls, spentMs, calls, createdAt;
+  final int? checked, dueAt;
   final List<String> weak;
   final List<({String title, String status})> steps;
 

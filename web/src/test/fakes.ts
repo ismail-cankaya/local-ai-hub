@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { Artifact, Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session, Speech, Voice, Helpers, WebSearch, Picture, Model, Job, Connection, ToolCall, ToolInfo } from '../api'
+import type { Artifact, Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session, Speech, Voice, Helpers, WebSearch, Picture, Model, Job, Schedule, Connection, ToolCall, ToolInfo } from '../api'
 
 export class FakeEventSource extends EventTarget {
   static all: FakeEventSource[] = []
@@ -65,6 +65,7 @@ export class FakeServer {
   toolCalls: ToolCall[] = []
   connections: Connection[] = []
   task: Job | null = null
+  schedules: Schedule[] = []
   bodies: unknown[] = []
   calls: string[] = []
   nextError: { status: number; code: string } | null = null
@@ -269,6 +270,9 @@ export class FakeServer {
     }
     if (path.startsWith('/files/')) return [200, { file: this.files.find((f) => path.endsWith(f.id)), parts: [{ label: 'sayfa 1', text: 'dosyanın metni' }] }]
     if (path === '/images') return [200, { image: { id: `img${++this.images}`, width: 4, height: 3 } }]
+    if (path === '/schedules' && method === 'GET') return [200, { schedules: this.schedules }]
+    if (path === '/schedules') return [200, { schedule: {} }]
+    if (path.startsWith('/schedules/')) return [200, { ok: true }]
     if (path === '/jobs' && method === 'GET') return [200, { jobs: this.task ? [this.task] : [] }]
     if (path === '/jobs') return [200, { job: (this.task = { ...fakeJob, goal: (body as unknown as Job).goal }) }]
     if (path.startsWith('/jobs/')) return [200, { job: this.task }]

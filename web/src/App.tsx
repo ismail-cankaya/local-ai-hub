@@ -185,7 +185,7 @@ function Hub({ local }: { local: boolean }) {
       ) : path === '/compare' ? (
         <ComparePage models={models} problem={problem} />
       ) : path === '/jobs' ? (
-        <JobsPage models={models} model={model} onModel={choose} version={version} onStarted={refresh} />
+        <JobsPage local={local} models={models} model={model} onModel={choose} version={version} onStarted={refresh} />
       ) : path === '/pictures' ? (
         <PicturesPage />
       ) : path === '/speech' ? (

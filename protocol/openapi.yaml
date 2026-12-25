@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: local-ai-hub API
-  version: 5.3.0
+  version: 5.4.0
   description: |
     Yalnızca 127.0.0.1 üzerinde sunulur. Gövdeli istekler application/json olmalıdır.
     Uzak cihaz eşleşmeden yalnızca /session ve /pairing/claim uçlarına ulaşır, ötekiler 401 döner.
@@ -417,9 +417,19 @@ paths:
       description: "Gövde: goal, model, askPlan, minutes (1-600), calls (1-500), isteğe bağlı projectId ve collectionId"
       responses: { "200": { description: "job" }, "400": { description: bad_job } }
   /jobs/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
     post:
       summary: "Karar verir: approve (isteğe bağlı steps), continue, finish, cancel"
       responses: { "200": { description: "job" }, "409": { description: job_state } }
+  /schedules:
+    get: { summary: Kurulu görevler, responses: { "200": { description: "schedules: Schedule[]" } } }
+    post:
+      summary: "Görev kurar; kind: once (nextAt), weekly (minute, weekdays), folder (yalnızca bilgisayardan)"
+      responses: { "200": { description: "schedule" }, "400": { description: "bad_schedule, bad_job, folder_missing" }, "403": { description: local_only } }
+  /schedules/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch: { summary: "Açar ya da kapatır: enabled", responses: { "200": { description: "ok: true" } } }
+    delete: { summary: Kurulu görevi siler; başlattığı görevler kalır, responses: { "200": { description: "ok: true" } } }
   /evals:
     get:
       summary: Son deneme ve modellerin son sınama puanları

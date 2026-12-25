@@ -75,6 +75,10 @@ func TestPairingFlowOverRemote(t *testing.T) {
 			t.Errorf("%s: kod=%d", path, w.Code)
 		}
 	}
+	// Bilgisayardaki bir klasörü de izletemez.
+	if w := do(h, "POST", "/api/v1/schedules", `{"kind":"folder","goal":"x","model":"m","minutes":5,"calls":5,"folder":"C:\\Users"}`, fromRemote(cookie)); w.Code != 403 {
+		t.Errorf("klasör: kod=%d", w.Code)
+	}
 	devices := call(t, h, "GET", "/api/v1/devices", "", 200)["devices"].([]any)
 	id, _ := json.Marshal(map[string]any{"id": devices[0].(map[string]any)["id"]})
 	call(t, h, "POST", "/api/v1/devices/revoke", string(id), 200)

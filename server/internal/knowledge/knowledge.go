@@ -112,7 +112,7 @@ func (x *Index) Sync(ctx context.Context) {
 }
 
 func (x *Index) syncFolder(ctx context.Context, c store.Collection) error {
-	found, err := scan(c.Folder)
+	found, err := Scan(c.Folder)
 	if err != nil {
 		return err
 	}
@@ -136,7 +136,7 @@ func (x *Index) syncFolder(ctx context.Context, c store.Collection) error {
 			return ctx.Err()
 		}
 		now.ID = was.ID
-		parts, data, err := readFile(ctx, filepath.Join(c.Folder, filepath.FromSlash(path)), now.Size)
+		parts, data, err := ReadFile(ctx, filepath.Join(c.Folder, filepath.FromSlash(path)), now.Size)
 		if err != nil {
 			now.ErrorCode = documents.Code(err)
 		}
@@ -152,8 +152,8 @@ func (x *Index) syncFolder(ctx context.Context, c store.Collection) error {
 	return nil
 }
 
-// scan klasördeki okunabilir dosyaları listeler; bağlantıları izlemez.
-func scan(root string) (map[string]store.Item, error) {
+// Scan klasördeki okunabilir dosyaları listeler; bağlantıları izlemez.
+func Scan(root string) (map[string]store.Item, error) {
 	if info, err := os.Stat(root); err != nil || !info.IsDir() {
 		return nil, ErrFolderMissing
 	}
@@ -195,8 +195,8 @@ func skipped(name string) bool {
 	return strings.HasPrefix(name, ".") || strings.HasPrefix(name, "$") || strings.HasPrefix(name, "~$") || name == "node_modules" || name == "AppData"
 }
 
-// readFile bölümleri, tablo dosyasıysa aslını da verir.
-func readFile(ctx context.Context, path string, size int64) (parts []store.FilePart, original []byte, err error) {
+// ReadFile bölümleri, tablo dosyasıysa aslını da verir.
+func ReadFile(ctx context.Context, path string, size int64) (parts []store.FilePart, original []byte, err error) {
 	if size > documents.MaxBytes {
 		return nil, nil, documents.ErrTooBig
 	}

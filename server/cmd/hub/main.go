@@ -30,6 +30,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/paint"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/sandbox"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/schedule"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/speech"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/tools"
@@ -84,6 +85,7 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	const contextTokens = 8192
 	manager = runs.New(st, eng, runs.Options{ContextTokens: contextTokens, FlushEvery: 500 * time.Millisecond, Search: index, Web: search, Tools: toolbox, NotifyAfter: 20 * time.Second, AskAfter: 15 * time.Second})
 	background := jobs.NewManager(st, manager, eng, jobs.Options{Tools: toolbox, RetryIn: 20 * time.Second})
+	timetable := schedule.New(st, background)
 	editor := artifacts.New(st, eng, manager.Exclusive, contextTokens)
 	exams := evals.New(eng, manager, st)
 	downloads := library.New(eng, func() (int64, error) {
@@ -104,7 +106,7 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	srv := &http.Server{
 		Handler: api.New(api.Options{Version: version, Port: port, Web: webui.FS(), Store: st, Engine: eng, Runs: manager,
 			ModelStore: eng, Downloads: downloads, Evals: exams, Knowledge: index, Search: search, Artifacts: editor, Access: access.New(st),
-			Speech: dictation, Voice: voice.New(st, installer), Paint: pictures, Tools: toolbox, Connections: connected, Sandbox: python, Jobs: background, Helpers: installer, HelperDownloads: helperDownloads, Restart: stop}),
+			Speech: dictation, Voice: voice.New(st, installer), Paint: pictures, Tools: toolbox, Connections: connected, Sandbox: python, Jobs: background, Schedules: timetable, Helpers: installer, HelperDownloads: helperDownloads, Restart: stop}),
 		// Kapanışta açık akışlar bu bağlamla biter; yoksa kapanış onları beklerdi.
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 		ReadHeaderTimeout: 10 * time.Second,
@@ -126,6 +128,8 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	go dailyBackups(ctx, st)
 	indexing := make(chan struct{})
 	go func() { defer close(indexing); index.Run(ctx) }()
+	timing := make(chan struct{})
+	go func() { defer close(timing); timetable.Run(ctx) }()
 	failed := make(chan error, 1)
 	go func() { failed <- srv.Serve(ln) }()
 	slog.Info("servis açıldı", "adres", "http://"+cfg.Addr, "sürüm", version, "veri", cfg.DataDir)
@@ -136,6 +140,7 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	case <-ctx.Done():
 	}
 	<-indexing
+	<-timing
 	downloads.Shutdown()
 	helperDownloads.Shutdown()
 	dictation.Shutdown()
