@@ -74,3 +74,18 @@ test('model önceden belleğe alınır', async () => {
   await userEvent.click(within(await row('qwen2.5:7b')).getByRole('button', { name: 'Belleğe al' }))
   await waitFor(async () => expect((await row('qwen2.5:7b')).textContent).toContain('Bellekte'))
 })
+
+test('önerilen model adı yazılmadan indirilir, kurulu olan önerilmez', async () => {
+  server.models.push({ name: 'lfm2.5:8b', sizeBytes: 5 * 2 ** 30 })
+  render(<App />)
+  await row('lfm2.5:8b')
+  const li = await row('qwen3.5:4b')
+  await waitFor(() => expect(li.textContent).toContain('Ekran kartına sığar'))
+  expect(li.textContent).toContain('3,1 GB')
+  expect(screen.queryByRole('button', { name: 'lfm2.5:8b indir' })).toBeNull()
+  await userEvent.click(within(li).getByRole('button', { name: 'qwen3.5:4b indir' }))
+  expect(server.bodies).toContainEqual({ name: 'qwen3.5:4b' })
+  expect(await screen.findByRole('progressbar', { name: 'qwen3.5:4b' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'qwen3.5:4b indir' })).toBeNull()
+  expect((screen.getByRole('button', { name: 'gemma4:e4b indir' }) as HTMLButtonElement).disabled).toBe(true)
+})

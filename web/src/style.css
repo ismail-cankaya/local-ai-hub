@@ -149,6 +149,7 @@ main.page .exam-model { margin-top: 1.5rem; }
 .fit.tooBig { color: var(--coral); }
 .models { margin: 0; padding: 0; list-style: none; }
 .models li, .progress { padding-block: 0.9rem; border-top: 1px solid var(--line); }
+.group { margin: 2rem 0 0.6rem; font-size: 1rem; }
 .row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.1rem 1rem; }
 .row span { color: var(--muted); }
 .actions, .confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.25rem; margin-top: 0.25rem; font-size: 0.875rem; }

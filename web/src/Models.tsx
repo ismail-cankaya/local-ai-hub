@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api, codeOf, fitOf, type Download, type Model, type Resources } from './api'
+import { catalog } from './catalog'
 import { useDownloads, useResources } from './hooks'
 import { errorText, formatSize, t } from './i18n'
 
@@ -38,6 +39,8 @@ export function ModelsPage({ models, model, onModel, onChanged, problem }: Props
     setLoading(null)
   }
   const warning = problem ?? failure
+  // Kurulu ya da aşağıda satırı olan model yeniden önerilmez.
+  const suggested = models ? catalog.filter((c) => !models.some((m) => m.name === c.name) && !downloads.some((d) => d.name === c.name)) : []
 
   return (
     <main className="page">
@@ -86,6 +89,19 @@ export function ModelsPage({ models, model, onModel, onChanged, problem }: Props
               onResume={() => download(d.name)}
             />
           ))}
+          {suggested.length > 0 && <h3 className="group">{t('catalog.title')}</h3>}
+          <ul className="models">
+            {suggested.map((c) => (
+              <li key={c.name}>
+                <div className="row"><h3>{c.name}</h3><span>{formatSize(c.sizeBytes)}</span></div>
+                <p className="fit">{t(c.use)}</p>
+                <FitNote size={c.sizeBytes} limits={resources?.limits} />
+                <div className="actions">
+                  <button type="button" className="quiet" aria-label={t('catalog.download', { name: c.name })} disabled={active || problem !== null} onClick={() => void download(c.name)}>{t('download.start')}</button>
+                </div>
+              </li>
+            ))}
+          </ul>
         </section>
       </div>
     </main>
