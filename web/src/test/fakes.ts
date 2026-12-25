@@ -66,7 +66,6 @@ export class FakeServer {
       if (method === 'POST') this.backups = [{ name: 'elle-1.db', kind: 'elle', sizeBytes: 5 * 2 ** 20, createdAt: 1 }, ...this.backups]
       return [200, { folder: 'C:\\veri\\backups', backups: this.backups }]
     }
-    if (path === '/backups/restore') return [200, { ok: true }]
     if (path === '/devices') return [200, { devices: this.devices }]
     if (path === '/devices/revoke') {
       this.devices = this.devices.filter((d) => d.id !== body.id)
@@ -99,6 +98,7 @@ export class FakeServer {
       this.nextError = null
       return [e.status, { error: { code: e.code } }]
     }
+    if (path === '/backups/restore') return [200, { ok: true }]
     if (path === '/models') {
       this.downloads = [{ name: body.name ?? '', status: 'running', total: 400, completed: 100 }]
       return [200, { downloads: this.downloads }]
