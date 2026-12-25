@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image"
 	"image/png"
 	"log/slog"
 	"math/rand/v2"
@@ -65,7 +66,15 @@ var Catalog = []helpers.Item{
 		encoder,
 		{Name: "vae.safetensors", URL: hf + "Comfy-Org/z_image_turbo/resolve/6fc90a3b1b653e935a0d175e260736de25b84df5/split_files/vae/ae.safetensors", SHA256: "afc8e28272cd15db3919bacdb6918ce9c1ed22e96cb12c4d5ed0fba823529e38", Size: 335304388},
 	}},
+	{ID: upscaler, Kind: "image-upscaler", Files: []helpers.File{{Name: "model.safetensors", URL: hf + "Comfy-Org/Real-ESRGAN_repackaged/resolve/5fd49b7b278836f48af63ecd314d0f98ab336105/RealESRGAN_x4plus.safetensors", SHA256: "37f9a931c215f040aa6d50f711f2cb115f713c46df1d0d6469a8bd7bfe9a60bb", Size: 66857836}}},
 }
+
+// Görsel işlerinin türleri.
+const (
+	KindCreate  = "create"
+	KindEdit    = "edit"
+	KindUpscale = "upscale"
+)
 
 var steps = map[string]int{"flux2-klein": 4, "z-image": 8}
 
@@ -91,6 +100,12 @@ func New(st *store.Store, in *helpers.Installer, exclusive func(context.Context,
 	return &Service{store: st, install: in, exclusive: exclusive, release: release, command: exec.CommandContext, jobs: map[string]*job{}}
 }
 
+// Can kurulu olanlarla yapılabilen işlerdir.
+func (s *Service) Can(kind string) bool {
+	need := map[string]string{KindEdit: editModel, KindUpscale: upscaler}[kind]
+	return s.install.Installed(program) && s.install.Installed(need)
+}
+
 // Models kurulu modellerdir; program yoksa boştur.
 func (s *Service) Models() []string {
 	out := []string{}
@@ -106,6 +121,9 @@ func (s *Service) Models() []string {
 }
 
 type Request struct {
+	Kind   string // boş: create
+	Source string // düzenlenecek ya da büyütülecek görsel
+	Mask   []byte // PNG, beyaz yerler değişir; boş: bütün görsel
 	Prompt string
 	Model  string // boş: ilk kurulu
 	Width  int
@@ -139,7 +157,18 @@ func (s *Service) check(in *Request) error {
 
 // Start görseli sıraya koyar ve hemen döner.
 func (s *Service) Start(ctx context.Context, userID string, in Request) (store.Picture, error) {
-	if err := s.check(&in); err != nil {
+	var mask image.Image
+	var err error
+	switch in.Kind {
+	case "", KindCreate:
+		in.Kind, in.Source = KindCreate, ""
+		err = s.check(&in)
+	case KindEdit, KindUpscale:
+		mask, err = s.checkSource(ctx, userID, &in)
+	default:
+		err = ErrInput
+	}
+	if err != nil {
 		return store.Picture{}, err
 	}
 	s.mu.Lock()
@@ -150,18 +179,18 @@ func (s *Service) Start(ctx context.Context, userID string, in Request) (store.P
 	case len(s.jobs) >= MaxQueue:
 		return store.Picture{}, ErrFull
 	}
-	p, err := s.store.AddPicture(ctx, userID, store.Picture{Prompt: in.Prompt, Model: in.Model, Width: in.Width, Height: in.Height, Seed: in.Seed})
+	p, err := s.store.AddPicture(ctx, userID, store.Picture{Kind: in.Kind, SourceID: in.Source, Prompt: in.Prompt, Model: in.Model, Width: in.Width, Height: in.Height, Seed: in.Seed})
 	if err != nil {
 		return p, err
 	}
 	work, cancel := context.WithCancelCause(context.Background())
 	s.jobs[p.ID] = &job{cancel: cancel}
 	s.wg.Add(1)
-	go s.run(work, userID, p)
+	go s.run(work, userID, p, mask)
 	return p, nil
 }
 
-func (s *Service) run(ctx context.Context, userID string, p store.Picture) {
+func (s *Service) run(ctx context.Context, userID string, p store.Picture, mask image.Image) {
 	defer s.wg.Done()
 	var data []byte
 	var took time.Duration
@@ -173,7 +202,7 @@ func (s *Service) run(ctx context.Context, userID string, p store.Picture) {
 			slog.Warn("sohbet modeli karttan indirilemedi", "hata", err) // üretim yavaşlar ama yürür
 		}
 		started := time.Now()
-		data, err = s.paint(ctx, p)
+		data, err = s.paint(ctx, userID, p, mask)
 		took = time.Since(started)
 		return err
 	})
@@ -206,7 +235,22 @@ func (s *Service) run(ctx context.Context, userID string, p store.Picture) {
 
 var stepLine = regexp.MustCompile(`\b(\d+)/(\d+) - `)
 
-func (s *Service) paint(ctx context.Context, p store.Picture) ([]byte, error) {
+func (s *Service) paint(ctx context.Context, userID string, p store.Picture, mask image.Image) ([]byte, error) {
+	dir, err := os.MkdirTemp("", "hub-picture")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(dir)
+	switch p.Kind {
+	case KindEdit:
+		return s.edit(ctx, userID, dir, p, mask)
+	case KindUpscale:
+		return s.upscale(ctx, userID, dir, p)
+	}
+	return s.create(ctx, dir, p, p.Width, p.Height)
+}
+
+func (s *Service) create(ctx context.Context, dir string, p store.Picture, width, height int, more ...string) ([]byte, error) {
 	exe, err := s.install.Find(program, "sd-cli.exe")
 	if err != nil {
 		return nil, ErrNotInstalled
@@ -215,20 +259,15 @@ func (s *Service) paint(ctx context.Context, p store.Picture) ([]byte, error) {
 	if err != nil {
 		return nil, ErrNotInstalled
 	}
-	dir, err := os.MkdirTemp("", "hub-picture")
-	if err != nil {
-		return nil, err
-	}
-	defer os.RemoveAll(dir)
 	prompt, out := filepath.Join(dir, "prompt.txt"), filepath.Join(dir, "out.png")
 	if err := os.WriteFile(prompt, []byte(p.Prompt), 0o600); err != nil {
 		return nil, err
 	}
 	total := steps[p.Model]
 	args := []string{"--diffusion-model", model, "--llm", filepath.Join(filepath.Dir(model), "encoder.gguf"), "--vae", filepath.Join(filepath.Dir(model), "vae.safetensors"),
-		"--prompt-file", prompt, "-W", strconv.Itoa(p.Width), "-H", strconv.Itoa(p.Height), "--seed", strconv.FormatInt(p.Seed, 10),
+		"--prompt-file", prompt, "-W", strconv.Itoa(width), "-H", strconv.Itoa(height), "--seed", strconv.FormatInt(p.Seed, 10),
 		"--steps", strconv.Itoa(total), "--cfg-scale", "1.0", "--sampling-method", "euler", "--disable-image-metadata", "-o", out}
-	return s.execute(ctx, p.ID, total, exe, out, args)
+	return s.execute(ctx, p.ID, total, exe, out, append(args, more...))
 }
 
 // execute programı çalıştırır, adımları izler ve yazdığı görseli okur.
@@ -237,7 +276,7 @@ func (s *Service) execute(ctx context.Context, id string, total int, exe, out st
 	defer cancel()
 	said, err := helpers.RunWatching(s.command(limited, exe, args...), func(line string) {
 		// Model yüklenirken de çubuk çizilir; toplamı adım sayısı olan çubuk üretimdir.
-		if m := stepLine.FindStringSubmatch(line); m != nil && m[2] == strconv.Itoa(total) {
+		if m := stepLine.FindStringSubmatch(line); m != nil && total > 0 && m[2] == strconv.Itoa(total) {
 			step, _ := strconv.Atoi(m[1])
 			s.mu.Lock()
 			s.jobs[id].step, s.jobs[id].total = step, total

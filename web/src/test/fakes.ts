@@ -209,7 +209,7 @@ export class FakeServer {
       const [, , id, action] = path.split('/')
       if (method === 'DELETE') this.pictures = this.pictures.filter((p) => p.id !== id)
       if (action === 'cancel') this.pictures = this.pictures.map((p) => (p.id === id ? { ...p, status: 'cancelled' } : p))
-      return [200, { models: this.pictureModels, pictures: this.pictures, more: false }]
+      return [200, { models: this.pictureModels, canEdit: this.pictureModels.includes('flux2-klein'), canUpscale: this.pictureModels.length > 0, pictures: this.pictures, more: false }]
     }
     if (path === '/voice' && method === 'POST') this.voice = { ...this.voice, ...(body as object) }
     if (path === '/voice') return [200, this.voice]

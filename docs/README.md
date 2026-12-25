@@ -2,6 +2,7 @@
 
 | Alan | Değer |
 |---|---|
+| 4.4 | [Görsel düzenleme](releases/4.4-image-editing.md): 👀 gerçek modelle deneme bekliyor |
 | 4.3 | [Görsel üretme](releases/4.3-image-generation.md): 👀 gerçek modelle deneme bekliyor |
 | 4.2 | [Sesli sohbet](releases/4.2-voice-conversation.md): 👀 gerçek konuşmayla deneme bekliyor |
 | 4.1 | [Sesli okuma](releases/4.1-read-aloud.md): 👀 gerçek sesle deneme bekliyor |

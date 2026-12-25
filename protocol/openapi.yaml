@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: local-ai-hub API
-  version: 4.3.0
+  version: 4.4.0
   description: |
     Yalnızca 127.0.0.1 üzerinde sunulur. Gövdeli istekler application/json olmalıdır.
     Uzak cihaz eşleşmeden yalnızca /session ve /pairing/claim uçlarına ulaşır, ötekiler 401 döner.
@@ -329,9 +329,9 @@ paths:
     get:
       summary: Kurulu görsel modelleri ve galeri; en yeniden eskiye 40'ar
       parameters: [{ name: before, in: query, schema: { type: integer } }]
-      responses: { '200': { description: "models, pictures (step, steps sürerken), more" } }
+      responses: { '200': { description: "models, canEdit, canUpscale, pictures (step, steps sürerken), more" } }
     post:
-      summary: Görseli sıraya koyar (prompt, width, height; model, seed seçimlik)
+      summary: Görseli sıraya koyar (prompt, width, height; model, seed seçimlik). kind edit ya da upscale ise source, istenirse mask verilir
       responses:
         '202': { description: picture }
         '400': { description: bad_picture_settings }
