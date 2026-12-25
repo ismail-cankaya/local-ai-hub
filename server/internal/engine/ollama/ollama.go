@@ -96,26 +96,14 @@ func (c *Client) Chat(ctx context.Context, req engine.ChatRequest, onText func(s
 	for i, m := range req.Messages {
 		messages[i] = message(m)
 	}
-	body, err := json.Marshal(map[string]any{
+	resp, err := c.send(ctx, http.MethodPost, "/api/chat", map[string]any{
 		"model": req.Model, "messages": messages, "stream": true,
 		"options": map[string]int{"num_ctx": req.ContextTokens, "num_predict": req.MaxTokens},
 	})
 	if err != nil {
 		return res, err
 	}
-	r, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+"/api/chat", bytes.NewReader(body))
-	if err != nil {
-		return res, err
-	}
-	r.Header.Set("Content-Type", "application/json")
-	resp, err := c.http.Do(r)
-	if err != nil {
-		return res, wrapDial(ctx, err)
-	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return res, statusError(resp)
-	}
 	lines := bufio.NewReader(resp.Body)
 	for {
 		line, readErr := lines.ReadBytes('\n')

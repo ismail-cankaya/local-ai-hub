@@ -93,3 +93,38 @@ func TestChatErrors(t *testing.T) {
 		t.Errorf("kapalı motor: %v", err)
 	}
 }
+
+func TestPullStreamsProgressAndReportsErrors(t *testing.T) {
+	reply := `{"status":"pulling manifest"}
+{"status":"pulling a","digest":"sha256:a","total":10,"completed":4}
+{"status":"success"}`
+	c := fake(t, "0.40.0", map[string]http.HandlerFunc{"/api/pull": func(w http.ResponseWriter, r *http.Request) { fmt.Fprintln(w, reply) }})
+	var got []engine.PullProgress
+	on := func(p engine.PullProgress) { got = append(got, p) }
+	if err := c.Pull(context.Background(), "m", on); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0] != (engine.PullProgress{Digest: "sha256:a", Total: 10, Completed: 4}) {
+		t.Fatalf("%+v", got)
+	}
+	reply = `{"error":"pull model manifest: file does not exist"}`
+	if err := c.Pull(context.Background(), "yok", on); !errors.Is(err, engine.ErrModelNotFound) {
+		t.Fatalf("olmayan model: %v", err)
+	}
+	reply = `{"status":"pulling manifest"}`
+	if err := c.Pull(context.Background(), "m", on); err == nil {
+		t.Fatal("success gelmeden biten indirme başarılı sayıldı")
+	}
+}
+
+func TestDeleteSendsModelName(t *testing.T) {
+	var method string
+	var sent struct{ Model string }
+	c := fake(t, "0.40.0", map[string]http.HandlerFunc{"/api/delete": func(w http.ResponseWriter, r *http.Request) {
+		method = r.Method
+		_ = json.NewDecoder(r.Body).Decode(&sent)
+	}})
+	if err := c.Delete(context.Background(), "m:1"); err != nil || method != "DELETE" || sent.Model != "m:1" {
+		t.Fatalf("%s %+v %v", method, sent, err)
+	}
+}

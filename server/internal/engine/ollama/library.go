@@ -1,0 +1,83 @@
+package ollama
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
+)
+
+func (c *Client) Pull(ctx context.Context, name string, onProgress func(engine.PullProgress)) error {
+	if _, err := c.Version(ctx); err != nil {
+		return err
+	}
+	resp, err := c.send(ctx, http.MethodPost, "/api/pull", map[string]any{"model": name, "stream": true})
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	lines := bufio.NewScanner(resp.Body)
+	lines.Buffer(nil, 1<<20)
+	for lines.Scan() {
+		var p struct {
+			Status, Digest, Error string
+			Total, Completed      int64
+		}
+		if err := json.Unmarshal(lines.Bytes(), &p); err != nil {
+			return fmt.Errorf("Ollama cevabı okunamadı: %w", err)
+		}
+		switch {
+		case strings.Contains(p.Error, "does not exist") || strings.Contains(p.Error, "not found"):
+			return fmt.Errorf("%w: %s", engine.ErrModelNotFound, p.Error)
+		case p.Error != "":
+			return fmt.Errorf("Ollama: %s", p.Error)
+		case p.Status == "success":
+			return nil
+		case p.Digest != "" && p.Total > 0:
+			onProgress(engine.PullProgress{Digest: p.Digest, Total: p.Total, Completed: p.Completed})
+		}
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return errors.Join(errors.New("indirme yarıda kesildi"), lines.Err())
+}
+
+func (c *Client) Delete(ctx context.Context, name string) error {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	resp, err := c.send(ctx, http.MethodDelete, "/api/delete", map[string]any{"model": name})
+	if err != nil {
+		return err
+	}
+	return resp.Body.Close()
+}
+
+// send JSON gövdeli istek yapar; 200 dışındaki cevabı hataya çevirir.
+func (c *Client) send(ctx context.Context, method, path string, in any) (*http.Response, error) {
+	body, err := json.Marshal(in)
+	if err != nil {
+		return nil, err
+	}
+	r, err := http.NewRequestWithContext(ctx, method, c.base+path, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	r.Header.Set("Content-Type", "application/json")
+	resp, err := c.http.Do(r)
+	if err != nil {
+		return nil, wrapDial(ctx, err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		defer resp.Body.Close()
+		return nil, statusError(resp)
+	}
+	return resp, nil
+}
