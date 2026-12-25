@@ -35,6 +35,20 @@ class Source {
   final String name, label, text, url;
 }
 
+class ToolCall {
+  ToolCall(Json j)
+    : id = j['id'] as String,
+      name = j['name'] as String,
+      level = j['level'] as String,
+      status = j['status'] as String,
+      result = j['result'] as String? ?? '',
+      arguments = (j['arguments'] as Map? ?? const {}).cast<String, dynamic>(),
+      canRemember = j['canRemember'] as bool? ?? false;
+  final String id, name, level, status, result;
+  final Json arguments;
+  final bool canRemember;
+}
+
 class Message {
   Message(Json j)
     : id = j['id'] as String,
@@ -48,7 +62,9 @@ class Message {
       images = _list(j['images'], (x) => Attachment(x, isImage: true)),
       files = _list(j['files'], (x) => Attachment(x, isImage: false)),
       sources = _list(j['sources'], Source.new),
-      searchQuery = j['searchQuery'] as String? ?? '';
+      searchQuery = j['searchQuery'] as String? ?? '',
+      tools = j['tools'] as bool? ?? false,
+      calls = _list(j['calls'], ToolCall.new);
 
   final String id, role, model;
   final List<String> siblings;
@@ -58,6 +74,8 @@ class Message {
   String content, status, searchQuery;
   String? errorCode;
   List<Source> sources;
+  List<ToolCall> calls;
+  final bool tools; // soruda araçlar açıktı
   bool queued = false;
   int readingDone = 0, readingTotal = 0;
 
@@ -78,6 +96,8 @@ class Library {
     this.assistants = const [],
     this.collections = const [],
     this.models = const [],
+    this.toolModels = const [],
+    this.toolScores = const {},
     this.memories = const [],
     this.canSearch = false,
     this.canDictate = false,
@@ -87,6 +107,8 @@ class Library {
   final List<Chat> chats;
   final List<Named> folders, projects, assistants, collections;
   final List<String> models;
+  final List<String> toolModels; // araç çağırabilenler
+  final Map<String, (int, int)> toolScores; // araç sınamasında doğru ve toplam
   final List<Memory> memories;
   final bool canSearch, canDictate, canSpeak;
   final String? engineError;
@@ -96,7 +118,9 @@ List<Chat> chatsOf(Json j) => _list(j['chats'], Chat.new);
 List<Named> namedOf(Json j, String key) => _list(j[key], Named.new);
 List<Memory> memoriesOf(Json j) => _list(j['memories'], Memory.new);
 List<Message> messagesOf(Json j) => _list(j['messages'], Message.new);
-List<String> chatModelsOf(Json j) => [
+List<ToolCall> callsOf(Json j) => _list(j['calls'], ToolCall.new);
+Map<String, (int, int)> toolScoresOf(Json j) => {for (final s in (j['scores'] as List? ?? const [])) (s as Map)['model'] as String: (s['passed'] as int, s['total'] as int)};
+List<String> chatModelsOf(Json j, {bool tools = false}) => [
   for (final m in (j['models'] as List? ?? const []))
-    if ((m as Map)['embedding'] != true) m['name'] as String,
+    if ((m as Map)['embedding'] != true && (!tools || m['tools'] == true)) m['name'] as String,
 ];

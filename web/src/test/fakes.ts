@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { Artifact, Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session, Speech, Voice, Helpers, WebSearch, Picture } from '../api'
+import type { Artifact, Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session, Speech, Voice, Helpers, WebSearch, Picture, Model, ToolCall, ToolInfo } from '../api'
 
 export class FakeEventSource extends EventTarget {
   static all: FakeEventSource[] = []
@@ -22,7 +22,7 @@ export class FakeServer {
   engine = { name: 'ollama', ok: true, version: '0.40.25', errorCode: undefined as string | undefined }
   chats: Chat[] = []
   messages: Record<string, Message[]> = {}
-  models = [{ name: 'qwen3-vl:8b-instruct', sizeBytes: 6 * 2 ** 30 }, { name: 'qwen2.5:7b', sizeBytes: 4 * 2 ** 30 }]
+  models: Model[] = [{ name: 'qwen3-vl:8b-instruct', sizeBytes: 6 * 2 ** 30, tools: true }, { name: 'qwen2.5:7b', sizeBytes: 4 * 2 ** 30, tools: true }]
   downloads: Download[] = []
   resources: Resources = {
     gpus: [{ name: 'RTX 3070 Ti', total: 8 * 2 ** 30, used: 2 ** 30, powerLimit: 30 }],
@@ -60,6 +60,9 @@ export class FakeServer {
   remote: Remote = { host: '', port: '7410', tailscale: { installed: true, running: true, host: 'pc.tail1.ts.net', https: true, serving: true, funnel: false } }
   job: Evals['job'] = null
   scores: Evals['scores'] = []
+  toolScores: Evals['scores'] = []
+  tools: ToolInfo[] = [{ name: 'calculate', level: 'read', enabled: true }, { name: 'web_search', level: 'network', enabled: true }]
+  toolCalls: ToolCall[] = []
   bodies: unknown[] = []
   calls: string[] = []
   nextError: { status: number; code: string } | null = null
@@ -163,7 +166,11 @@ export class FakeServer {
       return [200, { ok: true }]
     }
     if (path === '/evals/cancel' && this.job) this.job = { ...this.job, running: false, cancelled: true }
-    if (path.startsWith('/evals')) return [200, { job: this.job, scores: this.scores }]
+    if (path.startsWith('/evals')) return [200, { job: this.job, scores: this.scores, toolScores: this.toolScores }]
+    if (path === '/tools' && method === 'POST') this.tools = this.tools.map((x) => (x.name === body.name ? { ...x, enabled: (body as unknown as ToolInfo).enabled } : x))
+    if (path === '/tools') return [200, { tools: this.tools, scores: this.toolScores }]
+    if (path === '/tool-calls') return [200, { calls: this.toolCalls, more: false }]
+    if (path.includes('/calls/')) return [200, { ok: true }]
     if (path === '/downloads') return [200, { downloads: this.downloads }]
     if (path === '/models' && method === 'GET') {
       return this.engine.ok

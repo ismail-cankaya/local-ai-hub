@@ -58,8 +58,10 @@ type Message struct {
 	Files    []File   `json:"files,omitempty"`
 	Sources  []Source `json:"sources,omitempty"`
 	// Web soruda aramanın istendiğini, SearchQuery cevap için dışarı çıkan metni söyler.
-	Web         bool   `json:"web,omitempty"`
-	SearchQuery string `json:"searchQuery,omitempty"`
+	Web         bool       `json:"web,omitempty"`
+	SearchQuery string     `json:"searchQuery,omitempty"`
+	Tools       bool       `json:"tools,omitempty"` // soruda araçlar açıktı
+	Calls       []ToolCall `json:"calls,omitempty"`
 }
 
 type Turn struct {
@@ -182,7 +184,7 @@ func (s *Store) PathTo(ctx context.Context, userID, chatID, leafID string) ([]Me
 		       coalesce(r.error_code, ''), coalesce(r.id, ''), coalesce(r.model, ''), m.created_at, m.web, m.search_query,
 		       (SELECT group_concat(id, ',' ORDER BY created_at, rowid) FROM messages WHERE chat_id = m.chat_id AND parent_id IS m.parent_id),
 		       (SELECT coalesce(group_concat(i.id || ':' || i.width || ':' || i.height, ' ' ORDER BY mi.position), '')
-		        FROM message_images mi JOIN images i ON i.id = mi.image_id WHERE mi.message_id = m.id), `+filesOf+`, `+sourcesOf+`
+		        FROM message_images mi JOIN images i ON i.id = mi.image_id WHERE mi.message_id = m.id), `+filesOf+`, `+sourcesOf+`, m.tools, `+callsOf+`
 		FROM path JOIN messages m ON m.id = path.id LEFT JOIN runs r ON r.message_id = m.id
 		ORDER BY depth DESC`, leafID, chatID, userID)
 	if err != nil {
@@ -192,8 +194,8 @@ func (s *Store) PathTo(ctx context.Context, userID, chatID, leafID string) ([]Me
 	out := []Message{}
 	for rows.Next() {
 		var m Message
-		var siblings, images, files, sources string
-		if err := rows.Scan(&m.ID, &m.ParentID, &m.Role, &m.Content, &m.Status, &m.ErrorCode, &m.RunID, &m.Model, &m.CreatedAt, &m.Web, &m.SearchQuery, &siblings, &images, &files, &sources); err != nil {
+		var siblings, images, files, sources, calls string
+		if err := rows.Scan(&m.ID, &m.ParentID, &m.Role, &m.Content, &m.Status, &m.ErrorCode, &m.RunID, &m.Model, &m.CreatedAt, &m.Web, &m.SearchQuery, &siblings, &images, &files, &sources, &m.Tools, &calls); err != nil {
 			return nil, err
 		}
 		if m.Images, err = parseImages(images); err != nil {
@@ -204,6 +206,11 @@ func (s *Store) PathTo(ctx context.Context, userID, chatID, leafID string) ([]Me
 		}
 		if sources != "[]" {
 			if err := json.Unmarshal([]byte(sources), &m.Sources); err != nil {
+				return nil, err
+			}
+		}
+		if calls != "[]" {
+			if err := json.Unmarshal([]byte(calls), &m.Calls); err != nil {
 				return nil, err
 			}
 		}
@@ -234,7 +241,7 @@ func (s *Store) StartTurnWith(ctx context.Context, userID, chatID, content, mode
 		if err != nil {
 			return "", err
 		}
-		user := Message{ID: cmp.Or(with.ID, rand.Text()), ParentID: c.activeLeafID, Role: "user", Content: content, Status: StatusComplete, CreatedAt: now(), Web: with.Web}
+		user := Message{ID: cmp.Or(with.ID, rand.Text()), ParentID: c.activeLeafID, Role: "user", Content: content, Status: StatusComplete, CreatedAt: now(), Web: with.Web, Tools: with.Tools}
 		if err := insertMessage(ctx, tx, userID, chatID, user); err != nil {
 			return "", err
 		}
@@ -310,8 +317,8 @@ func startRun(ctx context.Context, tx *sql.Tx, userID, chatID, parentID, model s
 }
 
 func insertMessage(ctx context.Context, tx *sql.Tx, userID, chatID string, m Message) error {
-	_, err := tx.ExecContext(ctx, `INSERT INTO messages (id, user_id, chat_id, parent_id, role, content, created_at, web) VALUES (?, ?, ?, nullif(?, ''), ?, ?, ?, ?)`,
-		m.ID, userID, chatID, m.ParentID, m.Role, m.Content, m.CreatedAt, m.Web)
+	_, err := tx.ExecContext(ctx, `INSERT INTO messages (id, user_id, chat_id, parent_id, role, content, created_at, web, tools) VALUES (?, ?, ?, nullif(?, ''), ?, ?, ?, ?, ?)`,
+		m.ID, userID, chatID, m.ParentID, m.Role, m.Content, m.CreatedAt, m.Web, m.Tools)
 	return err
 }
 
@@ -335,6 +342,9 @@ func (s *Store) FinishRun(ctx context.Context, runID string, r RunResult) error 
 		if _, err := tx.ExecContext(ctx, `UPDATE messages SET content = ? WHERE id = (SELECT message_id FROM runs WHERE id = ?)`, r.Content, runID); err != nil {
 			return "", err
 		}
+		if _, err := tx.ExecContext(ctx, `UPDATE tool_calls SET status = 'cancelled', finished_at = ? WHERE status IN ('waiting', 'running') AND message_id = (SELECT message_id FROM runs WHERE id = ?)`, now(), runID); err != nil {
+			return "", err
+		}
 		err = tx.QueryRowContext(ctx, `UPDATE runs SET status = ?, error_code = ?, prompt_tokens = ?, output_tokens = ?, finished_at = ? WHERE id = ? RETURNING chat_id`,
 			r.Status, r.ErrorCode, r.PromptTokens, r.OutputTokens, now(), runID).Scan(&chatID)
 		return chatID, err
@@ -346,6 +356,9 @@ func (s *Store) InterruptRunning(ctx context.Context) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE runs SET status = 'interrupted', finished_at = ? WHERE status = 'running'`, now())
 	if err == nil {
 		_, err = s.db.ExecContext(ctx, `UPDATE pictures SET status = 'interrupted' WHERE status IN ('queued', 'running')`)
+	}
+	if err == nil {
+		_, err = s.db.ExecContext(ctx, `UPDATE tool_calls SET status = 'cancelled', finished_at = ? WHERE status IN ('waiting', 'running')`, now())
 	}
 	return err
 }

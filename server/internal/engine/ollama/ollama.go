@@ -82,6 +82,7 @@ func (c *Client) Models(ctx context.Context) ([]engine.Model, error) {
 		models = append(models, engine.Model{Name: m.Name, SizeBytes: m.Size,
 			Parameters: m.Details.ParameterSize, Quantization: m.Details.QuantizationLevel,
 			Vision:    slices.Contains(m.Capabilities, "vision"),
+			Tools:     slices.Contains(m.Capabilities, "tools"),
 			Embedding: slices.Contains(m.Capabilities, "embedding") && !slices.Contains(m.Capabilities, "completion")})
 	}
 	return models, nil
@@ -92,23 +93,41 @@ func (c *Client) Chat(ctx context.Context, req engine.ChatRequest, onText func(s
 	if _, err := c.Version(ctx); err != nil {
 		return res, err
 	}
+	type call struct {
+		Function struct {
+			Name      string          `json:"name"`
+			Arguments json.RawMessage `json:"arguments"`
+		} `json:"function"`
+	}
 	type message struct {
-		Role    string   `json:"role"`
-		Content string   `json:"content"`
-		Images  [][]byte `json:"images,omitempty"` // JSON'da base64
+		Role     string   `json:"role"`
+		Content  string   `json:"content"`
+		Images   [][]byte `json:"images,omitempty"` // JSON'da base64
+		Calls    []call   `json:"tool_calls,omitempty"`
+		ToolName string   `json:"tool_name,omitempty"`
 	}
 	messages := make([]message, len(req.Messages))
 	for i, m := range req.Messages {
-		messages[i] = message(m)
+		messages[i] = message{Role: m.Role, Content: m.Content, Images: m.Images, ToolName: m.Tool}
+		for _, c := range m.Calls {
+			var x call
+			x.Function.Name, x.Function.Arguments = c.Name, c.Arguments
+			messages[i].Calls = append(messages[i].Calls, x)
+		}
 	}
 	options := map[string]any{"num_ctx": req.ContextTokens, "num_predict": req.MaxTokens}
 	if req.Temperature != nil {
 		options["temperature"] = *req.Temperature
 	}
-	resp, err := c.send(ctx, http.MethodPost, "/api/chat", map[string]any{
-		"model": req.Model, "messages": messages, "stream": true,
-		"options": options,
-	})
+	body := map[string]any{"model": req.Model, "messages": messages, "stream": true, "options": options}
+	if len(req.Tools) > 0 {
+		list := make([]map[string]any, len(req.Tools))
+		for i, t := range req.Tools {
+			list[i] = map[string]any{"type": "function", "function": t}
+		}
+		body["tools"] = list
+	}
+	resp, err := c.send(ctx, http.MethodPost, "/api/chat", body)
 	if err != nil {
 		return res, err
 	}
@@ -118,7 +137,7 @@ func (c *Client) Chat(ctx context.Context, req engine.ChatRequest, onText func(s
 		line, readErr := lines.ReadBytes('\n')
 		if len(bytes.TrimSpace(line)) > 0 {
 			var part struct {
-				Message         struct{ Content string }
+				Message         message
 				Error           string
 				Done            bool
 				DoneReason      string `json:"done_reason"`
@@ -135,8 +154,15 @@ func (c *Client) Chat(ctx context.Context, req engine.ChatRequest, onText func(s
 			if part.Message.Content != "" {
 				onText(part.Message.Content)
 			}
+			for _, x := range part.Message.Calls {
+				args := x.Function.Arguments
+				if len(args) == 0 || args[0] != '{' {
+					args = json.RawMessage("{}")
+				}
+				res.Calls = append(res.Calls, engine.ToolCall{Name: x.Function.Name, Arguments: args})
+			}
 			if part.Done {
-				return engine.Result{PromptTokens: part.PromptEvalCount, OutputTokens: part.EvalCount,
+				return engine.Result{Calls: res.Calls, PromptTokens: part.PromptEvalCount, OutputTokens: part.EvalCount,
 					Generation: time.Duration(part.EvalDuration), Truncated: part.DoneReason == "length"}, nil
 			}
 		}

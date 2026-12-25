@@ -2,6 +2,7 @@
 
 | Alan | Değer |
 |---|---|
+| 5.0 | [Araç çağırma ve izinler](releases/5.0-tool-permissions.md): 👀 gerçek modelle deneme bekliyor |
 | 4.4 | [Görsel düzenleme](releases/4.4-image-editing.md): 👀 gerçek modelle deneme bekliyor |
 | 4.3 | [Görsel üretme](releases/4.3-image-generation.md): 👀 gerçek modelle deneme bekliyor |
 | 4.2 | [Sesli sohbet](releases/4.2-voice-conversation.md): 👀 gerçek konuşmayla deneme bekliyor |

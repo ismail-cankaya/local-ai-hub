@@ -205,10 +205,12 @@ class FakeServer extends http.BaseClient {
           200,
           {
             'models': [
-              for (final m in models) {'name': m},
+              for (final m in models) {'name': m, 'tools': true},
             ],
           },
         );
+      case '/tools':
+        return (200, {'tools': const <Object>[], 'scores': const <Object>[]});
       case '/web-search':
         return (200, {'ready': canSearch});
       case '/memories':

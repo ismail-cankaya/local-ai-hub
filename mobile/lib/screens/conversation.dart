@@ -10,6 +10,7 @@ import '../outbox.dart';
 import '../speaker.dart';
 import '../state.dart';
 import '../strings.dart';
+import 'calls.dart';
 import 'chat_list.dart';
 import 'home.dart';
 
@@ -237,7 +238,7 @@ class MessageView extends ConsumerWidget {
       'cancelled' || 'interrupted' || 'truncated' => t('status.${m.status}'),
       _ => null,
     };
-    final waiting = !m.running || m.content.isNotEmpty
+    final waiting = !m.running || m.content.isNotEmpty || m.calls.any((c) => c.status == 'waiting')
         ? null
         : m.readingTotal > 0
         ? t('answer.reading', {'at': '${m.readingDone + 1}', 'total': '${m.readingTotal}'})
@@ -247,6 +248,7 @@ class MessageView extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (m.calls.isNotEmpty) CallsView(m),
         if (waiting != null)
           Semantics(
             liveRegion: true,

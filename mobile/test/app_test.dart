@@ -383,4 +383,44 @@ void main() {
   test('kaynak numaraları kod dışında bağlantı olur', () {
     expect(linkCitations('a [1] `x[1]` [1, 2] [9]', 2), 'a [[1]](source:1) `x[1]` [[1]](source:1)[[2]](source:2) [9]');
   });
+
+  testWidgets('araç onayı telefondan verilir', (tester) async {
+    await openApp(tester, server, device);
+    await tester.tap(find.widgetWithText(FilterChip, 'Araçlar'));
+    await tester.pump();
+    expect(find.textContaining('ölçülmedi'), findsOneWidget);
+    await ask(tester, 'hava nasıl');
+    expect(server.bodies.last, {'content': 'hava nasıl', 'model': 'qwen2.5:7b', 'tools': true});
+    const call = {
+      'id': 'k1',
+      'name': 'web_search',
+      'level': 'network',
+      'arguments': {'query': 'hava durumu'},
+      'createdAt': 1,
+    };
+    const stream = '/runs/r0/stream';
+    server.emit(stream, 'snapshot', {
+      'content': '',
+      'calls': [
+        {...call, 'status': 'waiting', 'canRemember': true},
+      ],
+    });
+    await settle(tester);
+    expect(find.text('hava durumu'), findsOneWidget);
+    await tester.tap(find.text('İzin ver'));
+    await settle(tester);
+    expect(server.calls, contains('POST /runs/r0/calls/k1'));
+    expect(server.bodies.last, {'decision': 'once'});
+    server.emit(stream, 'state', {
+      'calls': [
+        {...call, 'status': 'done', 'result': 'güneşli'},
+      ],
+    });
+    await settle(tester);
+    expect(find.text('İzin ver'), findsNothing);
+    await tester.tap(find.text('bitti'));
+    await settle(tester);
+    expect(find.text('güneşli'), findsOneWidget);
+    await closeApp(tester);
+  });
 }

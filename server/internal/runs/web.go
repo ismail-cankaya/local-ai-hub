@@ -101,29 +101,35 @@ func (m *Manager) withWeb(ctx context.Context, turn store.Turn, path []store.Mes
 	if err != nil || len(pages) == 0 {
 		return "", nil, err
 	}
-	budget = (budget - EstimateTokens(webRules)) / len(pages)
 	var b strings.Builder
+	for _, s := range pageSources(pages, wanted, (budget-EstimateTokens(webRules))/len(pages)) {
+		s.N = first + len(sources)
+		fmt.Fprintf(&b, "[%d] %s, %s\n%s\n\n", s.N, s.Name, s.Label, s.Text)
+		sources = append(sources, s)
+	}
+	if len(sources) == 0 {
+		return "", nil, nil
+	}
+	return webRules + "\n\n" + b.String(), sources, nil
+}
+
+// pageSources her sayfanın aranan şeyle ilgili yerlerini budget kadar alır; bir şey kalmayan sayfa düşer.
+func pageSources(pages []websearch.Page, wanted string, budget int) (out []store.Source) {
 	for _, p := range pages {
 		host := p.URL
 		if u, err := url.Parse(p.URL); err == nil {
 			host = strings.TrimPrefix(u.Hostname(), "www.")
 		}
 		name := cmp.Or(oneLine(p.Title), host)
-		head := fmt.Sprintf("[%d] %s, %s\n", first+len(sources), name, host)
 		var text strings.Builder
-		for _, x := range choose(pagePieces(p.Text), wanted, budget-EstimateTokens(head)-16) {
+		for _, x := range choose(pagePieces(p.Text), wanted, budget-EstimateTokens(name+host)-20) {
 			text.WriteString(x.text + "\n")
 		}
-		if text.Len() == 0 {
-			continue
+		if text.Len() > 0 {
+			out = append(out, store.Source{Name: name, Label: host, Text: strings.TrimSpace(text.String()), URL: p.URL})
 		}
-		b.WriteString(head + text.String() + "\n")
-		sources = append(sources, store.Source{N: first + len(sources), Name: name, Label: host, Text: strings.TrimSpace(text.String()), URL: p.URL})
 	}
-	if len(sources) == 0 {
-		return "", nil, nil
-	}
-	return webRules + "\n\n" + b.String(), sources, nil
+	return out
 }
 
 // pagePieces sayfayı satır sonlarından yaklaşık pieceRunes karakterlik parçalara böler.

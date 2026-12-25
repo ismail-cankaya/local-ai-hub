@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 	"time"
 
@@ -61,7 +62,7 @@ func TestChatStreamsTextAndSendsContextSize(t *testing.T) {
 	if err != nil || text != "Merhaba" {
 		t.Fatalf("metin=%q hata=%v", text, err)
 	}
-	if res != (engine.Result{PromptTokens: 5, OutputTokens: 2, Truncated: true, Generation: 40 * time.Millisecond}) {
+	if !reflect.DeepEqual(res, engine.Result{PromptTokens: 5, OutputTokens: 2, Truncated: true, Generation: 40 * time.Millisecond}) {
 		t.Fatalf("sonuç: %+v", res)
 	}
 	if len(sent.Messages) != 1 || len(sent.Messages[0].Images) != 1 || sent.Messages[0].Images[0] != "YWJj" {
@@ -161,5 +162,45 @@ func TestLoadedLoadAndUnload(t *testing.T) {
 	// Bağlam boyutu sohbettekiyle aynı olmazsa motor modeli yeniden yükler.
 	if sent[0]["options"].(map[string]any)["num_ctx"] != 8192.0 || sent[1]["keep_alive"] != 0.0 {
 		t.Fatalf("%v", sent)
+	}
+}
+
+func TestChatSendsToolsAndReturnsCalls(t *testing.T) {
+	var sent struct {
+		Tools []struct {
+			Type     string
+			Function struct{ Name string }
+		}
+		Messages []struct {
+			Role     string
+			ToolName string `json:"tool_name"`
+			Calls    []struct {
+				Function struct {
+					Name      string
+					Arguments map[string]any
+				}
+			} `json:"tool_calls"`
+		}
+	}
+	c := fake(t, "0.40.25", map[string]http.HandlerFunc{"/api/chat": func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&sent)
+		fmt.Fprintln(w, `{"message":{"content":"","tool_calls":[{"function":{"index":0,"name":"calculate","arguments":{"expression":"1+1"}}}]},"done":false}`)
+		fmt.Fprintln(w, `{"message":{"content":"","tool_calls":[{"function":{"name":"current_time"}}]},"done":false}`)
+		fmt.Fprintln(w, `{"message":{"content":""},"done":true,"done_reason":"stop"}`)
+	}})
+	res, err := c.Chat(context.Background(), engine.ChatRequest{Model: "m",
+		Tools: []engine.ToolSpec{{Name: "calculate", Description: "x", Parameters: json.RawMessage(`{"type":"object"}`)}},
+		Messages: []engine.Message{{Role: "user", Content: "a"},
+			{Role: "assistant", Calls: []engine.ToolCall{{Name: "calculate", Arguments: json.RawMessage(`{"expression":"2"}`)}}},
+			{Role: "tool", Tool: "calculate", Content: "2"}}}, func(string) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Calls) != 2 || string(res.Calls[0].Arguments) != `{"expression":"1+1"}` || string(res.Calls[1].Arguments) != "{}" {
+		t.Fatalf("%+v", res.Calls)
+	}
+	if len(sent.Tools) != 1 || sent.Tools[0].Type != "function" || sent.Tools[0].Function.Name != "calculate" ||
+		sent.Messages[1].Calls[0].Function.Arguments["expression"] != "2" || sent.Messages[2].ToolName != "calculate" {
+		t.Fatalf("%+v", sent)
 	}
 }

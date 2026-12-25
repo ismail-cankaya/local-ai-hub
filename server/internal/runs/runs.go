@@ -12,6 +12,7 @@ import (
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/tools"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/websearch"
 )
 
@@ -29,6 +30,7 @@ type Options struct {
 	FlushEvery    time.Duration
 	Search        Searcher      // nil: bilgi havuzu yok
 	Web           Web           // nil: web araması yok
+	Tools         Toolbox       // nil: araç yok
 	NotifyAfter   time.Duration // bundan uzun süren iş bildirim bırakır; sıfır: hiçbiri
 }
 
@@ -38,6 +40,7 @@ type Event struct {
 	Reading   Reading
 	Sources   []store.Source
 	Query     string // internete giden sorgu
+	Calls     []store.ToolCall
 	Done      bool
 	Status    string
 	ErrorCode string
@@ -71,6 +74,8 @@ type live struct {
 	reading Reading
 	sources []store.Source
 	query   string
+	calls   []store.ToolCall
+	pending *pending
 	subs    map[chan Event]struct{}
 }
 
@@ -233,11 +238,11 @@ func (m *Manager) run(ctx context.Context, userID, chatID string, turn store.Tur
 const spokenStyle = "Kullanıcı seninle sesli konuşuyor ve cevabın yüksek sesle okunacak. Kısa ve konuşur gibi cevap ver. Liste, tablo, başlık, kod ve biçim işareti kullanma."
 
 func (m *Manager) generate(ctx context.Context, userID, chatID string, turn store.Turn) (engine.Result, error) {
-	release, err := m.acquire(ctx, turn.RunID)
-	if err != nil {
+	gpu := &slot{m: m, runID: turn.RunID}
+	if err := gpu.take(ctx); err != nil {
 		return engine.Result{}, err
 	}
-	defer release()
+	defer gpu.free()
 	path, err := m.store.PathTo(ctx, userID, chatID, turn.Assistant.ParentID)
 	if err != nil {
 		return engine.Result{}, err
@@ -249,6 +254,20 @@ func (m *Manager) generate(ctx context.Context, userID, chatID string, turn stor
 	if turn.Spoken {
 		instructions = strings.TrimSpace(instructions + "\n" + spokenStyle)
 	}
+	limit := m.opts.ContextTokens
+	loop := toolLoop{Manager: m, userID: userID, chatID: chatID, turn: turn, slot: gpu, private: hasPrivate(path)}
+	var specs []engine.ToolSpec
+	var cost int
+	useTools := path[len(path)-1].Tools
+	if useTools {
+		if loop.list, specs, cost, err = m.toolsFor(ctx, turn.Assistant.Model, tools.Call{UserID: userID, ChatID: chatID}); err != nil {
+			return engine.Result{}, err
+		}
+		instructions = strings.TrimSpace(instructions + "\n" + toolRules)
+		// Araçlara yer ayrılır; soru sığmayacaksa araç payından kısılır.
+		need := EstimateTokens(systemText(instructions)) + messageTokens(path[len(path)-1]) + replyReserve
+		limit = min(limit-cost, max(limit-cost-toolRoom, need))
+	}
 	stopFlush := m.flushLoop(turn.RunID)
 	defer stopFlush()
 	remembered, err := m.memoryNote(ctx, userID, chatID, path[len(path)-1].Content)
@@ -258,14 +277,14 @@ func (m *Manager) generate(ctx context.Context, userID, chatID string, turn stor
 	if remembered != "" {
 		m.write(turn.RunID, remembered)
 	}
-	block, answered, err := m.gather(ctx, userID, chatID, turn, path, instructions)
+	block, answered, err := m.gather(ctx, userID, chatID, turn, path, instructions, limit)
 	if err != nil || answered {
 		return engine.Result{}, err
 	}
 	if last := &path[len(path)-1]; block != "" {
 		last.Content = block + "\nSoru: " + last.Content
 	}
-	messages, maxTokens := buildContext(path, instructions, m.opts.ContextTokens, func(img store.Image) []byte {
+	messages, maxTokens := buildContext(path, instructions, limit, func(img store.Image) []byte {
 		_, data, readErr := m.store.ReadImage(ctx, userID, img.ID)
 		err = errors.Join(err, readErr)
 		return data
@@ -274,14 +293,20 @@ func (m *Manager) generate(ctx context.Context, userID, chatID string, turn stor
 		return engine.Result{}, err
 	}
 
-	return m.engine.Chat(ctx, engine.ChatRequest{
-		Model: turn.Assistant.Model, Messages: messages, ContextTokens: m.opts.ContextTokens, MaxTokens: maxTokens,
-	}, func(text string) { m.write(turn.RunID, text) })
+	req := engine.ChatRequest{Model: turn.Assistant.Model, Messages: messages, ContextTokens: m.opts.ContextTokens, MaxTokens: maxTokens, Tools: specs}
+	if useTools {
+		found := m.found(turn.RunID)
+		loop.sources = len(found)
+		loop.private = loop.private || slices.ContainsFunc(found, func(s store.Source) bool { return s.FileID != "" })
+		return loop.converse(ctx, req, cost+limit-maxTokens)
+	}
+	return m.engine.Chat(ctx, req, func(text string) { m.write(turn.RunID, text) })
 }
 
 // gather sorunun önüne konacak dosya ve kaynak metnini toplar. answered, modele gerek kalmadığını söyler.
-func (m *Manager) gather(ctx context.Context, userID, chatID string, turn store.Turn, path []store.Message, instructions string) (block string, answered bool, err error) {
-	budget := m.opts.ContextTokens - replyReserve - EstimateTokens(systemText(instructions)) - messageTokens(path[len(path)-1]) - 16
+func (m *Manager) gather(ctx context.Context, userID, chatID string, turn store.Turn, path []store.Message, instructions string, limit int) (block string, answered bool, err error) {
+	budget := limit - replyReserve - EstimateTokens(systemText(instructions)) - messageTokens(path[len(path)-1]) - 16
+	tools := path[len(path)-1].Tools // araçlar açıkken bulunamayanı model kendisi arar
 	fromFiles, note, err := m.withFiles(ctx, userID, turn.RunID, turn.Assistant.Model, path, budget*2/3)
 	if err != nil {
 		return "", false, err
@@ -301,14 +326,14 @@ func (m *Manager) gather(ctx context.Context, userID, chatID string, turn store.
 		if err != nil {
 			return "", false, err
 		}
-		if len(pages) == 0 && len(sources) == 0 && fromFiles == "" {
+		if len(pages) == 0 && len(sources) == 0 && fromFiles == "" && !tools {
 			m.write(turn.RunID, noPages)
 			return "", true, nil
 		}
 		fromPool += fromWeb
 		sources = append(sources, pages...)
 	}
-	if strict && len(sources) == 0 && fromFiles == "" {
+	if strict && len(sources) == 0 && fromFiles == "" && !tools {
 		m.write(turn.RunID, nothingFound)
 		return "", true, nil
 	}
@@ -324,13 +349,20 @@ func (m *Manager) gather(ctx context.Context, userID, chatID string, turn store.
 	return fromFiles + fromPool, false, nil
 }
 
+// found cevaba şimdiye kadar bağlanan kaynaklardır.
+func (m *Manager) found(runID string) []store.Source {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.active[runID].sources
+}
+
 // setState metin dışındaki durumu değiştirir ve izleyenlere tamamını bildirir.
 func (m *Manager) setState(runID string, change func(*live)) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	l := m.active[runID]
 	change(l)
-	l.publish(Event{Queued: l.queued, Reading: l.reading, Sources: l.sources, Query: l.query})
+	l.publish(Event{Queued: l.queued, Reading: l.reading, Sources: l.sources, Query: l.query, Calls: l.calls})
 }
 
 func (m *Manager) write(runID, text string) {
@@ -451,6 +483,7 @@ type Subscription struct {
 	Reading  Reading
 	Sources  []store.Source
 	Query    string
+	Calls    []store.ToolCall
 	Events   <-chan Event
 	Close    func()
 }
@@ -465,7 +498,7 @@ func (m *Manager) Subscribe(runID string) (*Subscription, bool) {
 	}
 	ch := make(chan Event, 256)
 	l.subs[ch] = struct{}{}
-	return &Subscription{Snapshot: l.text.String(), Queued: l.queued, Reading: l.reading, Sources: l.sources, Query: l.query, Events: ch, Close: func() {
+	return &Subscription{Snapshot: l.text.String(), Queued: l.queued, Reading: l.reading, Sources: l.sources, Query: l.query, Calls: l.calls, Events: ch, Close: func() {
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		if _, ok := l.subs[ch]; ok {
@@ -502,6 +535,8 @@ func ErrorCode(err error) string {
 	switch {
 	case errors.Is(err, engine.ErrUnavailable):
 		return "engine_unavailable"
+	case errors.Is(err, ErrNoTools):
+		return "tools_unsupported"
 	case errors.Is(err, engine.ErrOutdated):
 		return "engine_outdated"
 	case errors.Is(err, engine.ErrModelNotFound):

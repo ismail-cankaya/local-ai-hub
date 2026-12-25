@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { imageUrl, type Message } from './api'
+import { Calls } from './Calls'
 import { cited } from './citations'
 import { follow } from './hooks'
 import { errorText, t } from './i18n'
@@ -114,7 +115,8 @@ function Answer({ message: m, onRegenerate, onBranch, onOpen, onSpeak }: { messa
   const [source, setSource] = useState<number | null>(null)
   return (
     <article className="answer" aria-busy={m.status === 'running'}>
-      {m.content ? <Markdown text={m.content} sources={m.sources?.length} onSource={setSource} onOpen={m.status === 'running' ? undefined : onOpen} /> : m.status === 'running' && (m.reading?.total ? <p className="waiting" role="status">{t('answer.reading', { at: String(m.reading.done + 1), total: String(m.reading.total) })}</p> : m.searchQuery ? <p className="waiting" role="status">{t(m.searchQuery.startsWith('http') ? 'web.opening' : 'web.running', { query: m.searchQuery })}</p> : m.queued ? <p className="waiting" role="status">{t('answer.queued')}</p> : <Waiting />)}
+      {m.calls && <Calls calls={m.calls} runId={m.status === 'running' ? m.runId : undefined} />}
+      {m.content ? <Markdown text={m.content} sources={m.sources?.length} onSource={setSource} onOpen={m.status === 'running' ? undefined : onOpen} /> : m.status === 'running' && !m.calls?.some((c) => c.status === 'waiting') && (m.reading?.total ? <p className="waiting" role="status">{t('answer.reading', { at: String(m.reading.done + 1), total: String(m.reading.total) })}</p> : m.searchQuery ? <p className="waiting" role="status">{t(m.searchQuery.startsWith('http') ? 'web.opening' : 'web.running', { query: m.searchQuery })}</p> : m.queued ? <p className="waiting" role="status">{t('answer.queued')}</p> : <Waiting />)}
       {text && <p className={m.status === 'failed' ? 'note failed' : 'note'}>{text}</p>}
       {m.searchQuery && m.status !== 'running' && <p className="note">{t(m.searchQuery.startsWith('http') ? 'web.opened' : 'web.sent', { query: m.searchQuery })}</p>}
       <Sources message={m} open={source} onToggle={setSource} />

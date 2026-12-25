@@ -119,6 +119,16 @@ class _ComposerState extends ConsumerState<Composer> {
     if (mounted) setState(() => _transcribing = false);
   }
 
+  bool? _tools; // boşsa sohbetin son sorusu nasılsa öyle sürer
+
+  bool get _canUseTools => ref.read(libraryProvider).toolModels.contains(ref.read(choicesProvider.notifier).modelFor(ref.read(libraryProvider)));
+
+  bool get _useTools {
+    final id = widget.chatId;
+    final last = id == null ? null : ref.read(conversationProvider(id)).messages?.where((m) => m.role == 'user').lastOrNull;
+    return _canUseTools && (_tools ?? last?.tools ?? false);
+  }
+
   bool get _canUseWeb => ref.read(libraryProvider).canSearch || _link.hasMatch(_text.text);
 
   Future<void> _send() async {
@@ -140,6 +150,7 @@ class _ComposerState extends ConsumerState<Composer> {
             if (!a.isImage) a.id,
         ],
         web: _web && _canUseWeb,
+        tools: _useTools,
       );
       if (widget.chatId == null) {
         opened.open(id);
@@ -184,6 +195,13 @@ class _ComposerState extends ConsumerState<Composer> {
     final runId = id == null ? null : ref.watch(conversationProvider(id)).runId;
     final model = notifier.modelFor(library), scheme = Theme.of(context).colorScheme;
 
+    final score = library.toolScores[model];
+    final toolWarning = score == null
+        ? t('tools.unmeasured')
+        : score.$1 / score.$2 < 0.8
+        ? t('tools.weak', {'passed': '${score.$1}', 'total': '${score.$2}'})
+        : null;
+
     Widget choice(String label, String none, List<Named> list, String current, Choices Function(String) next) =>
         _Choice(label: label, value: list.where((x) => x.id == current).firstOrNull?.name ?? none, options: [(none, ''), for (final x in list) (x.name, x.id)], onPick: (v) => notifier.set(next(v)));
     return Material(
@@ -225,6 +243,7 @@ class _ComposerState extends ConsumerState<Composer> {
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(hintText: t('composer.placeholder'), border: InputBorder.none, isDense: true),
             ),
+            if (_useTools && toolWarning != null) Text(toolWarning, style: Theme.of(context).textTheme.bodySmall),
             if (_seconds case final s?)
               Row(
                 children: [
@@ -252,6 +271,7 @@ class _ComposerState extends ConsumerState<Composer> {
                         spacing: 8,
                         children: [
                           if (_canUseWeb) FilterChip(label: Text(t(_link.hasMatch(_text.text) ? 'web.link' : 'web.ask')), selected: _web, onSelected: (v) => setState(() => _web = v)),
+                          if (_canUseTools) FilterChip(label: Text(t('tools.use')), tooltip: t('tools.help'), selected: _useTools, onSelected: (v) => setState(() => _tools = v)),
                           _Choice(
                             label: t('composer.model'),
                             value: model.isEmpty ? t('composer.noModel') : model,

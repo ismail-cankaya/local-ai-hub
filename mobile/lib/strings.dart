@@ -18,4 +18,7 @@ String t(String key, [Map<String, String> values = const {}]) {
   return text;
 }
 
+/// Dil dosyasında olmayabilecek anahtar için.
+String textOr(String key, String fallback) => _texts[key] ?? fallback;
+
 String errorText(String code) => _texts['error.$code'] ?? t('error.unknown');

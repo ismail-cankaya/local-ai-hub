@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
-import { api, UNPAIRED, ApiError, codeOf, followRun, type Assistant, type Project, type Prompt, type Chat, type Collection, type Download, type Folder, type Health, type Memories, type Message, type Model, type Resources, type Session } from './api'
+import { api, UNPAIRED, ApiError, codeOf, followRun, type Assistant, type Project, type Prompt, type Chat, type Collection, type Download, type Folder, type Health, type Memories, type Message, type Model, type Resources, type Score, type Session } from './api'
 
 const NAVIGATED = 'hub:navigate'
 
@@ -90,10 +90,10 @@ export function useChats() {
 
 /** Asistanlar, hazır istemler ve bilgi havuzları; sayfa değişince yeniden okunur. */
 export function useLibrary(path: string, connected: boolean) {
-  const [library, setLibrary] = useState<{ assistants: Assistant[]; prompts: Prompt[]; collections: Collection[]; canSearch: boolean; canDictate: boolean; canSpeak: boolean }>({ assistants: [], prompts: [], collections: [], canSearch: false, canDictate: false, canSpeak: false })
+  const [library, setLibrary] = useState<{ assistants: Assistant[]; prompts: Prompt[]; collections: Collection[]; toolScores: Score[]; canSearch: boolean; canDictate: boolean; canSpeak: boolean }>({ assistants: [], prompts: [], collections: [], toolScores: [], canSearch: false, canDictate: false, canSpeak: false })
   useEffect(() => {
     if (!connected) return
-    Promise.all([api.assistants(), api.prompts(), api.collections(), api.webSearch(), api.speech(), api.voice()]).then(([assistants, prompts, collections, search, speech, voice]) => setLibrary({ assistants, prompts, collections, canSearch: search.ready, canDictate: speech.ready, canSpeak: voice.ready }), () => undefined)
+    Promise.all([api.assistants(), api.prompts(), api.collections(), api.webSearch(), api.speech(), api.voice(), api.tools()]).then(([assistants, prompts, collections, search, speech, voice, tools]) => setLibrary({ assistants, prompts, collections, toolScores: tools.scores, canSearch: search.ready, canDictate: speech.ready, canSpeak: voice.ready }), () => undefined)
   }, [path, connected])
   return library
 }
