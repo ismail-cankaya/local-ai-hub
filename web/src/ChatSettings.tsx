@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { api, type Chat, type Folder } from './api'
+import { api, type Chat, type Collection, type Folder } from './api'
 import { t } from './i18n'
 
 const NEW = 'new'
@@ -7,33 +7,35 @@ const NEW = 'new'
 interface Props {
   chat: Chat
   folders: Folder[]
+  collections: Collection[]
   attempt: (action: () => Promise<unknown>) => Promise<boolean>
   onChanged: () => void
   onTrashed: () => void
 }
 
-export function ChatSettings({ chat, folders, attempt, onChanged, onTrashed }: Props) {
+export function ChatSettings({ chat, folders, collections, attempt, onChanged, onTrashed }: Props) {
   const [open, setOpen] = useState(false)
   return (
     <div className="settings">
       <button type="button" className="quiet" aria-expanded={open} onClick={() => setOpen(!open)}>{t(open ? 'chat.closeSettings' : 'chat.settings')}</button>
-      {open && <Form chat={chat} folders={folders} attempt={attempt} onTrashed={onTrashed} onSaved={() => { setOpen(false); onChanged() }} />}
+      {open && <Form chat={chat} folders={folders} collections={collections} attempt={attempt} onTrashed={onTrashed} onSaved={() => { setOpen(false); onChanged() }} />}
     </div>
   )
 }
 
-function Form({ chat, folders, attempt, onSaved, onTrashed }: Omit<Props, 'onChanged'> & { onSaved: () => void }) {
+function Form({ chat, folders, collections, attempt, onSaved, onTrashed }: Omit<Props, 'onChanged'> & { onSaved: () => void }) {
   const [title, setTitle] = useState(chat.title)
   const [tags, setTags] = useState(chat.tags.join(', '))
   const [pinned, setPinned] = useState(chat.pinned)
   const [folder, setFolder] = useState(chat.folderId ?? '')
+  const [collection, setCollection] = useState(chat.collectionId ?? '')
   const [folderName, setFolderName] = useState('')
 
   const save = async (e: FormEvent) => {
     e.preventDefault()
     const ok = await attempt(async () => {
       const folderId = folder !== NEW ? folder : folderName.trim() ? (await api.addFolder(folderName)).id : ''
-      await api.updateChat(chat.id, { title: title.trim(), pinned, folderId, tags: tags.split(',').map((x) => x.trim()).filter(Boolean) })
+      await api.updateChat(chat.id, { title: title.trim(), pinned, folderId, ...(collection !== (chat.collectionId ?? '') && { collectionId: collection }), tags: tags.split(',').map((x) => x.trim()).filter(Boolean) })
     })
     if (ok) onSaved()
   }
@@ -50,6 +52,15 @@ function Form({ chat, folders, attempt, onSaved, onTrashed }: Omit<Props, 'onCha
         </select>
       </label>
       {folder === NEW && <label>{t('chat.folderName')}<input value={folderName} maxLength={60} autoFocus onChange={(e) => setFolderName(e.target.value)} /></label>}
+      {collections.length > 0 && (
+        <label>
+          {t('composer.collection')}
+          <select value={collection} onChange={(e) => setCollection(e.target.value)}>
+            <option value="">{t('composer.noCollection')}</option>
+            {collections.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </label>
+      )}
       <label className="check"><input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} />{t('chat.pin')}</label>
       <div className="buttons">
         <button type="submit" className="send" disabled={!title.trim()}>{t('form.save')}</button>

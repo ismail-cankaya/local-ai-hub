@@ -2,7 +2,6 @@ package api
 
 import (
 	"encoding/base64"
-	"errors"
 	"net/http"
 	"strings"
 	"unicode/utf8"
@@ -57,17 +56,4 @@ func fileName(name string) string {
 		return "dosya"
 	}
 	return name
-}
-
-// fileError dosya hatasının arayüzdeki kodunu verir.
-func fileError(err error) (string, bool) {
-	for code, want := range map[string]error{
-		"file_unsupported": documents.ErrUnsupported, "file_broken": documents.ErrBroken, "file_locked": documents.ErrLocked,
-		"file_no_text": documents.ErrNoText, "file_too_big": documents.ErrTooBig,
-	} {
-		if errors.Is(err, want) {
-			return code, true
-		}
-	}
-	return "", false
 }

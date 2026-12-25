@@ -19,6 +19,8 @@ type ChatPatch struct {
 	Pinned   *bool     `json:"pinned"`
 	FolderID *string   `json:"folderId"`
 	Tags     *[]string `json:"tags"`
+	// CollectionID boş metinse sohbet havuza bakmaz.
+	CollectionID *string `json:"collectionId"`
 }
 
 func (s *Store) UpdateChat(ctx context.Context, userID, id string, p ChatPatch) error {
@@ -41,6 +43,13 @@ func (s *Store) UpdateChat(ctx context.Context, userID, id string, p ChatPatch) 
 		if p.FolderID != nil {
 			res, err := tx.ExecContext(ctx, `UPDATE chats SET folder_id = nullif(?1, '') WHERE id = ?2
 				AND (?1 = '' OR EXISTS (SELECT 1 FROM folders WHERE id = ?1 AND user_id = ?3))`, *p.FolderID, id, userID)
+			if err := oneRow(res, err); err != nil {
+				return "", err
+			}
+		}
+		if p.CollectionID != nil {
+			res, err := tx.ExecContext(ctx, `UPDATE chats SET collection_id = nullif(?1, '') WHERE id = ?2
+				AND (?1 = '' OR EXISTS (SELECT 1 FROM collections WHERE id = ?1 AND user_id = ?3))`, *p.CollectionID, id, userID)
 			if err := oneRow(res, err); err != nil {
 				return "", err
 			}
@@ -120,12 +129,7 @@ func (s *Store) DeleteChat(ctx context.Context, userID, id string) error {
 				return err
 			}
 		}
-		for _, f := range files {
-			if _, err := tx.ExecContext(ctx, `DELETE FROM files WHERE id = ? AND `+unusedFile, f); err != nil {
-				return err
-			}
-		}
-		return nil
+		return dropFiles(ctx, tx, files)
 	})
 	if err == nil {
 		s.notify()

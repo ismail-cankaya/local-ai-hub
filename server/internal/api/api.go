@@ -9,6 +9,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/access"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/evals"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/knowledge"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/library"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
@@ -26,6 +27,7 @@ type Options struct {
 	Downloads  *library.Downloads
 	Evals      *evals.Runner
 	Access     *access.Access
+	Knowledge  *knowledge.Index
 	Restart    func() // servisi süreç içinde yeniden açar
 }
 
@@ -86,6 +88,14 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("GET /api/v1/images/{id}", s.readImage)
 	mux.HandleFunc("POST /api/v1/files", s.addFile)
 	mux.HandleFunc("GET /api/v1/files/{id}", s.readFile)
+	mux.HandleFunc("GET /api/v1/collections", s.listCollections)
+	mux.HandleFunc("POST /api/v1/collections", s.addCollection)
+	mux.HandleFunc("GET /api/v1/collections/{id}", s.listItems)
+	mux.HandleFunc("PATCH /api/v1/collections/{id}", s.renameCollection)
+	mux.HandleFunc("DELETE /api/v1/collections/{id}", s.deleteCollection)
+	mux.HandleFunc("POST /api/v1/collections/{id}/files", s.addItem)
+	mux.HandleFunc("DELETE /api/v1/collections/{id}/items/{item}", s.deleteItem)
+	mux.HandleFunc("GET /api/v1/collections/{id}/search", s.searchCollection)
 	mux.HandleFunc("GET /api/v1/events", s.events)
 	mux.HandleFunc("GET /api/v1/runs/{id}/stream", s.streamRun)
 	mux.HandleFunc("POST /api/v1/runs/{id}/cancel", s.cancelRun)

@@ -28,7 +28,7 @@ type Attachments struct{ Images, Files []string }
 const fileColumns = `f.id, f.name, f.size, (SELECT count(*) FROM file_parts WHERE file_id = f.id), f.created_at`
 
 // unusedFile hiçbir yere bağlı olmayan dosyayı tanımlar; dosyayı kullanan her tablo buraya eklenir.
-const unusedFile = `id NOT IN (SELECT file_id FROM message_files)`
+const unusedFile = `id NOT IN (SELECT file_id FROM message_files) AND id NOT IN (SELECT file_id FROM collection_items WHERE file_id IS NOT NULL)`
 
 func (s *Store) AddFile(ctx context.Context, userID, name string, size int64, parts []FilePart) (File, error) {
 	f := File{ID: rand.Text(), Name: name, Size: size, Parts: len(parts), CreatedAt: now()}

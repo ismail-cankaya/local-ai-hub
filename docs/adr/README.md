@@ -17,5 +17,6 @@
 | [0013](0013-search-and-trash.md) | Arama, çöp kutusu ve talimatlar |
 | [0014](0014-images.md) | Görsellerin saklanması ve yönlendirme |
 | [0015](0015-documents.md) | Belgelerin okunması |
+| [0016](0016-knowledge.md) | Bilgi havuzu araması |
 
 Kullanıcı 2026-12-25'te teknik seçimlerin sorulmadan yapılmasını istedi. Araç izinleri ve remote-control'den kod alma kararları ilgili sürüm başlarken yazılır.

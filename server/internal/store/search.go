@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -89,6 +90,45 @@ func excerpt(content string, words []string) string {
 	}
 	if to < len(text) {
 		out += "…"
+	}
+	return out
+}
+
+// Words metnin aramaya hazır kelimeleridir.
+func Words(text string) []string {
+	return strings.FieldsFunc(fold(text), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) })
+}
+
+// common soruda sık geçen, aramaya yaramayan kelimelerdir. "şu" yoktur: sadeleşince "su" ile karışır.
+var common = func() map[string]bool {
+	m := map[string]bool{}
+	for _, w := range strings.Fields(fold(`ve veya ya ile ama fakat için gibi kadar daha çok az en bir bu o ne nedir neler neden niye niçin nasıl
+		hangi hangisi hangileri hangisidir kim kimin kime nerede nereye nereden neresi kaç kaçta kaçında kaçıncı zaman mi mı mu mü midir mıdır de da ki
+		ise olan oldu olur olarak olup var yok mı bana bize sen ben biz söyle söyler anlat açıkla göre sonra önce her şey peki ya hakkında ilgili
+		the of and is are what which how when where who why to in on for`)) {
+		m[w] = true
+	}
+	return m
+}()
+
+// Keywords sorunun aranacak kelimelerini verir. Türkçede ek sonda olduğundan uzun kelimenin yalnızca başı alınır.
+func Keywords(question string) (out []string) {
+	for _, w := range Words(question) {
+		r := []rune(w)
+		if len(r) < 2 || common[w] {
+			continue
+		}
+		switch n := len(r); {
+		case n >= 8:
+			r = r[:5]
+		case n >= 5:
+			r = r[:4]
+		case n == 4 && !unicode.IsNumber(r[0]):
+			r = r[:3]
+		}
+		if !slices.Contains(out, string(r)) {
+			out = append(out, string(r))
+		}
 	}
 	return out
 }

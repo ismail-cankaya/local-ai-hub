@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { Assistant, FileInfo, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session } from '../api'
+import type { Assistant, Collection, FileInfo, Item, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session } from '../api'
 
 export class FakeEventSource extends EventTarget {
   static all: FakeEventSource[] = []
@@ -37,6 +37,8 @@ export class FakeServer {
   trash: Chat[] = []
   folders: Folder[] = []
   files: FileInfo[] = []
+  collections: Collection[] = []
+  items: Item[] = []
   assistants: Assistant[] = []
   prompts: Prompt[] = []
   instructions = ''
@@ -158,7 +160,7 @@ export class FakeServer {
       this.downloads = this.downloads.map((d) => ({ ...d, status: 'cancelled' }))
       return [200, { downloads: this.downloads }]
     }
-    if (method === 'DELETE') {
+    if (method === 'DELETE' && path.startsWith('/models')) {
       const name = new URLSearchParams(path.split('?')[1]).get('name')
       this.models = this.models.filter((m) => m.name !== name)
       return [200, { ok: true }]
@@ -167,6 +169,13 @@ export class FakeServer {
       this.session = { local: false, paired: true }
       return [200, { ok: true }]
     }
+    if (path === '/collections' && method === 'POST') this.collections.push({ id: 'k9', name: body.name ?? '', syncedAt: 0, files: 0, failed: 0, parts: 0, embedded: 0 })
+    if (path === '/collections') return [200, { collections: this.collections }]
+    if (path.startsWith('/collections/') && method === 'DELETE') {
+      this.collections = this.collections.filter((c) => !path.endsWith(c.id))
+      return [200, { ok: true }]
+    }
+    if (path.startsWith('/collections/')) return [200, { items: this.items }]
     if (path === '/files') {
       this.files.push({ id: `file${this.files.length + 1}`, name: body.name ?? '', size: 3, parts: 1, createdAt: 1 })
       return [200, { file: this.files.at(-1) }]

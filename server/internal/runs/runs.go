@@ -26,12 +26,14 @@ var (
 type Options struct {
 	ContextTokens int
 	FlushEvery    time.Duration
+	Search        Searcher // nil: bilgi havuzu yok
 }
 
 type Event struct {
 	Text      string
 	Queued    bool // yalnızca Text boş ve Done değilken anlamlı
 	Reading   Reading
+	Sources   []store.Source
 	Done      bool
 	Status    string
 	ErrorCode string
@@ -61,6 +63,7 @@ type live struct {
 	text    strings.Builder
 	queued  bool
 	reading Reading
+	sources []store.Source
 	subs    map[chan Event]struct{}
 }
 
@@ -214,13 +217,12 @@ func (m *Manager) generate(ctx context.Context, userID, chatID string, turn stor
 	}
 	stopFlush := m.flushLoop(turn.RunID)
 	defer stopFlush()
-	question, note, err := m.withFiles(ctx, userID, turn.RunID, turn.Assistant.Model, path, instructions)
-	if err != nil {
+	block, answered, err := m.gather(ctx, userID, chatID, turn, path, instructions)
+	if err != nil || answered {
 		return engine.Result{}, err
 	}
-	path[len(path)-1].Content = question
-	if note != "" {
-		m.write(turn.RunID, note)
+	if last := &path[len(path)-1]; block != "" {
+		last.Content = block + "\nSoru: " + last.Content
 	}
 	messages, maxTokens := buildContext(path, instructions, m.opts.ContextTokens, func(img store.Image) []byte {
 		_, data, readErr := m.store.ReadImage(ctx, userID, img.ID)
@@ -236,6 +238,41 @@ func (m *Manager) generate(ctx context.Context, userID, chatID string, turn stor
 	}, func(text string) { m.write(turn.RunID, text) })
 }
 
+// gather sorunun önüne konacak dosya ve kaynak metnini toplar. answered, modele gerek kalmadığını söyler.
+func (m *Manager) gather(ctx context.Context, userID, chatID string, turn store.Turn, path []store.Message, instructions string) (block string, answered bool, err error) {
+	budget := m.opts.ContextTokens - replyReserve - estimateTokens(systemText(instructions)) - messageTokens(path[len(path)-1]) - 16
+	fromFiles, note, err := m.withFiles(ctx, userID, turn.RunID, turn.Assistant.Model, path, budget*2/3)
+	if err != nil {
+		return "", false, err
+	}
+	fromPool, sources, asked, err := m.withSources(ctx, userID, chatID, path, budget-estimateTokens(fromFiles))
+	if err != nil {
+		return "", false, err
+	}
+	if asked && len(sources) == 0 && fromFiles == "" {
+		m.write(turn.RunID, nothingFound)
+		return "", true, nil
+	}
+	if len(sources) > 0 {
+		if err := m.store.SaveSources(ctx, turn.Assistant.ID, sources); err != nil {
+			return "", false, err
+		}
+		m.setSources(turn.RunID, sources)
+	}
+	if note != "" {
+		m.write(turn.RunID, note)
+	}
+	return fromFiles + fromPool, false, nil
+}
+
+func (m *Manager) setSources(runID string, sources []store.Source) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	l := m.active[runID]
+	l.sources = sources
+	l.publish(Event{Reading: l.reading, Sources: sources})
+}
+
 func (m *Manager) write(runID, text string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -249,7 +286,7 @@ func (m *Manager) setReading(runID string, done, total int) {
 	defer m.mu.Unlock()
 	l := m.active[runID]
 	l.reading = Reading{done, total}
-	l.publish(Event{Reading: l.reading})
+	l.publish(Event{Reading: l.reading, Sources: l.sources})
 }
 
 // acquire ekran kartı sırasını bekler; beklemek gerekirse izleyenlere bildirir.
@@ -275,7 +312,7 @@ func (m *Manager) setQueued(runID string, queued bool) {
 	defer m.mu.Unlock()
 	l := m.active[runID]
 	l.queued = queued
-	l.publish(Event{Queued: queued})
+	l.publish(Event{Queued: queued, Sources: l.sources})
 }
 
 // Busy süren ya da sırada bekleyen üretim olup olmadığını söyler.
@@ -353,6 +390,7 @@ type Subscription struct {
 	Snapshot string
 	Queued   bool
 	Reading  Reading
+	Sources  []store.Source
 	Events   <-chan Event
 	Close    func()
 }
@@ -367,7 +405,7 @@ func (m *Manager) Subscribe(runID string) (*Subscription, bool) {
 	}
 	ch := make(chan Event, 256)
 	l.subs[ch] = struct{}{}
-	return &Subscription{Snapshot: l.text.String(), Queued: l.queued, Reading: l.reading, Events: ch, Close: func() {
+	return &Subscription{Snapshot: l.text.String(), Queued: l.queued, Reading: l.reading, Sources: l.sources, Events: ch, Close: func() {
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		if _, ok := l.subs[ch]; ok {

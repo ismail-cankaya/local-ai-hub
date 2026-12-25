@@ -9,10 +9,11 @@ export interface Chat {
   pinned: boolean
   folderId?: string
   assistantId?: string
+  collectionId?: string
   tags: string[]
 }
 
-export type ChatPatch = Partial<Pick<Chat, 'title' | 'pinned' | 'folderId' | 'tags'>>
+export type ChatPatch = Partial<Pick<Chat, 'title' | 'pinned' | 'folderId' | 'tags' | 'collectionId'>>
 
 export interface Folder {
   id: string
@@ -56,6 +57,36 @@ export interface FilePart {
   text: string
 }
 
+export interface Source {
+  n: number
+  fileId: string
+  name: string
+  label: string
+  text: string
+}
+
+export interface Collection {
+  id: string
+  name: string
+  folder?: string
+  errorCode?: string
+  syncedAt: number
+  files: number
+  failed: number
+  parts: number
+  embedded: number
+}
+
+export interface Item {
+  id: string
+  path?: string
+  name: string
+  size: number
+  modifiedAt: number
+  fileId?: string
+  errorCode?: string
+}
+
 export interface Reading {
   done: number
   total: number
@@ -76,6 +107,7 @@ export interface Message {
   siblings?: string[]
   images?: Image[]
   files?: FileInfo[]
+  sources?: Source[]
   /** Uzun belgenin okunan parçaları; total sıfırsa okuma yok. */
   reading?: Reading
 }
@@ -83,6 +115,8 @@ export interface Message {
 export interface Model {
   name: string
   sizeBytes: number
+  /** Yalnızca arama vektörü üretir, sohbet edemez. */
+  embedding?: boolean
 }
 
 export interface Download {
@@ -197,11 +231,17 @@ export const api = {
   models: () => request<{ models: Model[] }>('/models').then((r) => r.models),
   chats: () => request<{ chats: Chat[] }>('/chats').then((r) => r.chats),
   chat: (id: string) => request<{ chat: Chat; messages: Message[] }>(`/chats/${encodeURIComponent(id)}`),
-  createChat: (model: string, assistantId?: string) => request<{ chat: Chat }>('/chats', { model, assistantId }).then((r) => r.chat),
+  createChat: (model: string, choice?: { assistantId?: string; collectionId?: string }) => request<{ chat: Chat }>('/chats', { model, ...choice }).then((r) => r.chat),
   send: (id: string, content: string, model: string, extra?: { editOf?: string; images?: string[]; files?: string[] }) => request<{ runId: string }>(`/chats/${id}/messages`, { content, model, ...extra }),
   addImage: (data: string) => request<{ image: Image }>('/images', { data }).then((r) => r.image),
   addFile: (name: string, data: string) => request<{ file: FileInfo }>('/files', { name, data }).then((r) => r.file),
   file: (id: string) => request<{ file: FileInfo; parts: FilePart[] }>(`/files/${encodeURIComponent(id)}`),
+  collections: () => request<{ collections: Collection[] }>('/collections').then((r) => r.collections),
+  addCollection: (name: string, folder: string) => request<{ collection: Collection }>('/collections', folder ? { name, folder } : { name }).then((r) => r.collection),
+  deleteCollection: (id: string) => request(`/collections/${id}`, {}, 'DELETE'),
+  items: (id: string) => request<{ items: Item[] }>(`/collections/${id}`).then((r) => r.items),
+  addItem: (id: string, name: string, data: string) => request(`/collections/${id}/files`, { name, data }),
+  deleteItem: (id: string, item: string) => request(`/collections/${id}/items/${item}`, {}, 'DELETE'),
   selectBranch: (id: string, messageId: string) => request(`/chats/${id}/branch`, { messageId }),
   updateChat: (id: string, patch: ChatPatch) => request(`/chats/${id}`, patch, 'PATCH'),
   trashChat: (id: string) => request(`/chats/${id}`, {}, 'DELETE'),
@@ -249,7 +289,7 @@ export const api = {
 
 export interface StreamHandlers {
   onText: (text: string) => void
-  onState: (state: { queued: boolean; reading?: Reading }) => void
+  onState: (state: { queued: boolean; reading?: Reading; sources?: Source[] }) => void
   onDone: (status: Status, errorCode?: string) => void
   onLost: () => void
 }
@@ -260,11 +300,11 @@ export function followRun(runId: string, h: StreamHandlers): () => void {
   let text = ''
   const on = <T,>(name: string, fn: (data: T) => void) =>
     es.addEventListener(name, (e) => fn(JSON.parse((e as MessageEvent<string>).data) as T))
-  on<{ content: string; queued?: boolean; reading?: Reading }>('snapshot', (d) => {
-    h.onState({ queued: d.queued ?? false, reading: d.reading })
+  on<{ content: string; queued?: boolean; reading?: Reading; sources?: Source[] }>('snapshot', (d) => {
+    h.onState({ queued: d.queued ?? false, reading: d.reading, sources: d.sources ?? undefined })
     h.onText((text = d.content))
   })
-  on<{ queued: boolean; reading?: Reading }>('state', h.onState)
+  on<{ queued: boolean; reading?: Reading; sources?: Source[] }>('state', (d) => h.onState({ ...d, sources: d.sources ?? undefined }))
   on<{ text: string }>('delta', (d) => h.onText((text += d.text)))
   on<{ status: Status; errorCode?: string }>('done', (d) => {
     es.close()

@@ -19,6 +19,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine/ollama"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/evals"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/hardware"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/knowledge"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/library"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
@@ -59,7 +60,9 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	defer st.Close()
 	_, port, _ := net.SplitHostPort(cfg.Addr) // config denetledi
 	eng := ollama.New(cfg.OllamaURL)
-	manager := runs.New(st, eng, runs.Options{ContextTokens: 8192, FlushEvery: 500 * time.Millisecond})
+	var manager *runs.Manager
+	index := knowledge.New(st, eng, func(ctx context.Context, fn func() error) error { return manager.Exclusive(ctx, fn) })
+	manager = runs.New(st, eng, runs.Options{ContextTokens: 8192, FlushEvery: 500 * time.Millisecond, Search: index})
 	exams := evals.New(eng, manager, st)
 	downloads := library.New(eng, func() (int64, error) {
 		d, err := hardware.ReadDisk(hardware.ModelsDir())
@@ -71,7 +74,7 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 
 	srv := &http.Server{
 		Handler: api.New(api.Options{Version: version, Port: port, Web: webui.FS(), Store: st, Engine: eng, Runs: manager,
-			ModelStore: eng, Downloads: downloads, Evals: exams, Access: access.New(st), Restart: stop}),
+			ModelStore: eng, Downloads: downloads, Evals: exams, Knowledge: index, Access: access.New(st), Restart: stop}),
 		// Kapanışta açık akışlar bu bağlamla biter; yoksa kapanış onları beklerdi.
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 		ReadHeaderTimeout: 10 * time.Second,
@@ -88,6 +91,8 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 		return false, err
 	}
 	go dailyBackups(ctx, st)
+	indexing := make(chan struct{})
+	go func() { defer close(indexing); index.Run(ctx) }()
 	failed := make(chan error, 1)
 	go func() { failed <- srv.Serve(ln) }()
 	slog.Info("servis açıldı", "adres", "http://"+cfg.Addr, "sürüm", version, "veri", cfg.DataDir)
@@ -97,6 +102,7 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 		return false, err
 	case <-ctx.Done():
 	}
+	<-indexing
 	downloads.Shutdown()
 	exams.Shutdown()
 	manager.Shutdown() // akışlar da böylece kapanır

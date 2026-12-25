@@ -10,12 +10,11 @@ import { ComparePage } from './Compare'
 import { DevicesPage, PairPage } from './Devices'
 import { errorText, t } from './i18n'
 import { FilePage } from './FilePage'
-import { shrink, toBase64 } from './image'
+import { MAX_FILE_BYTES, shrink, toBase64 } from './image'
+import { KnowledgePage } from './Knowledge'
 import { ModelsPage } from './Models'
 import { ChatList } from './Sidebar'
 import { TrashPage } from './Trash'
-
-const MAX_FILE_BYTES = 25 * 2 ** 20
 
 /** Eşleşmemiş cihaz yalnızca eşleşme ekranını görür. */
 export function App() {
@@ -30,7 +29,7 @@ function Hub({ local }: { local: boolean }) {
   const fileId = /^\/files\/([^/]+)$/.exec(path)?.[1]
   const onModels = path === '/models'
   const { health, problem } = useHealth()
-  const { models, model, choose, refresh: refreshModels } = useModels(health !== null && problem === null)
+  const { models, installed, model, choose, refresh: refreshModels } = useModels(health !== null && problem === null)
   const { chats, folders, refresh } = useChats()
   const { messages, error, runId, reload } = useConversation(chatId, problem !== 'network')
   const [failure, setFailure] = useState<string | null>(null)
@@ -63,14 +62,15 @@ function Hub({ local }: { local: boolean }) {
   }
 
   const [assistantId, setAssistantId] = useState('')
-  const { assistants, prompts } = useLibrary(path, problem !== 'network')
+  const [collectionId, setCollectionId] = useState('')
+  const { assistants, prompts, collections } = useLibrary(path, problem !== 'network')
   const assistant = assistants.find((a) => a.id === assistantId)
 
   const send = (text: string, extra?: { editOf?: string; images?: string[]; files?: string[] }) =>
     attempt(async () => {
       // Asistanın modeli kurulu değilse seçili model kullanılır.
       const own = chatId === null && models?.some((m) => m.name === assistant?.model) ? assistant!.model : model
-      const id = chatId ?? (await api.createChat(own, assistant?.id)).id
+      const id = chatId ?? (await api.createChat(own, { ...(assistant && { assistantId: assistant.id }), ...(collectionId && { collectionId }) })).id
       await api.send(id, text, own, extra)
       if (id === chatId) await reload()
       else navigate(`/chats/${id}`)
@@ -87,6 +87,7 @@ function Hub({ local }: { local: boolean }) {
   const warning = problem ?? failure ?? (models?.length === 0 ? 'no_models' : null)
   const pages = [
     ['/assistants', 'nav.assistants'],
+    ['/knowledge', 'nav.knowledge'],
     ['/models', 'nav.models'],
     ['/compare', 'nav.compare'],
     ...(local ? [['/devices', 'nav.devices'], ['/backups', 'nav.backups']] as const : []),
@@ -112,7 +113,7 @@ function Hub({ local }: { local: boolean }) {
         </p>
       </nav>
       {onModels ? (
-        <ModelsPage models={models} model={model} onModel={choose} onChanged={refreshModels} problem={problem} />
+        <ModelsPage models={installed} model={model} onModel={choose} onChanged={refreshModels} problem={problem} />
       ) : path === '/compare' ? (
         <ComparePage models={models} problem={problem} />
       ) : path === '/devices' ? (
@@ -121,6 +122,8 @@ function Hub({ local }: { local: boolean }) {
         <BackupsPage />
       ) : path === '/assistants' ? (
         <AssistantsPage models={models} />
+      ) : path === '/knowledge' ? (
+        <KnowledgePage local={local} models={installed} />
       ) : fileId ? (
         <FilePage id={fileId} />
       ) : path === '/trash' ? (
@@ -134,7 +137,7 @@ function Hub({ local }: { local: boolean }) {
           </header>
         ) : messages ? (
           <Conversation
-            header={chat && <ChatSettings key={chat.id} chat={chat} folders={folders} attempt={attempt} onChanged={refresh} onTrashed={() => { navigate('/'); void refresh() }} />}
+            header={chat && <ChatSettings key={chat.id} chat={chat} folders={folders} collections={collections} attempt={attempt} onChanged={refresh} onTrashed={() => { navigate('/'); void refresh() }} />}
             onEdit={canSend && !runId ? (id, text) => send(text, { editOf: id }) : undefined}
             onBranch={runId ? undefined : (id) => void attempt(async () => { await api.selectBranch(chatId, id); await reload() })}
             key={chatId}
@@ -151,6 +154,9 @@ function Hub({ local }: { local: boolean }) {
             assistants={chatId === null ? assistants : []}
             assistant={assistantId}
             onAssistant={setAssistantId}
+            collections={chatId === null ? collections : []}
+            collection={collectionId}
+            onCollection={setCollectionId}
             key={chatId ?? 'new'}
             models={models}
             model={model}

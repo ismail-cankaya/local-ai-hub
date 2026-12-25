@@ -101,6 +101,16 @@ main.home { justify-content: center; padding-bottom: 14vh; }
 .files a { color: var(--turquoise); }
 .composer .files { margin: 0 0.5rem 0.6rem; }
 .composer .files button { margin-left: 0.3rem; padding: 0 0.4rem; border: 0; background: none; color: var(--muted); font-size: 1.1rem; line-height: 1; }
+.cite { margin-inline: 0.15rem; padding: 0 0.35rem; border: 0; border-radius: 6px; background: color-mix(in srgb, var(--turquoise) 16%, transparent); color: var(--turquoise); font-size: 0.8em; font-weight: 600; line-height: 1.5; vertical-align: 0.15em; }
+.cite:hover { background: color-mix(in srgb, var(--turquoise) 28%, transparent); }
+.sources { margin-block: 1rem 0.5rem; padding-left: 0.9rem; border-left: 2px solid var(--line); font-size: 0.9rem; }
+.sources ol { margin: 0; padding-left: 1.4rem; }
+.sources .quiet { text-align: left; overflow-wrap: anywhere; }
+.sources blockquote { margin: 0.25rem 0 0.75rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); }
+.devices .items { margin: 0.5rem 0 0; padding: 0; list-style: none; font-size: 0.9rem; }
+.devices .items li { display: flex; flex-wrap: wrap; gap: 0.1rem 1rem; padding-block: 0.35rem; border: 0; overflow-wrap: anywhere; }
+.items .note { margin: 0; }
+.items a { color: var(--turquoise); }
 .part p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .attach { position: relative; padding: 0.35rem 0.5rem; border-radius: 6px; font-size: 0.9rem; color: var(--turquoise); cursor: pointer; }
 .attach.off { color: var(--muted); cursor: default; }

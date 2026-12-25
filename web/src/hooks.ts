@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
-import { api, UNPAIRED, ApiError, codeOf, followRun, type Assistant, type Prompt, type Chat, type Download, type Folder, type Health, type Message, type Model, type Resources, type Session } from './api'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
+import { api, UNPAIRED, ApiError, codeOf, followRun, type Assistant, type Prompt, type Chat, type Collection, type Download, type Folder, type Health, type Message, type Model, type Resources, type Session } from './api'
 
 const NAVIGATED = 'hub:navigate'
 
@@ -68,12 +68,13 @@ export function useModels(ready: boolean) {
   useEffect(() => {
     if (ready) void refresh()
   }, [ready, refresh])
-  const model = models?.some((m) => m.name === chosen) ? chosen : (models?.[0]?.name ?? '')
+  const chat = useMemo(() => models?.filter((m) => !m.embedding) ?? null, [models])
+  const model = chat?.some((m) => m.name === chosen) ? chosen : (chat?.[0]?.name ?? '')
   const choose = useCallback((name: string) => {
     localStorage.setItem(MODEL_KEY, name)
     setChosen(name)
   }, [])
-  return { models, model, choose, refresh }
+  return { models: chat, installed: models, model, choose, refresh }
 }
 
 export function useChats() {
@@ -85,12 +86,12 @@ export function useChats() {
   return { chats, folders, refresh }
 }
 
-/** Asistanlar ve hazır istemler; sayfa değişince yeniden okunur. */
+/** Asistanlar, hazır istemler ve bilgi havuzları; sayfa değişince yeniden okunur. */
 export function useLibrary(path: string, connected: boolean) {
-  const [library, setLibrary] = useState<{ assistants: Assistant[]; prompts: Prompt[] }>({ assistants: [], prompts: [] })
+  const [library, setLibrary] = useState<{ assistants: Assistant[]; prompts: Prompt[]; collections: Collection[] }>({ assistants: [], prompts: [], collections: [] })
   useEffect(() => {
     if (!connected) return
-    Promise.all([api.assistants(), api.prompts()]).then(([assistants, prompts]) => setLibrary({ assistants, prompts }), () => undefined)
+    Promise.all([api.assistants(), api.prompts(), api.collections()]).then(([assistants, prompts, collections]) => setLibrary({ assistants, prompts, collections }), () => undefined)
   }, [path, connected])
   return library
 }
