@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/evals"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/library"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
@@ -21,6 +22,7 @@ type Options struct {
 
 	ModelStore engine.ModelStore
 	Downloads  *library.Downloads
+	Evals      *evals.Runner
 }
 
 type server struct{ Options }
@@ -32,6 +34,9 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("GET /api/v1/models", s.models)
 	mux.HandleFunc("POST /api/v1/models", s.startDownload)
 	mux.HandleFunc("DELETE /api/v1/models", s.deleteModel)
+	mux.HandleFunc("GET /api/v1/evals", s.getEvals)
+	mux.HandleFunc("POST /api/v1/evals", s.startEval)
+	mux.HandleFunc("POST /api/v1/evals/cancel", s.cancelEval)
 	mux.HandleFunc("GET /api/v1/downloads", s.listDownloads)
 	mux.HandleFunc("GET /api/v1/system/resources", s.resources)
 	mux.HandleFunc("POST /api/v1/system/release-gpu", s.releaseGPU)

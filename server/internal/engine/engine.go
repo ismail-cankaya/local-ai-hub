@@ -4,6 +4,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"time"
 )
 
 var (
@@ -29,12 +30,14 @@ type ChatRequest struct {
 	Messages      []Message
 	ContextTokens int
 	MaxTokens     int
+	Temperature   *float64 // nil: modelin varsayılanı
 }
 
 type Result struct {
 	PromptTokens int
 	OutputTokens int
-	Truncated    bool // cevap uzunluk sınırında kesildi
+	Generation   time.Duration // yalnızca üretim; model yükleme ve soru okuma hariç
+	Truncated    bool          // cevap uzunluk sınırında kesildi
 }
 
 type Engine interface {

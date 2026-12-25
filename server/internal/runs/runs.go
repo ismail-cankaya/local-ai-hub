@@ -43,6 +43,7 @@ type Manager struct {
 	closed bool
 	active map[string]*live
 	wg     sync.WaitGroup
+	others int           // sohbet dışı işler (sınama)
 	gpu    chan struct{} // tek yer: aynı anda tek üretim (ADR-0008)
 }
 
@@ -185,7 +186,26 @@ func (m *Manager) setQueued(runID string, queued bool) {
 func (m *Manager) Busy() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return len(m.active) > 0
+	return len(m.active)+m.others > 0
+}
+
+// Exclusive sohbet dışındaki bir işi ekran kartı sırasına sokar.
+func (m *Manager) Exclusive(ctx context.Context, fn func() error) error {
+	m.count(1)
+	defer m.count(-1)
+	select {
+	case m.gpu <- struct{}{}:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	defer func() { <-m.gpu }()
+	return fn()
+}
+
+func (m *Manager) count(n int) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.others += n
 }
 
 func (m *Manager) ContextTokens() int { return m.opts.ContextTokens }

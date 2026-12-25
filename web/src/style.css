@@ -113,6 +113,21 @@ main.page h3 { margin: 0; font-size: 1rem; font-weight: 600; overflow-wrap: anyw
 .hardware dt { color: var(--muted); }
 .hardware dd { margin: 0; font-variant-numeric: tabular-nums; }
 .caution { margin: 0 0 1.5rem; padding: 0.65rem 1rem; border-radius: 8px; background: var(--code); }
+.page .column.wide { max-width: 62rem; }
+.ask { margin-top: 1.25rem; }
+.ask textarea { display: block; width: 100%; padding: 0.65rem 0.8rem; border: 1.5px solid var(--line); border-radius: 8px; background: var(--surface); resize: vertical; }
+.pick { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.75rem; }
+.pick select { flex: 1 1 11rem; min-width: 0; padding: 0.45rem 0.6rem; border: 1.5px solid var(--line); border-radius: 8px; background: var(--surface); }
+.running { display: flex; gap: 1.25rem; align-items: center; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 2rem; margin-top: 2rem; }
+.pair section { min-width: 0; }
+main.page .exam-model { margin-top: 1.5rem; }
+.exam { margin: 0.5rem 0 0; padding: 0; list-style: none; }
+.exam li { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: 0 1rem; padding-block: 0.75rem; border-top: 1px solid var(--line); }
+.exam p { margin: 0; color: var(--muted); }
+.exam .given { color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.release:disabled { border-color: var(--line); color: var(--muted); }
+.table + .release { margin-top: 1.25rem; }
 .release { margin-bottom: 1.5rem; padding: 0.45rem 1rem; border: 1.5px solid var(--turquoise); border-radius: 8px; background: none; color: var(--turquoise); font-weight: 600; }
 .fit { margin: 0; font-size: 0.9rem; color: var(--muted); }
 .fit.gpu { color: var(--turquoise); }

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: local-ai-hub API
-  version: 1.0.1
+  version: 1.1.3
   description: |
     Yalnızca 127.0.0.1 üzerinde sunulur. Gövdeli istekler application/json olmalıdır.
     Hatalar {"error": {"code": "..."}} biçimindedir; kullanıcı metni arayüzün dil dosyasındadır.
@@ -19,6 +19,48 @@ paths:
       responses:
         '200': { description: "models: Model[]" }
         '503': { description: engine_unavailable, engine_outdated }
+    post:
+      summary: "Model indirmeyi başlatır; gövde {name}. Aynı ad yeniden istenirse kaldığı yerden sürer"
+      responses:
+        '200': { description: "downloads: Download[]" }
+        '400': { description: bad_model_name }
+        '409': { description: download_busy }
+    delete:
+      summary: "Modeli siler; ?name=, gövde {}"
+      responses:
+        '200': { description: "ok: true" }
+        '404': { description: model_not_found }
+  /models/load:
+    post:
+      summary: "Modeli belleğe alır; gövde {model}"
+      responses: { '200': { description: "ok: true" }, '409': { description: gpu_busy } }
+  /downloads:
+    get:
+      summary: "İndirmeler: name, status (running, complete, cancelled, failed), total, completed, errorCode"
+      responses: { '200': { description: "downloads: Download[]" } }
+  /downloads/cancel:
+    post:
+      summary: "İndirmeyi durdurur; gövde {name}"
+      responses: { '200': { description: "downloads: Download[]" } }
+  /system/resources:
+    get:
+      summary: Ekran kartı, bellek, disk, pil, yüklü modeller ve çalışabilecek model boyutu sınırları
+      responses: { '200': { description: "gpus, memory, disk, onBattery, loaded, limits {gpu, any}" } }
+  /system/release-gpu:
+    post:
+      summary: Bellekteki bütün modelleri boşaltır
+      responses: { '200': { description: "ok: true" }, '409': { description: gpu_busy } }
+  /evals:
+    get:
+      summary: Son deneme ve modellerin son sınama puanları
+      responses: { '200': { description: "job, scores" } }
+    post:
+      summary: "Gövde {models, prompt?}. prompt varsa iki model yan yana denenir, yoksa Türkçe sınama başlar"
+      responses: { '200': { description: "job, scores" }, '400': { description: eval_input }, '409': { description: eval_busy } }
+  /evals/cancel:
+    post:
+      summary: Denemeyi durdurur; yarım sınama puanlanmaz
+      responses: { '200': { description: "job, scores" } }
   /chats:
     get:
       summary: Sohbetler, en yeniden eskiye
@@ -66,7 +108,7 @@ paths:
     get:
       summary: Cevabı akıtır (SSE)
       description: |
-        Her bağlantı önce snapshot {content}, sonra delta {text}, en sonda done {status, errorCode} alır.
+        Her bağlantı önce snapshot {content, queued}, sonra delta {text} ve state {queued}, en sonda done {status, errorCode} alır.
         status: complete, truncated, cancelled, interrupted, failed
       responses:
         '200': { description: Olay akışı, content: { text/event-stream: { schema: { type: string } } } }

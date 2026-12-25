@@ -12,3 +12,7 @@ Tek Go programı. API'yi ve web arayüzünü sunar, veriyi SQLite'ta tutar.
 - **engine, engine/ollama:** Motor arayüzü ve Ollama uygulaması (ADR-0003). Her çağrıdan önce sürüm denetlenir. `done` gelmeden biten akış hata sayılır.
 - **runs:** Üretimi yürütür (ADR-0005). Sıra önemlidir: önce sonuç kaydedilir, sonra `done` yayımlanır. `context.go` geçmişi bağlama sığdırır; parça sayısı tahminîdir ve bilerek yüksektir.
 - **Açılış sırası:** Kapı alınmadan eski üretimler `interrupted` yapılmaz, yoksa ikinci kopya çalışan servisi bozardı.
+- **library:** Model indirmeleri (ADR-0007). Katmanların toplamı ilerlemeyi verir; her yeni katmanda boş alan denetlenir.
+- **hardware:** `nvidia-smi` ve Windows çağrılarıyla salt okunur ölçüm. Uygunluk sınırı `limits.go` içinde, dayanağı ADR-0008'de.
+- **evals:** Yan yana deneme ve Türkçe sınama (ADR-0009). Hız, motorun bildirdiği saf üretim süresinden hesaplanır.
+- **Ekran kartı sırası:** `runs.Manager` tek yer tutar; sohbet `acquire`, sınama `Exclusive` ile aynı sırayı kullanır.
