@@ -1,0 +1,12 @@
+# Karar Kayıtları
+
+| No | Karar |
+|---|---|
+| [0001](0001-monorepo-and-docs.md) | Tek depo ve belge düzeni |
+| [0002](0002-go-service-with-embedded-web.md) | Web arayüzünü içinde taşıyan Go servisi |
+| [0003](0003-engine-interface-and-ollama.md) | Motor arayüzü ve Ollama |
+| [0004](0004-sqlite.md) | SQLite |
+| [0005](0005-streaming-and-detached-runs.md) | İstemciden bağımsız üretim ve SSE |
+| [0006](0006-loopback-only-and-request-checks.md) | Yalnızca yerel adres ve istek denetimi |
+
+Kullanıcı 2026-12-25'te teknik seçimlerin sorulmadan yapılmasını istedi. Araç izinleri, eşleşme ve remote-control'den kod alma kararları ilgili sürüm başlarken yazılır.
