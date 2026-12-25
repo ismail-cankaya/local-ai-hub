@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, codeOf, type Model, type Person } from './api'
 import { follow } from './hooks'
-import { errorText, t } from './i18n'
+import { errorText, locale, t } from './i18n'
 
-const day = new Intl.DateTimeFormat('tr', { dateStyle: 'medium' })
+const day = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' })
 const DAY = 86_400_000
 
 /** Asistanı kullanan kişiler; yalnızca bilgisayarın ekranında açılır. */

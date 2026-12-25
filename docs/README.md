@@ -2,6 +2,7 @@
 
 | Alan | Değer |
 |---|---|
+| 6.3 | [Güncelleme ve ikinci dil](releases/6.3-update-and-language.md): 👀 ilk yayımlanan sürümle deneme bekliyor |
 | 6.2 | [Beceriler ve remote-control köprüsü](releases/6.2-skills-and-bridge.md): 👀 gerçek remote-control ile deneme bekliyor |
 | 6.1 | [Projelere açık API](releases/6.1-open-api.md): 👀 gerçek projeyle deneme bekliyor |
 | 6.0 | [Kullanıcılar ve misafir](releases/6.0-users-and-guests.md): 👀 gerçek cihazlarla deneme bekliyor |

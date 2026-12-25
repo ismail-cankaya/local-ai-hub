@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, codeOf, type HelperId, type Speech } from './api'
 import { HelperList, useHelpers } from './Helpers'
-import { errorText, t } from './i18n'
+import { errorText, locale, t } from './i18n'
 import { VoiceSettings } from './Voice'
 import { clock, useRecorder } from './useRecorder'
 
-const percent = (n: number) => t('speech.percent', { n: (100 * n).toLocaleString('tr', { maximumFractionDigits: 1 }) })
+const percent = (n: number) => t('speech.percent', { n: (100 * n).toLocaleString(locale, { maximumFractionDigits: 1 }) })
 
 export function SpeechPage() {
   const [speech, setSpeech] = useState<Speech | null>(null)
@@ -101,7 +101,7 @@ function Measure({ speech, onSpeech, attempt, installed }: { speech: Speech; onS
                   </details>
                 </td>
                 <td>{percent(r.errorRate)}</td>
-                <td>{t('speech.seconds', { audio: r.audioSeconds.toFixed(0), took: r.seconds.toLocaleString('tr', { maximumFractionDigits: 1 }) })}</td>
+                <td>{t('speech.seconds', { audio: r.audioSeconds.toFixed(0), took: r.seconds.toLocaleString(locale, { maximumFractionDigits: 1 }) })}</td>
               </tr>
             ))}
           </tbody>

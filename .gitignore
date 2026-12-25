@@ -1,5 +1,6 @@
 # Derleme çıktıları
 /server/bin/
+/dist/
 /server/internal/webui/dist/*
 !/server/internal/webui/dist/.gitkeep
 node_modules/

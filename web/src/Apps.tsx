@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, codeOf, type App, type AppCall, type Apps, type Collection, type Model } from './api'
-import { errorText, t, textOr } from './i18n'
+import { errorText, locale, t, textOr } from './i18n'
 import { CopyButton } from './Markdown'
 
-const time = new Intl.DateTimeFormat('tr', { dateStyle: 'medium', timeStyle: 'short' })
+const time = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
 
 /** Yerel modeli kullanan uygulamalar ve anahtarları; yalnızca bilgisayarın ekranında açılır. */
 export function AppsPage({ models }: { models: Model[] | null }) {
@@ -75,7 +75,7 @@ function Row({ app: a, pools, onEdit, onDelete }: { app: App; pools: Collection[
       <p className="help">
         {[
           a.dailyLimit ? t('apps.usedOf', { used: a.today, limit: a.dailyLimit }) : t('apps.used', { used: a.today }),
-          t('apps.month', { tokens: a.tokens.toLocaleString('tr'), failed: a.failed }),
+          t('apps.month', { tokens: a.tokens.toLocaleString(locale), failed: a.failed }),
           a.models.length ? t('users.only', { models: a.models.join(', ') }) : '',
           shown.length ? t('apps.opened', { pools: shown.join(', ') }) : '',
         ].filter(Boolean).join(' ')}
@@ -99,7 +99,7 @@ function Row({ app: a, pools, onEdit, onDelete }: { app: App; pools: Collection[
           {calls.map((c, i) => (
             <li key={i}>
               <span>{time.format(c.createdAt)}</span><span>{textOr(`apps.kind.${c.kind}`, c.kind)}</span><span>{c.model}</span>
-              <span>{c.errorCode ? t('apps.failed', { code: c.errorCode }) : t('apps.cost', { tokens: c.promptTokens + c.outputTokens, seconds: (c.durationMs / 1000).toLocaleString('tr', { maximumFractionDigits: 1 }) })}</span>
+              <span>{c.errorCode ? t('apps.failed', { code: c.errorCode }) : t('apps.cost', { tokens: c.promptTokens + c.outputTokens, seconds: (c.durationMs / 1000).toLocaleString(locale, { maximumFractionDigits: 1 }) })}</span>
             </li>
           ))}
         </ul>

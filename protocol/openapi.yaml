@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: local-ai-hub API
-  version: 6.2.0
+  version: 6.3.1
   description: |
     Yalnızca 127.0.0.1 üzerinde sunulur. Gövdeli istekler application/json olmalıdır.
     Uzak cihaz eşleşmeden yalnızca /session ve /pairing/claim uçlarına ulaşır, ötekiler 401 döner.
@@ -642,6 +642,34 @@ paths:
         '200': { description: Tamam }
         '403': { description: Yalnızca bu bilgisayardan }
         '409': { description: Onaylanmadı }
+  /update:
+    get:
+      summary: Kurulu sürüm, bulunan sürüm ve güncellemenin aşaması
+      responses:
+        '200': { description: "version, enabled, latest, checked, phase, done, total, errorCode, failed" }
+        '403': { description: Yalnızca sahip }
+  /update/check:
+    post:
+      summary: Yayımlanan son sürümü sorar
+      responses:
+        '200': { description: Durum }
+        '409': { description: "update_off, update_none, update_signature ya da update_source" }
+  /update/install:
+    post:
+      summary: Bulunan sürümü indirir, süren iş bitince dener; açılamazsa eskisine döner
+      responses:
+        '200': { description: Durum }
+        '409': { description: "update_off, update_nothing ya da update_busy" }
+  /app:
+    get:
+      summary: Servisle gelen Android uygulamasının sürümü; yoksa boş
+      responses: { '200': { description: "version, sizeBytes" } }
+  /app/file:
+    get:
+      summary: Android paketi
+      responses:
+        '200': { description: APK }
+        '404': { description: Paket yok }
   /evals:
     get:
       summary: Son deneme ve modellerin son sınama puanları

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { api, codeOf, type Backup } from './api'
-import { errorText, t } from './i18n'
+import { errorText, locale, t } from './i18n'
 
-const time = new Intl.DateTimeFormat('tr', { dateStyle: 'medium', timeStyle: 'short' })
-const megabytes = new Intl.NumberFormat('tr', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const time = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
+const megabytes = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
 export function BackupsPage() {
   const [data, setData] = useState<{ folder: string; backups: Backup[] } | null>(null)

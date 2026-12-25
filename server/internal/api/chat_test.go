@@ -27,6 +27,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/speech"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/tools"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/update"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/voice"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/websearch"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/workspace"
@@ -90,7 +91,7 @@ func fullOptions(t *testing.T, e engine.Engine, notifyAfter time.Duration) (Opti
 	t.Cleanup(func() { background.Shutdown(); p.Shutdown(); m.Shutdown(); s.Close() })
 	index := knowledge.New(s, e, m.Exclusive)
 	return Options{Version: "t", Web: testWeb(), Store: s, Access: access.New(s), Engine: e, Runs: m, Knowledge: index, Apps: apps.New(s, e, m, index), Search: websearch.New(s), Artifacts: artifacts.New(s, e, m.Exclusive, 8192),
-		Helpers: installer, HelperDownloads: library.New(installer, func() (int64, error) { return 1 << 40, nil }), Speech: speech.New(s, installer, filepath.Join(dir, "speech")), Voice: voice.New(s, installer), Paint: p, Tools: box, Bridge: computer, Sandbox: python, Jobs: background, Workspaces: projects, WorkspaceEnv: closed, Schedules: schedule.New(s, background), Connections: connections.New(s, filepath.Join(dir, "connections"))}, dir
+		Helpers: installer, HelperDownloads: library.New(installer, func() (int64, error) { return 1 << 40, nil }), Speech: speech.New(s, installer, filepath.Join(dir, "speech")), Voice: voice.New(s, installer), Paint: p, Tools: box, Bridge: computer, Updates: update.NewUpdater(update.NewDir(dir), "6.0.0", "http://127.0.0.1:1", "", nil, nil), Sandbox: python, Jobs: background, Workspaces: projects, WorkspaceEnv: closed, Schedules: schedule.New(s, background), Connections: connections.New(s, filepath.Join(dir, "connections"))}, dir
 }
 
 func call(t *testing.T, h http.Handler, method, path, body string, wantCode int) map[string]any {

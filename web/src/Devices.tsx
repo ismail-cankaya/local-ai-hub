@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, codeOf, type Device, type Pairing, type Person, type Remote } from './api'
 import { navigate } from './hooks'
-import { errorText, t } from './i18n'
+import { errorText, locale, t } from './i18n'
 
-const time = new Intl.DateTimeFormat('tr', { dateStyle: 'medium', timeStyle: 'short' })
+const time = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
 
 export function DevicesPage() {
   const [remote, setRemote] = useState<Remote | null>(null)

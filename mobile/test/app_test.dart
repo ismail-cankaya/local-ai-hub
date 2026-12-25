@@ -240,6 +240,41 @@ void main() {
     await closeApp(tester);
   });
 
+  testWidgets('servis ve uygulama telefondan güncellenir', (tester) async {
+    server.app = '6.3.0';
+    await openApp(tester, server, device);
+    await tester.tap(find.byTooltip('Sohbet listesi'));
+    await settle(tester);
+    await tester.tap(find.text('Ayarlar'));
+    await settle(tester);
+    expect(find.text('Güncelle'), findsNothing);
+    await tester.tap(find.text('Denetle'));
+    await settle(tester);
+    expect(find.text('Sürüm 6.4.0 yayımlanmış.'), findsOneWidget);
+    await tester.tap(find.text('Kur'));
+    await settle(tester);
+    expect(find.textContaining('Yeni sürüm açılıyor'), findsOneWidget);
+    server.update = {'version': '6.4.0', 'enabled': true, 'checked': false, 'phase': '', 'done': 0, 'total': 0};
+    server.app = '6.4.0';
+    await tester.pump(const Duration(seconds: 3));
+    await settle(tester);
+    expect(find.text('Bilgisayar güncellendi.'), findsOneWidget);
+    await tester.tap(find.text('Güncelle'));
+    await settle(tester);
+    expect(device.installs, 1);
+    device.canInstall = false;
+    await tester.tap(find.text('Güncelle'));
+    await settle(tester);
+    expect(find.textContaining('indirilemedi ya da kurulamadı'), findsOneWidget);
+    await closeApp(tester);
+  });
+
+  testWidgets('telefon İngilizceyse arayüz de İngilizcedir', (tester) async {
+    await openApp(tester, server, device, language: 'en');
+    expect(find.text('What do you want to ask?'), findsOneWidget);
+    await closeApp(tester);
+  });
+
   testWidgets('arka plan denetimi kapatılınca kapalı kalır', (tester) async {
     await openApp(tester, server, device);
     expect(device.background, isTrue);

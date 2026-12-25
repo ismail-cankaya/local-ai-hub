@@ -42,5 +42,15 @@
   "common.menu": "Sohbet listesi",
   "error.need_https": "Adres https ile açılmalı.",
   "error.bad_address": "Adres anlaşılamadı. Bilgisayardaki bağlantıyı olduğu gibi yapıştır.",
-  "error.timeout": "Bilgisayar cevap vermedi. Bağlantını denetle, yeniden dene."
+  "error.timeout": "Bilgisayar cevap vermedi. Bağlantını denetle, yeniden dene.",
+  "settings.pc": "Bilgisayardaki sürüm: {version}",
+  "settings.pcCheck": "Denetle",
+  "settings.pcInstall": "Kur",
+  "settings.pcDone": "Bilgisayar güncellendi.",
+  "settings.phone": "Bu telefondaki sürüm: {version}",
+  "settings.phoneNew": "Bilgisayarda {version} sürümü var.",
+  "settings.phoneSame": "Bilgisayarda bekleyen yeni sürüm yok.",
+  "settings.phoneInstall": "Güncelle",
+  "settings.phoneDownloading": "Bilgisayardan indiriliyor. Kurmadan önce Android sorar.",
+  "settings.phoneFailed": "Uygulama indirilemedi ya da kurulamadı. Yeniden dene."
 }

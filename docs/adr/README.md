@@ -40,5 +40,7 @@
 | [0036](0036-app-api.md) | Uygulamalara açık API |
 | [0037](0037-skills.md) | Beceriler |
 | [0038](0038-remote-control-bridge.md) | remote-control köprüsü |
+| [0039](0039-in-app-update.md) | Uygulama içinden güncelleme ve geri dönme |
+| [0040](0040-second-language.md) | İkinci arayüz dili |
 
 Kullanıcı 2026-12-25'te teknik seçimlerin sorulmadan yapılmasını istedi. 

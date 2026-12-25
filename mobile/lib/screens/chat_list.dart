@@ -9,6 +9,7 @@ import '../outbox.dart';
 import '../state.dart';
 import '../strings.dart';
 import 'home.dart';
+import 'updates.dart';
 
 /// Sabitlenenler, klasörler ve ötekiler. Arama yazılınca yerini sonuçlar alır.
 class ChatList extends ConsumerStatefulWidget {
@@ -114,6 +115,7 @@ class _ChatListState extends ConsumerState<ChatList> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(t('settings.title')),
+        scrollable: true,
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -128,6 +130,7 @@ class _ChatListState extends ConsumerState<ChatList> {
                 onChanged: (on) => unawaited(ref.read(backgroundProvider.notifier).set(on)),
               ),
             ),
+            const Updates(),
             const SizedBox(height: 12),
             Text(t('settings.forgetConfirm')),
           ],

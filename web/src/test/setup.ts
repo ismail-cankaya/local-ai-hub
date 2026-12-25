@@ -1,7 +1,9 @@
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
 import { FakeEventSource } from './fakes'
 
+// Servis, web ve telefon sınamaları aynı anda koşarken 1 saniye yetmeyebiliyor.
+configure({ asyncUtilTimeout: 4000 })
 vi.stubGlobal('EventSource', FakeEventSource)
 Element.prototype.scrollIntoView = () => {}
 

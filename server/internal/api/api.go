@@ -24,6 +24,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/speech"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/tools"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/update"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/voice"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/websearch"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/workspace"
@@ -60,6 +61,7 @@ type Options struct {
 	Helpers         *helpers.Installer
 	HelperDownloads *library.Downloads
 
+	Updates *update.Updater
 	Restart func() // servisi süreç içinde yeniden açar
 }
 
@@ -219,6 +221,11 @@ func (s *server) routes() []route {
 		{"POST /api/v1/apps", local, s.saveApp},
 		{"DELETE /api/v1/apps/{id}", local, s.deleteApp},
 		{"GET /api/v1/apps/{id}/calls", local, s.appCalls},
+		{"GET /api/v1/update", owner, s.updateState},
+		{"POST /api/v1/update/check", owner, s.checkUpdate},
+		{"POST /api/v1/update/install", owner, s.installUpdate},
+		{"GET /api/v1/app", guest, s.appInfo},
+		{"GET /api/v1/app/file", guest, s.appFile},
 		{"GET /api/v1/shares", member, s.listShares},
 		{"POST /api/v1/chats/{id}/share", member, s.shareChat},
 		{"DELETE /api/v1/shares/{id}", member, s.deleteShare},
@@ -245,6 +252,11 @@ func New(o Options) http.Handler {
 
 func (s *server) health(w http.ResponseWriter, r *http.Request) {
 	out := map[string]any{"status": "ok", "version": s.Version}
+	if s.Store != nil {
+		if _, err := s.Store.SchemaVersion(r.Context()); err != nil {
+			out["status"] = "store_failed" // güncelleme denemesi de buna bakar
+		}
+	}
 	if s.Engine != nil {
 		version, err := s.Engine.Version(r.Context())
 		state := map[string]any{"name": s.Engine.Name(), "version": version, "ok": err == nil}
