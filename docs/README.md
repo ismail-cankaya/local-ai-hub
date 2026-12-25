@@ -3,7 +3,7 @@
 | Alan | Değer |
 |---|---|
 | Aktif sürüm | [1.0 İlk sohbet](releases/1.0-first-chat.md): 🚧 geliştiriliyor |
-| Aktif dal | `feature/1.0.0-project-skeleton` |
+| Aktif dal | `feature/1.0.1-ollama-chat` |
 | Son güncelleme | 2026-12-25 |
 
 - [Karar kayıtları](adr/README.md)

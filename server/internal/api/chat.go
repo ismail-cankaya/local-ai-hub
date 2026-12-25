@@ -1,0 +1,201 @@
+package api
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
+)
+
+const maxBody = 1 << 20
+
+func (s *server) models(w http.ResponseWriter, r *http.Request) {
+	models, err := s.Engine.Models(r.Context())
+	if err != nil {
+		slog.Warn("modeller okunamadı", "hata", err)
+		writeError(w, http.StatusServiceUnavailable, runs.ErrorCode(err))
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"models": models})
+}
+
+func (s *server) listChats(w http.ResponseWriter, r *http.Request) {
+	chats, err := s.Store.ListChats(r.Context(), store.LocalUserID)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"chats": chats})
+}
+
+func (s *server) createChat(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Model string }
+	if !readJSON(w, r, &in) || !requireModel(w, in.Model) {
+		return
+	}
+	chat, err := s.Store.CreateChat(r.Context(), store.LocalUserID, in.Model)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"chat": chat})
+}
+
+func (s *server) getChat(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	chat, err := s.Store.GetChat(r.Context(), store.LocalUserID, id)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	messages, err := s.Store.ActivePath(r.Context(), store.LocalUserID, id)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"chat": chat, "messages": messages})
+}
+
+func (s *server) sendMessage(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Content, Model string }
+	if !readJSON(w, r, &in) || !requireModel(w, in.Model) {
+		return
+	}
+	turn, err := s.Runs.Send(r.Context(), store.LocalUserID, r.PathValue("id"), in.Content, in.Model)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, turn)
+}
+
+func (s *server) regenerate(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Model string }
+	if !readJSON(w, r, &in) || !requireModel(w, in.Model) {
+		return
+	}
+	turn, err := s.Runs.Regenerate(r.Context(), store.LocalUserID, r.PathValue("id"), r.PathValue("message"), in.Model)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, turn)
+}
+
+func (s *server) cancelRun(w http.ResponseWriter, r *http.Request) {
+	run, err := s.Store.GetRun(r.Context(), store.LocalUserID, r.PathValue("id"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	// Üretim bu arada bitmişse istek yine başarılıdır.
+	s.Runs.Cancel(run.ID)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *server) streamRun(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if _, err := s.Store.GetRun(r.Context(), store.LocalUserID, id); err != nil {
+		fail(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	flush := http.NewResponseController(w)
+	event := func(name string, data any) error {
+		body, err := json.Marshal(data)
+		if err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintf(w, "event: %s\ndata: %s\n\n", name, body); err != nil {
+			return err
+		}
+		return flush.Flush()
+	}
+	type done struct {
+		Status    string `json:"status"`
+		ErrorCode string `json:"errorCode,omitempty"`
+	}
+
+	sub, ok := s.Runs.Subscribe(id)
+	if !ok { // bitmiş: sonuç veritabanında
+		run, err := s.Store.GetRun(r.Context(), store.LocalUserID, id)
+		if err != nil || run.Status == store.StatusRunning {
+			return // istemci yeniden bağlanır
+		}
+		if event("snapshot", map[string]string{"content": run.Content}) == nil {
+			_ = event("done", done{run.Status, run.ErrorCode})
+		}
+		return
+	}
+	defer sub.Close()
+	if event("snapshot", map[string]string{"content": sub.Snapshot}) != nil {
+		return
+	}
+	beat := time.NewTicker(15 * time.Second)
+	defer beat.Stop()
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-beat.C: // model yüklenirken bağlantı açık kalsın
+			if _, err := fmt.Fprint(w, ": bekle\n\n"); err != nil || flush.Flush() != nil {
+				return
+			}
+		case ev, open := <-sub.Events:
+			if !open {
+				return
+			}
+			if ev.Done {
+				_ = event("done", done{ev.Status, ev.ErrorCode})
+				return
+			}
+			if event("delta", map[string]string{"text": ev.Text}) != nil {
+				return
+			}
+		}
+	}
+}
+
+func readJSON(w http.ResponseWriter, r *http.Request, out any) bool {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(out); err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			writeError(w, http.StatusBadRequest, "message_too_long")
+		} else {
+			writeError(w, http.StatusBadRequest, "invalid_json")
+		}
+		return false
+	}
+	return true
+}
+
+func requireModel(w http.ResponseWriter, model string) bool {
+	if model == "" {
+		writeError(w, http.StatusBadRequest, "model_required")
+	}
+	return model != ""
+}
+
+func fail(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, "not_found")
+	case errors.Is(err, store.ErrBusy):
+		writeError(w, http.StatusConflict, "chat_busy")
+	case errors.Is(err, runs.ErrEmpty):
+		writeError(w, http.StatusBadRequest, "empty_message")
+	case errors.Is(err, runs.ErrTooLong):
+		writeError(w, http.StatusBadRequest, "message_too_long")
+	case errors.Is(err, runs.ErrClosed):
+		writeError(w, http.StatusServiceUnavailable, "shutting_down")
+	default:
+		slog.Error("istek başarısız", "hata", err)
+		writeError(w, http.StatusInternalServerError, "internal")
+	}
+}

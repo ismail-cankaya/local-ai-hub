@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -14,6 +15,8 @@ import (
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/api"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/config"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine/ollama"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/webui"
 )
@@ -37,17 +40,26 @@ func run() error {
 		return err
 	}
 	defer st.Close()
+	eng := ollama.New(cfg.OllamaURL)
+	manager := runs.New(st, eng, runs.Options{ContextTokens: 8192, FlushEvery: 500 * time.Millisecond})
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	srv := &http.Server{
-		Addr:              cfg.Addr,
-		Handler:           api.New(api.Options{Version: version, Web: webui.FS()}),
+		Handler:           api.New(api.Options{Version: version, Web: webui.FS(), Store: st, Engine: eng, Runs: manager}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
+	// Kapı önce alınır: ikinci kopya, çalışan servisin üretimlerini "yarıda kaldı" yapamaz.
+	ln, err := net.Listen("tcp", cfg.Addr)
+	if err != nil {
+		return err
+	}
+	if err := st.InterruptRunning(ctx); err != nil {
+		return err
+	}
 	failed := make(chan error, 1)
-	go func() { failed <- srv.ListenAndServe() }()
+	go func() { failed <- srv.Serve(ln) }()
 	slog.Info("servis açıldı", "adres", "http://"+cfg.Addr, "sürüm", version, "veri", cfg.DataDir)
 
 	select {
@@ -55,6 +67,7 @@ func run() error {
 		return err
 	case <-ctx.Done():
 	}
+	manager.Shutdown() // akışlar da böylece kapanır
 	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	return srv.Shutdown(shutdown)
