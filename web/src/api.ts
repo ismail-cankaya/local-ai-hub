@@ -11,6 +11,7 @@ export interface Chat {
   assistantId?: string
   collectionId?: string
   projectId?: string
+  memoryOff?: boolean
   tags: string[]
 }
 
@@ -84,6 +85,19 @@ export interface Project {
   instructions: string
   model: string
   collectionId: string
+}
+
+export interface Memory {
+  id: string
+  text: string
+  /** Onay bekliyor; henüz kullanılmıyor. */
+  suggested: boolean
+  createdAt: number
+}
+
+export interface Memories {
+  memories: Memory[]
+  suggest: boolean
 }
 
 export interface Item {
@@ -240,7 +254,7 @@ export const api = {
   models: () => request<{ models: Model[] }>('/models').then((r) => r.models),
   chats: () => request<{ chats: Chat[] }>('/chats').then((r) => r.chats),
   chat: (id: string) => request<{ chat: Chat; messages: Message[] }>(`/chats/${encodeURIComponent(id)}`),
-  createChat: (model: string, choice?: { assistantId?: string; collectionId?: string; projectId?: string }) => request<{ chat: Chat }>('/chats', { model, ...choice }).then((r) => r.chat),
+  createChat: (model: string, choice?: { assistantId?: string; collectionId?: string; projectId?: string; memoryOff?: boolean }) => request<{ chat: Chat }>('/chats', { model, ...choice }).then((r) => r.chat),
   send: (id: string, content: string, model: string, extra?: { editOf?: string; images?: string[]; files?: string[] }) => request<{ runId: string }>(`/chats/${id}/messages`, { content, model, ...extra }),
   addImage: (data: string) => request<{ image: Image }>('/images', { data }).then((r) => r.image),
   addFile: (name: string, data: string) => request<{ file: FileInfo }>('/files', { name, data }).then((r) => r.file),
@@ -249,6 +263,10 @@ export const api = {
   addCollection: (name: string, folder: string) => request<{ collection: Collection }>('/collections', folder ? { name, folder } : { name }).then((r) => r.collection),
   deleteCollection: (id: string) => request(`/collections/${id}`, {}, 'DELETE'),
   collection: (id: string) => request<{ collection: Collection; items: Item[] }>(`/collections/${id}`),
+  memories: () => request<Memories>('/memories'),
+  saveMemory: (text: string, id?: string) => request<Memories>('/memories', { id, text }),
+  deleteMemory: (id: string) => request<Memories>(`/memories/${id}`, {}, 'DELETE'),
+  setMemorySuggestions: (suggest: boolean) => request<Memories>('/memories/settings', { suggest }),
   projects: () => request<{ projects: Project[] }>('/projects').then((r) => r.projects),
   saveProject: (p: Omit<Project, 'id' | 'collectionId'> & { id?: string; folder?: string }) => request<{ project: Project }>('/projects', p).then((r) => r.project),
   deleteProject: (id: string) => request(`/projects/${id}`, {}, 'DELETE'),

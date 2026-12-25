@@ -12,6 +12,9 @@ interface Props {
   collections: Collection[]
   collection: string
   onCollection: (id: string) => void
+  /** null: sohbet açılmış, artık seçilemez. */
+  memoryOff: boolean | null
+  onMemoryOff: (off: boolean) => void
   projects: Project[]
   project: string
   onProject: (id: string) => void
@@ -28,7 +31,7 @@ interface Props {
 const MAX_IMAGES = 4
 const MAX_FILES = 5
 
-export function Composer({ prompts, assistants, assistant, onAssistant, collections, collection, onCollection, projects, project, onProject, models, model, onModel, canSend, running, onSend, onAttach, onStop }: Props) {
+export function Composer({ prompts, assistants, assistant, onAssistant, collections, collection, onCollection, memoryOff, onMemoryOff, projects, project, onProject, models, model, onModel, canSend, running, onSend, onAttach, onStop }: Props) {
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [images, setImages] = useState<Image[]>([])
@@ -175,6 +178,7 @@ export function Composer({ prompts, assistants, assistant, onAssistant, collecti
             {prompts.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
           </select>
         )}
+        {memoryOff !== null && <label className="toggle" title={t('memory.offHelp')}><input type="checkbox" checked={memoryOff} onChange={(e) => onMemoryOff(e.target.checked)} />{t('memory.off')}</label>}
         {running ? (
           <button type="button" className="stop" onClick={onStop}>{t('composer.stop')}</button>
         ) : (

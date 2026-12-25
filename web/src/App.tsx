@@ -12,6 +12,7 @@ import { errorText, t } from './i18n'
 import { FilePage } from './FilePage'
 import { MAX_FILE_BYTES, shrink, toBase64 } from './image'
 import { KnowledgePage } from './Knowledge'
+import { MemoryPage, Suggestion } from './Memory'
 import { ModelsPage } from './Models'
 import { ProjectPage, ProjectsPage } from './Projects'
 import { ChatList } from './Sidebar'
@@ -31,7 +32,7 @@ function Hub({ local }: { local: boolean }) {
   const onModels = path === '/models'
   const { health, problem } = useHealth()
   const { models, installed, model, choose, refresh: refreshModels } = useModels(health !== null && problem === null)
-  const { chats, folders, projects, refresh } = useChats()
+  const { chats, folders, projects, memories, setMemories, refresh } = useChats()
   const onProject = projects?.find((p) => path === `/projects/${p.id}`)
   const { messages, error, runId, reload } = useConversation(chatId, problem !== 'network')
   const [failure, setFailure] = useState<string | null>(null)
@@ -65,6 +66,7 @@ function Hub({ local }: { local: boolean }) {
 
   const [assistantId, setAssistantId] = useState('')
   const [projectId, setProjectId] = useState('')
+  const [memoryOff, setMemoryOff] = useState(false)
   const [collectionId, setCollectionId] = useState('')
   const { assistants, prompts, collections } = useLibrary(path, problem !== 'network')
   const assistant = assistants.find((a) => a.id === assistantId)
@@ -75,7 +77,7 @@ function Hub({ local }: { local: boolean }) {
       const project = projects?.find((p) => p.id === projectId)
       const installedModel = (name?: string) => (models?.some((m) => m.name === name) ? name : undefined)
       const own = (chatId === null && (installedModel(assistant?.model) ?? installedModel(project?.model))) || model
-      const id = chatId ?? (await api.createChat(own, { ...(assistant && { assistantId: assistant.id }), ...(collectionId && { collectionId }), ...(project && { projectId: project.id }) })).id
+      const id = chatId ?? (await api.createChat(own, { ...(assistant && { assistantId: assistant.id }), ...(collectionId && { collectionId }), ...(project && { projectId: project.id }), ...(memoryOff && { memoryOff }) })).id
       await api.send(id, text, own, extra)
       if (id === chatId) await reload()
       else navigate(`/chats/${id}`)
@@ -94,6 +96,7 @@ function Hub({ local }: { local: boolean }) {
     ['/projects', 'nav.projects'],
     ['/assistants', 'nav.assistants'],
     ['/knowledge', 'nav.knowledge'],
+    ['/memory', 'nav.memory'],
     ['/models', 'nav.models'],
     ['/compare', 'nav.compare'],
     ...(local ? [['/devices', 'nav.devices'], ['/backups', 'nav.backups']] as const : []),
@@ -132,6 +135,8 @@ function Hub({ local }: { local: boolean }) {
         <ProjectPage key={onProject.id} project={onProject} chats={chats} local={local} models={models} installed={installed} onChanged={refresh} onStart={() => { setProjectId(onProject.id); navigate('/') }} />
       ) : path.startsWith('/projects') ? (
         <ProjectsPage projects={projects ?? []} local={local} models={models} onChanged={refresh} />
+      ) : path === '/memory' ? (
+        <MemoryPage memories={memories} onMemories={setMemories} />
       ) : path === '/knowledge' ? (
         <KnowledgePage local={local} models={installed} />
       ) : fileId ? (
@@ -157,6 +162,7 @@ function Hub({ local }: { local: boolean }) {
         ) : (
           <p className="state">{error === 'not_found' ? t('chat.missing') : error ? errorText(error) : t('chat.loading')}</p>
         )}
+        {messages && !runId && !chat?.memoryOff && <Suggestion memories={memories} onMemories={setMemories} attempt={attempt} />}
         {warning && <p className="warning" role="alert">{errorText(warning)}</p>}
         {(chatId === null || messages) && (
           <Composer
@@ -167,6 +173,8 @@ function Hub({ local }: { local: boolean }) {
             collections={chatId === null ? collections : []}
             collection={collectionId}
             onCollection={setCollectionId}
+            memoryOff={chatId === null ? memoryOff : null}
+            onMemoryOff={setMemoryOff}
             projects={chatId === null ? (projects ?? []) : []}
             project={projectId}
             onProject={setProjectId}

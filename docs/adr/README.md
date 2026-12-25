@@ -19,5 +19,6 @@
 | [0015](0015-documents.md) | Belgelerin okunması |
 | [0016](0016-knowledge.md) | Bilgi havuzu araması |
 | [0017](0017-projects.md) | Projelerin bilgi sınırı |
+| [0018](0018-memory.md) | Hafıza |
 
 Kullanıcı 2026-12-25'te teknik seçimlerin sorulmadan yapılmasını istedi. Araç izinleri ve remote-control'den kod alma kararları ilgili sürüm başlarken yazılır.
