@@ -116,6 +116,7 @@
   "error.bad_code": "Kod yanlış ya da süresi geçti. Bilgisayarda yeni bir kod üret; beş yanlış denemede kod kapanır.",
   "error.unpaired": "Bu cihazın erişimi yok. Sayfayı yenileyip eşleştir.",
   "error.bad_host": "Tailscale adresi okunamadı. Tailscale'i yeniden başlatıp dene.",
+  "error.local_only": "Bu ayar yalnızca bilgisayardaki asistandan değiştirilir.",
   "error.remote_off": "Önce uzaktan erişimi aç.",
   "error.remote_unreachable": "Adrese ulaşılamadı. Tailscale'in açık olduğunu ve komutun çalıştığını denetle; ilk sertifika bir dakika sürebilir.",
   "error.gpu_busy": "Şu anda bir cevap üretiliyor. Bitmesini bekle ya da durdur.",

@@ -26,5 +26,8 @@ func (s *server) web(w http.ResponseWriter, r *http.Request) {
 	} else {
 		w.Header().Set("Cache-Control", "no-cache")
 	}
+	if path.Ext(name) == ".webmanifest" { // Windows bu türü bilmez
+		w.Header().Set("Content-Type", "application/manifest+json")
+	}
 	http.ServeFileFS(w, r, s.Web, name)
 }

@@ -8,6 +8,8 @@ React 19 arayüzü. Derlemesi servisin içine gömülür (`server/internal/webui
 ## Detaylı
 - **Akış:** `followRun` her `snapshot` olayında metni baştan kurar, bu yüzden yeniden bağlanmada yineleme olmaz. Parçalar ekran yenilenme hızında çizilir.
 - **Yenileme:** `useConversation` son mesajı `running` görürse akışa kendiliğinden bağlanır.
+- **Eşitleme:** `useLiveSync` yalnızca görünen sekmede bağlı kalır; sekme dönünce her şey yenilenir.
+- **Oturum:** Servis 401 dönerse `hub:unpaired` olayı yayımlanır ve eşleşme ekranı açılır.
 - **Güvenlik:** Model çıktısında ham HTML işlenmez, görsel yerine bağlantı gösterilir.
 - **Hata metni:** Servis yalnızca kod gönderir; `error.<kod>` anahtarı dil dosyasındadır.
 - **Tasarım:** İznik çinisi renkleri. Soru, cevabının başlığıdır; balon yoktur. Yazı tipi pakete dahildir, dışarıdan yüklenmez.

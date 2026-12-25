@@ -185,3 +185,43 @@ export function useSession() {
   }, [recheck])
   return { session, recheck }
 }
+
+/**
+ * Başka cihazdaki değişiklikleri izler. Tarayıcı bir adrese en çok 6 bağlantı açtığı için
+ * yalnızca görünen sekme bağlı kalır; sekme dönünce her şey bir kez yenilenir (id = null).
+ */
+export function useLiveSync(enabled: boolean, onChange: (chatId: string | null) => void) {
+  const handler = useRef(onChange)
+  useEffect(() => {
+    handler.current = onChange
+  })
+  useEffect(() => {
+    if (!enabled) return
+    let es: EventSource | null = null
+    let lost = false
+    const open = () => {
+      es = new EventSource('/api/v1/events')
+      es.addEventListener('change', (e) => handler.current((JSON.parse((e as MessageEvent<string>).data) as { id: string }).id))
+      es.addEventListener('error', () => {
+        lost = true
+      })
+      // Servis yeniden başladıysa arada olanlar bu açılışla okunur.
+      es.addEventListener('open', () => {
+        if (lost) handler.current(null)
+        lost = false
+      })
+    }
+    const onVisibility = () => {
+      es?.close()
+      if (document.hidden) return
+      open()
+      handler.current(null)
+    }
+    if (!document.hidden) open()
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      es?.close()
+    }
+  }, [enabled])
+}

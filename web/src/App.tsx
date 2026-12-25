@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, codeOf } from './api'
 import { Composer } from './Composer'
 import { Conversation } from './Conversation'
-import { navigate, useChats, useConversation, useHealth, useModels, usePath, useSession } from './hooks'
+import { navigate, useChats, useConversation, useHealth, useLiveSync, useModels, usePath, useSession } from './hooks'
 import { ComparePage } from './Compare'
 import { DevicesPage, PairPage } from './Devices'
 import { errorText, t } from './i18n'
@@ -29,6 +29,10 @@ function Hub({ local }: { local: boolean }) {
   useEffect(() => {
     if (problem !== 'network') void refresh()
   }, [refresh, problem])
+  useLiveSync(health !== null && problem !== 'network', (id) => {
+    void refresh()
+    if (id === null || id === chatId) void reload()
+  })
   useEffect(() => setFailure(null), [path])
 
   const title = chats.find((c) => c.id === chatId)?.title
