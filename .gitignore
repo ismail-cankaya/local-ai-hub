@@ -1,0 +1,18 @@
+# Derleme çıktıları
+/server/bin/
+/server/internal/webui/dist/*
+!/server/internal/webui/dist/.gitkeep
+node_modules/
+*.exe
+
+# Yerel veri ve gizli bilgiler
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+
+# Araçlar
+.vscode/
+.idea/
+.claude/settings.local.json
