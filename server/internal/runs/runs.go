@@ -277,6 +277,9 @@ func (m *Manager) generate(ctx context.Context, userID, chatID string, turn stor
 			return engine.Result{}, err
 		}
 		instructions = strings.TrimSpace(instructions + "\n" + toolRules)
+		for _, t := range loop.list {
+			instructions = strings.TrimSpace(instructions + "\n" + t.Rules)
+		}
 		// Araçlara yer ayrılır; soru sığmayacaksa araç payından kısılır.
 		need := EstimateTokens(systemText(instructions)) + messageTokens(path[len(path)-1]) + replyReserve
 		limit = min(limit-cost, max(limit-cost-toolRoom, need))

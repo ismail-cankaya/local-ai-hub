@@ -155,6 +155,39 @@ export interface Schedule extends NewSchedule {
   lastChatId?: string
 }
 
+export interface Change {
+  path: string
+  kind: 'added' | 'changed' | 'deleted'
+  /** Görülen önerinin özeti; onay bununla gider. */
+  hash: string
+  binary?: boolean
+  added: number
+  removed: number
+  lines?: { op: ' ' | '+' | '-' | '@'; text: string }[]
+}
+
+export interface Workspace {
+  id: string
+  chatId: string
+  title: string
+  folder: string
+  setup: string
+  test: string
+  /** Kopyalanmayan dosya ve klasör sayısı. */
+  skipped: number
+}
+
+export interface WorkspaceState extends Workspace {
+  changes: Change[]
+  setupState: { status: '' | 'running' | 'done' | 'failed'; output?: string }
+}
+
+export interface WorkspaceEnv {
+  status: 'no_wsl' | 'missing' | 'installing' | 'ready' | 'failed'
+  error?: string
+  languages: string[]
+}
+
 export interface ToolInfo {
   name: string
   level: Level
@@ -489,7 +522,7 @@ export const api = {
   health: () => request<Health>('/health'),
   models: () => request<{ models: Model[] }>('/models').then((r) => r.models),
   chats: () => request<{ chats: Chat[] }>('/chats').then((r) => r.chats),
-  chat: (id: string) => request<{ chat: Chat; messages: Message[]; job?: Job | null }>(`/chats/${encodeURIComponent(id)}`),
+  chat: (id: string) => request<{ chat: Chat; messages: Message[]; job?: Job | null; workspaceId?: string }>(`/chats/${encodeURIComponent(id)}`),
   createChat: (model: string, choice?: { assistantId?: string; collectionId?: string; projectId?: string; memoryOff?: boolean }) => request<{ chat: Chat }>('/chats', { model, ...choice }).then((r) => r.chat),
   send: (id: string, content: string, model: string, extra?: { editOf?: string; images?: string[]; files?: string[]; web?: boolean; tools?: boolean; spoken?: boolean }) => request<{ runId: string }>(`/chats/${id}/messages`, { content, model, ...extra }),
   addImage: (data: string) => request<{ image: Image }>('/images', { data }).then((r) => r.image),
@@ -588,6 +621,14 @@ export const api = {
   addSchedule: (s: NewSchedule) => request('/schedules', s),
   enableSchedule: (id: string, enabled: boolean) => request(`/schedules/${id}`, { enabled }, 'PATCH'),
   deleteSchedule: (id: string) => request(`/schedules/${id}`, {}, 'DELETE'),
+  workspaces: () => request<{ workspaces: Workspace[]; env: WorkspaceEnv }>('/workspaces'),
+  createWorkspace: (w: { folder: string; model: string; setup: string; test: string }) => request<{ workspace: Workspace }>('/workspaces', w).then((r) => r.workspace),
+  workspace: (id: string) => request<{ workspace: WorkspaceState; env: WorkspaceEnv }>(`/workspaces/${id}`),
+  setWorkspaceCommands: (id: string, commands: { setup: string; test: string }) => request(`/workspaces/${id}`, commands, 'PATCH'),
+  applyWorkspace: (id: string, files: { path: string; hash: string }[]) => request(`/workspaces/${id}/apply`, { files }),
+  discardWorkspace: (id: string, paths: string[]) => request(`/workspaces/${id}/discard`, { paths }),
+  prepareWorkspace: (id: string) => request(`/workspaces/${id}/setup`, {}),
+  installWorkspaceEnv: (languages: string[]) => request('/workspace-env', { languages }),
   tools: () => request<Tools>('/tools'),
   setTool: (name: string, enabled: boolean) => request<Tools>('/tools', { name, enabled }),
   connections: () => request<{ connections: Connection[] }>('/connections').then(connectionsOf),

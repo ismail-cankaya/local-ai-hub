@@ -42,6 +42,7 @@ Tek Go programı. API'yi ve web arayüzünü sunar, veriyi SQLite'ta tutar.
 - **sandbox:** `run_python` aracı. İşi `/events` ile duyurur, açık bir ekran alıp kapalı çerçevede (`frame.html`) çalıştırır, sonucu geri gönderir (ADR-0030).
 - **jobs:** Arka plan görevleri ve derin araştırma: plan, adımlar, sınırlar, rapor ve kaynak denetimi; açılışta `Resume` sürdürür (ADR-0031).
 - **schedule:** Zamanı ya da dosyası gelen görevi başlatır; kaçanı açılışta bir kez çalıştırır (ADR-0032).
+- **workspace:** proje klasörünün kopyası, fark, onayla yazma ve kod araçları; `wsl_windows.go` testin çalıştığı kapalı WSL2 ortamı (ADR-0034).
 - **engine, engine/ollama:** Motor arayüzü ve Ollama uygulaması (ADR-0003). Her çağrıdan önce sürüm denetlenir. `done` gelmeden biten akış hata sayılır.
 - **runs:** Üretimi yürütür (ADR-0005). Sıra önemlidir: önce sonuç kaydedilir, sonra `done` yayımlanır. `context.go` geçmişi bağlama sığdırır; parça sayısı tahminîdir ve bilerek yüksektir.
 - **Açılış sırası:** Kapı alınmadan eski üretimler `interrupted` yapılmaz, yoksa ikinci kopya çalışan servisi bozardı.

@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { Artifact, Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session, Speech, Voice, Helpers, WebSearch, Picture, Model, Job, Schedule, Connection, ToolCall, ToolInfo } from '../api'
+import type { Artifact, Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session, Speech, Voice, Helpers, WebSearch, Picture, Model, Job, Schedule, WorkspaceEnv, WorkspaceState, Connection, ToolCall, ToolInfo } from '../api'
 
 export class FakeEventSource extends EventTarget {
   static all: FakeEventSource[] = []
@@ -66,6 +66,9 @@ export class FakeServer {
   connections: Connection[] = []
   task: Job | null = null
   schedules: Schedule[] = []
+  workspace: WorkspaceState | null = null
+  env: WorkspaceEnv = { status: 'missing', languages: [] }
+  moved = false
   bodies: unknown[] = []
   calls: string[] = []
   nextError: { status: number; code: string } | null = null
@@ -270,6 +273,11 @@ export class FakeServer {
     }
     if (path.startsWith('/files/')) return [200, { file: this.files.find((f) => path.endsWith(f.id)), parts: [{ label: 'sayfa 1', text: 'dosyanın metni' }] }]
     if (path === '/images') return [200, { image: { id: `img${++this.images}`, width: 4, height: 3 } }]
+    if (path === '/workspaces' && method === 'GET') return [200, { workspaces: [], env: this.env }]
+    if (path === '/workspaces') return [200, { workspace: { ...this.workspace, chatId: 'c1' } }]
+    if (path === '/workspace-env') return [200, { env: (this.env = { status: 'installing', languages: [] }) }]
+    if (path.endsWith('/apply')) return this.moved ? [409, { error: { code: 'workspace_conflict' } }] : ((this.workspace = { ...this.workspace!, changes: [] }), [200, { ok: true }])
+    if (path.startsWith('/workspaces/')) return [200, { workspace: this.workspace, env: this.env }]
     if (path === '/schedules' && method === 'GET') return [200, { schedules: this.schedules }]
     if (path === '/schedules') return [200, { schedule: {} }]
     if (path.startsWith('/schedules/')) return [200, { ok: true }]
@@ -286,7 +294,7 @@ export class FakeServer {
     const [, , id = '', , target, regen] = path.split('/')
     const list = this.messages[id]
     if (!list) return [404, { error: { code: 'not_found' } }]
-    if (method === 'GET') return [200, { chat: this.chats.find((c) => c.id === id), messages: list, job: this.task?.chatId === id ? this.task : null }]
+    if (method === 'GET') return [200, { chat: this.chats.find((c) => c.id === id), messages: list, job: this.task?.chatId === id ? this.task : null, workspaceId: this.workspace?.chatId === id ? this.workspace.id : '' }]
     if (path.endsWith('/branch')) return [200, { ok: true }]
     if (body.editOf) this.messages[id] = list.slice(0, list.findIndex((m) => m.id === body.editOf))
     if (regen) this.messages[id] = list.filter((m) => m.id !== target)

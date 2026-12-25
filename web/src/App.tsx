@@ -12,6 +12,7 @@ import { ChatSettings } from './ChatSettings'
 import { ComparePage } from './Compare'
 import { DevicesPage, PairPage } from './Devices'
 import { errorText, t } from './i18n'
+import { CodePage, WorkspaceCard } from './Code'
 import { JobCard, JobsPage } from './Jobs'
 import { FilePage } from './FilePage'
 import { MAX_FILE_BYTES, shrink, toBase64 } from './image'
@@ -45,7 +46,7 @@ function Hub({ local }: { local: boolean }) {
   const { models, installed, model, choose, refresh: refreshModels } = useModels(health !== null && problem === null)
   const { chats, folders, projects, memories, setMemories, refresh } = useChats()
   const onProject = projects?.find((p) => path === `/projects/${p.id}`)
-  const { messages, job, error, runId, reload } = useConversation(chatId, problem !== 'network')
+  const { messages, job, workspaceId, error, runId, reload } = useConversation(chatId, problem !== 'network')
   const [failure, setFailure] = useState<string | null>(null)
   const [menu, setMenu] = useState(false)
 
@@ -148,21 +149,29 @@ function Hub({ local }: { local: boolean }) {
   const warning = problem ?? failure ?? (models?.length === 0 ? 'no_models' : null)
   const pages = [
     ['/jobs', 'nav.jobs'],
+    ['/code', 'nav.code'],
     ['/projects', 'nav.projects'],
     ['/assistants', 'nav.assistants'],
     ['/knowledge', 'nav.knowledge'],
+    ['/pictures', 'nav.pictures'],
+  ] as const
+  // Seyrek açılan sayfalar kapalı durur ki sohbet listesine yer kalsın.
+  const settings = [
     ['/memory', 'nav.memory'],
     ['/models', 'nav.models'],
     ['/compare', 'nav.compare'],
-    ['/pictures', 'nav.pictures'],
     ['/speech', 'nav.speech'],
     ['/tools', 'nav.tools'],
     ...(local ? [['/connections', 'nav.connections'], ['/web-search', 'nav.search'], ['/devices', 'nav.devices'], ['/backups', 'nav.backups']] as const : []),
     ['/trash', 'nav.trash'],
   ] as const
+  const inSettings = settings.some(([href]) => href === path)
+  const page = ([href, label]: (typeof pages | typeof settings)[number]) => (
+    <a key={href} className="page" href={href} aria-current={path === href ? 'page' : undefined} onClick={go(href)}>{t(label)}</a>
+  )
   // Seçim yapılmadıysa sohbetin son sorusu nasılsa öyle sürer.
   const [toolChoice, setToolChoice] = useState<{ chat: string | null; on: boolean } | null>(null)
-  const tools = toolChoice?.chat === chatId ? toolChoice.on : (messages?.findLast((m) => m.role === 'user')?.tools ?? false)
+  const tools = toolChoice?.chat === chatId ? toolChoice.on : (messages?.findLast((m) => m.role === 'user')?.tools ?? Boolean(workspaceId))
   const toolScore = toolScores.find((s) => s.model === model)
   const toolWarning = !models?.find((m) => m.name === model)?.tools ? null
     : !toolScore ? t('tools.unmeasured') : toolScore.passed / toolScore.total < 0.8 ? t('tools.weak', { passed: toolScore.passed, total: toolScore.total }) : ''
@@ -177,9 +186,11 @@ function Hub({ local }: { local: boolean }) {
         <a className="new" href="/" onClick={go('/')}>{t('nav.new')}</a>
         <ChatList chats={chats} folders={folders} chatId={chatId} go={go} attempt={attempt} onChanged={refresh} />
         <div className="pages">
-          {pages.map(([href, label]) => (
-            <a key={href} className="page" href={href} aria-current={path === href ? 'page' : undefined} onClick={go(href)}>{t(label)}</a>
-          ))}
+          {pages.map(page)}
+          <details key={String(inSettings)} open={inSettings}>
+            <summary className="page">{t('nav.settings')}</summary>
+            {settings.map(page)}
+          </details>
         </div>
         <p className={problem ? 'engine down' : 'engine'}>
           {problem === 'network' ? t('service.down') : problem ? t('engine.down') : health ? t('engine.ok', { version: health.engine.version }) : t('engine.checking')}
@@ -191,6 +202,8 @@ function Hub({ local }: { local: boolean }) {
         <ComparePage models={models} problem={problem} />
       ) : path === '/jobs' ? (
         <JobsPage local={local} models={models} model={model} onModel={choose} version={version} onStarted={refresh} />
+      ) : path === '/code' ? (
+        <CodePage local={local} models={models} model={model} onModel={choose} onStarted={refresh} />
       ) : path === '/pictures' ? (
         <PicturesPage />
       ) : path === '/speech' ? (
@@ -240,7 +253,7 @@ function Hub({ local }: { local: boolean }) {
             onBranch={runId ? undefined : (id) => void attempt(async () => { await api.selectBranch(chatId, id); await reload() })}
             key={chatId}
             messages={messages}
-            footer={job && <JobCard key={job.id} job={job} onChanged={() => void reload()} onReport={setArtifactId} />}
+            footer={workspaceId ? (local && <WorkspaceCard key={workspaceId} id={workspaceId} version={messages} />) : job && <JobCard key={job.id} job={job} onChanged={() => void reload()} onReport={setArtifactId} />}
             onRegenerate={canSend && !runId ? (id) => void attempt(async () => { await api.regenerate(chatId, id, model); await reload() }) : undefined}
           />
         ) : (

@@ -461,7 +461,7 @@ func (m *Manager) answer(ctx context.Context, j store.Job, before, question stri
 		break
 	}
 	if err := onStart(turn.Assistant.ID); err != nil {
-		m.runs.Cancel(turn.RunID)
+		m.stop(turn.RunID)
 		return store.Run{}, err
 	}
 	spent := m.wait(ctx, turn.RunID)
@@ -518,10 +518,24 @@ func (m *Manager) wait(ctx context.Context, runID string) (spent time.Duration) 
 			case <-ctx.Done():
 				sub.Close()
 				if !errors.Is(context.Cause(ctx), runs.ErrClosed) {
-					m.runs.Cancel(runID)
+					m.stop(runID)
 				}
 				return spent
 			}
+		}
+		sub.Close()
+	}
+}
+
+// stop cevabı keser ve gerçekten durmasını bekler; iptal edilen görev arkada üretim bırakmaz.
+func (m *Manager) stop(runID string) {
+	m.runs.Cancel(runID)
+	for {
+		sub, ok := m.runs.Subscribe(runID)
+		if !ok {
+			return
+		}
+		for range sub.Events { // bitince kapanır
 		}
 		sub.Close()
 	}

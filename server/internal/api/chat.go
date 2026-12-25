@@ -24,6 +24,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/tools"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/voice"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/websearch"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/workspace"
 )
 
 const maxBody = 1 << 20
@@ -88,7 +89,12 @@ func (s *server) getChat(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"chat": chat, "messages": messages, "job": job})
+	space, err := s.Store.ChatWorkspace(r.Context(), store.LocalUserID, id)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"chat": chat, "messages": messages, "job": job, "workspaceId": space.ID})
 }
 
 func (s *server) sendMessage(w http.ResponseWriter, r *http.Request) {
@@ -273,6 +279,16 @@ func fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, "pictures_full")
 	case errors.Is(err, schedule.ErrInput):
 		writeError(w, http.StatusBadRequest, "bad_schedule")
+	case errors.Is(err, workspace.ErrInput), errors.Is(err, workspace.ErrPath):
+		writeError(w, http.StatusBadRequest, "bad_workspace")
+	case errors.Is(err, workspace.ErrTooBig):
+		writeError(w, http.StatusBadRequest, "workspace_too_big")
+	case errors.Is(err, workspace.ErrConflict):
+		writeError(w, http.StatusConflict, "workspace_conflict")
+	case errors.Is(err, workspace.ErrBusy):
+		writeError(w, http.StatusConflict, "workspace_busy")
+	case errors.Is(err, workspace.ErrNoEnv):
+		writeError(w, http.StatusConflict, "no_workspace_env")
 	case errors.Is(err, jobs.ErrInput):
 		writeError(w, http.StatusBadRequest, "bad_job")
 	case errors.Is(err, jobs.ErrState):

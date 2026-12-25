@@ -26,6 +26,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/tools"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/voice"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/websearch"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/workspace"
 )
 
 type echoEngine struct{ err error }
@@ -70,13 +71,15 @@ func chatServerIn(t *testing.T, e engine.Engine, notifyAfter time.Duration) (htt
 	}
 	installer := helpers.New(filepath.Join(dir, "helpers"), slices.Concat(speech.Catalog, voice.Catalog, paint.Catalog, sandbox.Catalog))
 	python := sandbox.New(s, installer)
-	box := tools.NewBox(s, append(runs.Builtins(s, nil, nil), python.Tool())...)
+	closed := workspace.NewWSL(filepath.Join(dir, "linux"), false, installer)
+	projects := workspace.New(s, filepath.Join(dir, "workspaces"), closed)
+	box := tools.NewBox(s, slices.Concat(runs.Builtins(s, nil, nil), []tools.Tool{python.Tool()}, projects.Tools())...)
 	m := runs.New(s, e, runs.Options{ContextTokens: 8192, FlushEvery: time.Second, NotifyAfter: notifyAfter, Tools: box})
 	background := jobs.NewManager(s, m, e, jobs.Options{Tools: box, Web: websearch.New(s)})
 	p := paint.New(s, installer, m.Exclusive, func(context.Context) error { return nil })
 	t.Cleanup(func() { background.Shutdown(); p.Shutdown(); m.Shutdown(); s.Close() })
 	return New(Options{Version: "t", Web: testWeb(), Store: s, Engine: e, Runs: m, Knowledge: knowledge.New(s, e, m.Exclusive), Search: websearch.New(s), Artifacts: artifacts.New(s, e, m.Exclusive, 8192),
-		Helpers: installer, HelperDownloads: library.New(installer, func() (int64, error) { return 1 << 40, nil }), Speech: speech.New(s, installer, filepath.Join(dir, "speech")), Voice: voice.New(s, installer), Paint: p, Tools: box, Sandbox: python, Jobs: background, Schedules: schedule.New(s, background), Connections: connections.New(s, filepath.Join(dir, "connections"))}), dir
+		Helpers: installer, HelperDownloads: library.New(installer, func() (int64, error) { return 1 << 40, nil }), Speech: speech.New(s, installer, filepath.Join(dir, "speech")), Voice: voice.New(s, installer), Paint: p, Tools: box, Sandbox: python, Jobs: background, Workspaces: projects, WorkspaceEnv: closed, Schedules: schedule.New(s, background), Connections: connections.New(s, filepath.Join(dir, "connections"))}), dir
 }
 
 func call(t *testing.T, h http.Handler, method, path, body string, wantCode int) map[string]any {
@@ -164,7 +167,7 @@ func TestToolEndpoints(t *testing.T) {
 			off++
 		}
 	}
-	if len(list) != 8 || off != 1 {
+	if len(list) != 13 || off != 1 {
 		t.Fatal(list)
 	}
 	call(t, h, "POST", "/api/v1/tools", `{"name":"yok"}`, 404)

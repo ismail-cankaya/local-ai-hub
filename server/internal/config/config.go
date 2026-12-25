@@ -14,6 +14,7 @@ import (
 type Config struct {
 	Addr      string
 	DataDir   string
+	OwnData   bool // varsayılan veri klasörü
 	OllamaURL string
 }
 
@@ -42,7 +43,7 @@ func Parse(args []string) (Config, error) {
 		if err != nil {
 			return c, err
 		}
-		c.DataDir = filepath.Join(base, "local-ai-hub")
+		c.DataDir, c.OwnData = filepath.Join(base, "local-ai-hub"), true
 	}
 	return c, nil
 }

@@ -70,7 +70,7 @@ func TestPairingFlowOverRemote(t *testing.T) {
 		t.Fatalf("eşleşen cihaz giremedi: %d", w.Code)
 	}
 	// Eşleşmiş uzak cihaz yeni cihaz ekleyemez, erişim ayarını değiştiremez.
-	for _, path := range []string{"/api/v1/pairing", "/api/v1/devices/revoke", "/api/v1/remote"} {
+	for _, path := range []string{"/api/v1/pairing", "/api/v1/devices/revoke", "/api/v1/remote", "/api/v1/workspaces", "/api/v1/workspaces/x/apply", "/api/v1/workspace-env"} {
 		if w := do(h, "POST", path, `{}`, fromRemote(cookie)); w.Code != 403 {
 			t.Errorf("%s: kod=%d", path, w.Code)
 		}

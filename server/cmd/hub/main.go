@@ -37,6 +37,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/voice"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/websearch"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/webui"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/workspace"
 )
 
 var version = "dev"
@@ -77,9 +78,11 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	index := knowledge.New(st, eng, func(ctx context.Context, fn func() error) error { return manager.Exclusive(ctx, fn) })
 	search := websearch.New(st)
 	helperDir := filepath.Join(cfg.DataDir, "helpers")
-	installer := helpers.New(helperDir, slices.Concat(speech.Catalog, voice.Catalog, paint.Catalog, sandbox.Catalog))
+	installer := helpers.New(helperDir, slices.Concat(speech.Catalog, voice.Catalog, paint.Catalog, sandbox.Catalog, workspace.Catalog))
 	python := sandbox.New(st, installer)
-	toolbox := tools.NewBox(st, append(runs.Builtins(st, index, search), python.Tool())...)
+	closed := workspace.NewWSL(filepath.Join(cfg.DataDir, "linux"), cfg.OwnData, installer)
+	projects := workspace.New(st, filepath.Join(cfg.DataDir, "workspaces"), closed)
+	toolbox := tools.NewBox(st, slices.Concat(runs.Builtins(st, index, search), []tools.Tool{python.Tool()}, projects.Tools())...)
 	connected := connections.New(st, filepath.Join(cfg.DataDir, "connections"))
 	toolbox.Extend(connected.Tools)
 	const contextTokens = 8192
@@ -106,7 +109,7 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	srv := &http.Server{
 		Handler: api.New(api.Options{Version: version, Port: port, Web: webui.FS(), Store: st, Engine: eng, Runs: manager,
 			ModelStore: eng, Downloads: downloads, Evals: exams, Knowledge: index, Search: search, Artifacts: editor, Access: access.New(st),
-			Speech: dictation, Voice: voice.New(st, installer), Paint: pictures, Tools: toolbox, Connections: connected, Sandbox: python, Jobs: background, Schedules: timetable, Helpers: installer, HelperDownloads: helperDownloads, Restart: stop}),
+			Speech: dictation, Voice: voice.New(st, installer), Paint: pictures, Tools: toolbox, Connections: connected, Sandbox: python, Jobs: background, Schedules: timetable, Workspaces: projects, WorkspaceEnv: closed, Helpers: installer, HelperDownloads: helperDownloads, Restart: stop}),
 		// Kapanışta açık akışlar bu bağlamla biter; yoksa kapanış onları beklerdi.
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 		ReadHeaderTimeout: 10 * time.Second,
@@ -121,6 +124,9 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	}
 	if err := st.PruneUploads(ctx, time.Now().Add(-24*time.Hour)); err != nil {
 		return false, err
+	}
+	if err := projects.Prune(ctx); err != nil {
+		slog.Error("eski proje kopyaları silinemedi", "hata", err)
 	}
 	if err := background.Resume(ctx); err != nil {
 		return false, err
@@ -149,6 +155,8 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	editor.Shutdown()
 	background.Shutdown() // cevaplardan önce: yarım adım yarım kalsın, açılışta sürsün
 	connected.Shutdown()
+	projects.Shutdown()
+	closed.Shutdown()
 	manager.Shutdown() // akışlar da böylece kapanır
 	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
