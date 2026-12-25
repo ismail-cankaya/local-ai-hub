@@ -28,6 +28,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/library"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/paint"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/sandbox"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/speech"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/tools"
@@ -73,7 +74,10 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	var manager *runs.Manager
 	index := knowledge.New(st, eng, func(ctx context.Context, fn func() error) error { return manager.Exclusive(ctx, fn) })
 	search := websearch.New(st)
-	toolbox := tools.NewBox(st, runs.Builtins(st, index, search)...)
+	helperDir := filepath.Join(cfg.DataDir, "helpers")
+	installer := helpers.New(helperDir, slices.Concat(speech.Catalog, voice.Catalog, paint.Catalog, sandbox.Catalog))
+	python := sandbox.New(st, installer)
+	toolbox := tools.NewBox(st, append(runs.Builtins(st, index, search), python.Tool())...)
 	connected := connections.New(st, filepath.Join(cfg.DataDir, "connections"))
 	toolbox.Extend(connected.Tools)
 	const contextTokens = 8192
@@ -85,8 +89,6 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 		return d.Free, err
 	})
 
-	helperDir := filepath.Join(cfg.DataDir, "helpers")
-	installer := helpers.New(helperDir, slices.Concat(speech.Catalog, voice.Catalog, paint.Catalog))
 	helperDownloads := library.New(installer, func() (int64, error) {
 		d, err := hardware.ReadDisk(helperDir)
 		return d.Free, err
@@ -100,7 +102,7 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	srv := &http.Server{
 		Handler: api.New(api.Options{Version: version, Port: port, Web: webui.FS(), Store: st, Engine: eng, Runs: manager,
 			ModelStore: eng, Downloads: downloads, Evals: exams, Knowledge: index, Search: search, Artifacts: editor, Access: access.New(st),
-			Speech: dictation, Voice: voice.New(st, installer), Paint: pictures, Tools: toolbox, Connections: connected, Helpers: installer, HelperDownloads: helperDownloads, Restart: stop}),
+			Speech: dictation, Voice: voice.New(st, installer), Paint: pictures, Tools: toolbox, Connections: connected, Sandbox: python, Helpers: installer, HelperDownloads: helperDownloads, Restart: stop}),
 		// Kapanışta açık akışlar bu bağlamla biter; yoksa kapanış onları beklerdi.
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 		ReadHeaderTimeout: 10 * time.Second,

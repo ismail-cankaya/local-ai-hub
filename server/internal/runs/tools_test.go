@@ -239,7 +239,7 @@ func TestReadFileContinues(t *testing.T) {
 	_, s, _, _ := setup(t)
 	pool, _ := s.AddCollection(ctx, store.LocalUserID, "havuz", "")
 	long := strings.Repeat("a", readRunes-10)
-	if _, err := s.PutItem(ctx, store.LocalUserID, pool.ID, store.Item{Name: "Sözleşme.pdf", Size: 1}, []store.FilePart{{Label: "sayfa 1", Text: long}, {Label: "sayfa 2", Text: "ikinci sayfa"}}); err != nil {
+	if _, err := s.PutItem(ctx, store.LocalUserID, pool.ID, store.Item{Name: "Sözleşme.pdf", Size: 1}, []store.FilePart{{Label: "sayfa 1", Text: long}, {Label: "sayfa 2", Text: "ikinci sayfa"}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	chat, err := s.CreateChatWith(ctx, store.LocalUserID, store.NewChat{Model: "m", CollectionID: pool.ID})

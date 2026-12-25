@@ -9,7 +9,7 @@ import (
 func TestFilesTravelWithTheMessageAndItsEdit(t *testing.T) {
 	s, _ := open(t)
 	c := must(s.CreateChat(ctx, LocalUserID, "m"))
-	f := must(s.AddFile(ctx, LocalUserID, "not \"1\".pdf", 99, []FilePart{{Label: "sayfa 1", Text: "bir"}, {Label: "sayfa 2", Text: "iki"}}))
+	f := must(s.AddFile(ctx, LocalUserID, "not \"1\".pdf", 99, []FilePart{{Label: "sayfa 1", Text: "bir"}, {Label: "sayfa 2", Text: "iki"}}, nil))
 	turn := must(s.StartTurnWith(ctx, LocalUserID, c.ID, "soru", "m", Attachments{Files: []string{f.ID}}))
 	_ = s.FinishRun(ctx, turn.RunID, RunResult{Status: StatusComplete, Content: "x"})
 	path := must(s.ActivePath(ctx, LocalUserID, c.ID))
@@ -40,8 +40,8 @@ func TestFilesAreRemovedWithTheirChatOrWhenUnused(t *testing.T) {
 	}
 	part := []FilePart{{Label: "a", Text: "b"}}
 	c := must(s.CreateChat(ctx, LocalUserID, "m"))
-	f := must(s.AddFile(ctx, LocalUserID, "a", 1, part))
-	must(s.AddFile(ctx, LocalUserID, "kullanılmayan", 1, part))
+	f := must(s.AddFile(ctx, LocalUserID, "a", 1, part, nil))
+	must(s.AddFile(ctx, LocalUserID, "kullanılmayan", 1, part, nil))
 	turn := must(s.StartTurnWith(ctx, LocalUserID, c.ID, "soru", "m", Attachments{Files: []string{f.ID}}))
 	_ = s.FinishRun(ctx, turn.RunID, RunResult{Status: StatusComplete})
 	if err := s.PruneUploads(ctx, time.Now().Add(time.Hour)); err != nil || count() != 1 {

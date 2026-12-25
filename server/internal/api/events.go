@@ -15,6 +15,8 @@ import (
 func (s *server) events(w http.ResponseWriter, r *http.Request) {
 	wake, stop := s.Store.Watch() // ilk okumadan önce: arada değişen kaçmasın
 	defer stop()
+	work, done := s.Sandbox.Watch()
+	defer done()
 
 	from := r.Header.Get("Last-Event-ID")
 	if from == "" {
@@ -45,11 +47,15 @@ func (s *server) events(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprintf(w, "id: %d\nevent: change\ndata: %s\n\n", c.Seq, body)
 			after = c.Seq
 		}
+		for _, id := range s.Sandbox.Waiting(store.LocalUserID) {
+			fmt.Fprintf(w, "event: python\ndata: {\"id\":%q}\n\n", id)
+		}
 		if flush.Flush() != nil {
 			return
 		}
 		select {
 		case <-wake:
+		case <-work:
 		case <-beat.C:
 			fmt.Fprint(w, ": bekle\n\n")
 		case <-r.Context().Done():

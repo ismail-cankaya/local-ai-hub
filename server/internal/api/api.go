@@ -16,6 +16,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/library"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/paint"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/sandbox"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/speech"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/tools"
@@ -43,6 +44,7 @@ type Options struct {
 	Paint       *paint.Service
 	Tools       *tools.Box
 	Connections *connections.Service
+	Sandbox     *sandbox.Service
 
 	Helpers         *helpers.Installer
 	HelperDownloads *library.Downloads
@@ -159,6 +161,11 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("POST /api/v1/connections/{id}/enabled", localOnly(s.enableConnection))
 	mux.HandleFunc("POST /api/v1/connections/{id}/tools", localOnly(s.approveTool))
 	mux.HandleFunc("DELETE /api/v1/connections/{id}", localOnly(s.deleteConnection))
+	mux.HandleFunc("GET /api/v1/sandbox/frame", s.sandboxFrame)
+	mux.HandleFunc("POST /api/v1/sandbox/jobs/{id}/claim", s.claimJob)
+	mux.HandleFunc("POST /api/v1/sandbox/jobs/{id}/result", s.finishJob)
+	mux.HandleFunc("GET /api/v1/sandbox/packages/{name}", s.sandboxPackage)
+	mux.HandleFunc("GET /api/v1/call-files/{id}", s.readCallFile)
 	mux.HandleFunc("GET /api/v1/tool-calls", s.toolCalls)
 	mux.HandleFunc("POST /api/v1/runs/{id}/calls/{call}", s.decideCall)
 	mux.HandleFunc("GET /api/v1/events", s.events)

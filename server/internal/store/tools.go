@@ -27,6 +27,7 @@ type ToolCall struct {
 	Decision  string          `json:"decision,omitempty"`
 	Result    string          `json:"result,omitempty"`
 	CreatedAt int64           `json:"createdAt"`
+	Files     []CallFile      `json:"files,omitempty"`
 	// CanRemember yalnızca beklerken: "bu sohbette hep" denebilir.
 	CanRemember bool `json:"canRemember,omitempty"`
 	// ChatID yalnızca kayıt listesinde dolu.
@@ -79,4 +80,5 @@ func (s *Store) ToolGranted(ctx context.Context, chatID, tool string) (ok bool, 
 }
 
 const callsOf = `(SELECT coalesce(json_group_array(json_object('id', id, 'name', name, 'level', level, 'private', json(iif(private, 'true', 'false')), 'arguments', json(arguments),
-	'status', status, 'decision', decision, 'result', result, 'createdAt', created_at) ORDER BY created_at, rowid), '[]') FROM tool_calls WHERE message_id = m.id)`
+	'status', status, 'decision', decision, 'result', result, 'createdAt', created_at,
+	'files', json((SELECT json_group_array(json_object('id', f.id, 'name', f.name, 'mime', f.mime, 'size', length(f.data)) ORDER BY f.position) FROM call_files f WHERE f.call_id = tool_calls.id))) ORDER BY created_at, rowid), '[]') FROM tool_calls WHERE message_id = m.id)`

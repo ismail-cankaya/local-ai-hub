@@ -15,4 +15,4 @@ export function errorText(code: string): string {
 }
 
 const gigabytes = new Intl.NumberFormat('tr', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-export const formatSize = (bytes: number) => (bytes >= 2 ** 20 && bytes < 2 ** 29 * 1.8 ? `${Math.round(bytes / 2 ** 20)} MB` : `${gigabytes.format(bytes / 2 ** 30)} GB`)
+export const formatSize = (bytes: number) => (bytes < 2 ** 20 && bytes > 0 ? `${Math.max(1, Math.round(bytes / 2 ** 10))} KB` : bytes >= 2 ** 20 && bytes < 2 ** 29 * 1.8 ? `${Math.round(bytes / 2 ** 20)} MB` : `${gigabytes.format(bytes / 2 ** 30)} GB`)

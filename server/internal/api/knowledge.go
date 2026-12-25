@@ -66,7 +66,7 @@ func (s *server) addItem(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	item, err := s.Store.PutItem(r.Context(), store.LocalUserID, r.PathValue("id"), store.Item{Name: fileName(in.Name), Size: int64(len(data))}, parts)
+	item, err := s.Store.PutItem(r.Context(), store.LocalUserID, r.PathValue("id"), store.Item{Name: fileName(in.Name), Size: int64(len(data))}, parts, original(in.Name, data))
 	if err == nil {
 		s.Knowledge.Wake()
 	}

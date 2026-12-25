@@ -16,6 +16,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/knowledge"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/paint"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/sandbox"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/speech"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/tools"
@@ -263,6 +264,8 @@ func fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, "bad_picture_settings")
 	case errors.Is(err, paint.ErrFull):
 		writeError(w, http.StatusConflict, "pictures_full")
+	case errors.Is(err, sandbox.ErrTaken):
+		writeError(w, http.StatusConflict, "job_taken")
 	case errors.Is(err, connections.ErrInput):
 		writeError(w, http.StatusBadRequest, "bad_connection")
 	case errors.Is(err, store.ErrStale):

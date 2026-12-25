@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
+import { runJob } from './python'
 import { api, UNPAIRED, ApiError, codeOf, followRun, type Assistant, type Project, type Prompt, type Chat, type Collection, type Download, type Folder, type Health, type Memories, type Message, type Model, type Resources, type Score, type Session } from './api'
 
 const NAVIGATED = 'hub:navigate'
@@ -225,6 +226,7 @@ export function useLiveSync(enabled: boolean, onChange: (chatId: string | null) 
     const open = () => {
       es = new EventSource('/api/v1/events')
       es.addEventListener('change', (e) => handler.current((JSON.parse((e as MessageEvent<string>).data) as { id: string }).id))
+      es.addEventListener('python', (e) => void runJob((JSON.parse((e as MessageEvent<string>).data) as { id: string }).id))
       es.addEventListener('error', () => {
         lost = true
       })
