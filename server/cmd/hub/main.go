@@ -15,6 +15,7 @@ import (
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/access"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/api"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/artifacts"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/config"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine/ollama"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/evals"
@@ -64,7 +65,9 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	var manager *runs.Manager
 	index := knowledge.New(st, eng, func(ctx context.Context, fn func() error) error { return manager.Exclusive(ctx, fn) })
 	search := websearch.New(st)
-	manager = runs.New(st, eng, runs.Options{ContextTokens: 8192, FlushEvery: 500 * time.Millisecond, Search: index, Web: search})
+	const contextTokens = 8192
+	manager = runs.New(st, eng, runs.Options{ContextTokens: contextTokens, FlushEvery: 500 * time.Millisecond, Search: index, Web: search})
+	editor := artifacts.New(st, eng, manager.Exclusive, contextTokens)
 	exams := evals.New(eng, manager, st)
 	downloads := library.New(eng, func() (int64, error) {
 		d, err := hardware.ReadDisk(hardware.ModelsDir())
@@ -76,7 +79,7 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 
 	srv := &http.Server{
 		Handler: api.New(api.Options{Version: version, Port: port, Web: webui.FS(), Store: st, Engine: eng, Runs: manager,
-			ModelStore: eng, Downloads: downloads, Evals: exams, Knowledge: index, Search: search, Access: access.New(st), Restart: stop}),
+			ModelStore: eng, Downloads: downloads, Evals: exams, Knowledge: index, Search: search, Artifacts: editor, Access: access.New(st), Restart: stop}),
 		// Kapanışta açık akışlar bu bağlamla biter; yoksa kapanış onları beklerdi.
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 		ReadHeaderTimeout: 10 * time.Second,
@@ -107,6 +110,7 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	<-indexing
 	downloads.Shutdown()
 	exams.Shutdown()
+	editor.Shutdown()
 	manager.Shutdown() // akışlar da böylece kapanır
 	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

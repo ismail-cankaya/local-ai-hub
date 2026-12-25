@@ -92,7 +92,7 @@ func TestLongFileIsReadPieceByPiece(t *testing.T) {
 	for i, r := range e.asked {
 		total := r.MaxTokens
 		for _, m := range r.Messages {
-			total += estimateTokens(m.Content)
+			total += EstimateTokens(m.Content)
 		}
 		if total > 8192 {
 			t.Errorf("%d. istek bağlamı aşıyor: %d", i, total)

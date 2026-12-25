@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/artifacts"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/knowledge"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
@@ -45,7 +46,7 @@ func chatServer(t *testing.T, e engine.Engine) http.Handler {
 	}
 	m := runs.New(s, e, runs.Options{ContextTokens: 8192, FlushEvery: time.Second})
 	t.Cleanup(func() { m.Shutdown(); s.Close() })
-	return New(Options{Version: "t", Web: testWeb(), Store: s, Engine: e, Runs: m, Knowledge: knowledge.New(s, e, m.Exclusive), Search: websearch.New(s)})
+	return New(Options{Version: "t", Web: testWeb(), Store: s, Engine: e, Runs: m, Knowledge: knowledge.New(s, e, m.Exclusive), Search: websearch.New(s), Artifacts: artifacts.New(s, e, m.Exclusive, 8192)})
 }
 
 func call(t *testing.T, h http.Handler, method, path, body string, wantCode int) map[string]any {

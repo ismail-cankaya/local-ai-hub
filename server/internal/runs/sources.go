@@ -43,11 +43,11 @@ func (m *Manager) withSources(ctx context.Context, userID, chatID string, path [
 	if strict {
 		rules = sourceRules
 	}
-	budget -= estimateTokens(rules)
+	budget -= EstimateTokens(rules)
 	var b strings.Builder
 	for _, h := range hits {
 		text := fmt.Sprintf("[%d] %s, %s\n%s\n\n", len(sources)+1, h.Name, h.Label, h.Text)
-		if budget -= estimateTokens(text); budget < 0 || len(sources) == maxSources {
+		if budget -= EstimateTokens(text); budget < 0 || len(sources) == maxSources {
 			break
 		}
 		b.WriteString(text)

@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import { api, ApiError, codeOf } from './api'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { api, ApiError, codeOf, type Artifact } from './api'
+import { ArtifactPanel } from './Artifact'
 import { Composer, type Added } from './Composer'
 import { Conversation } from './Conversation'
 import { navigate, useChats, useConversation, useHealth, useLibrary, useLiveSync, useModels, usePath, useSession } from './hooks'
@@ -12,6 +13,7 @@ import { errorText, t } from './i18n'
 import { FilePage } from './FilePage'
 import { MAX_FILE_BYTES, shrink, toBase64 } from './image'
 import { KnowledgePage } from './Knowledge'
+import type { OpenArtifact } from './Markdown'
 import { MemoryPage, Suggestion } from './Memory'
 import { ModelsPage } from './Models'
 import { ProjectPage, ProjectsPage } from './Projects'
@@ -85,6 +87,26 @@ function Hub({ local }: { local: boolean }) {
       void refresh()
     })
 
+  const [artifacts, setArtifacts] = useState<Artifact[]>([])
+  const [artifactId, setArtifactId] = useState<string | null>(null)
+  const loadArtifacts = useCallback(async (id: string) => setArtifacts(await api.artifacts(id)), [])
+  useEffect(() => {
+    setArtifacts([])
+    setArtifactId(null)
+    if (chatId) void loadArtifacts(chatId).catch(() => undefined)
+  }, [chatId, loadArtifacts])
+  const opener = useRef<OpenArtifact>(() => undefined)
+  useEffect(() => {
+    opener.current = (content, language) =>
+      void attempt(async () => {
+        const title = (language === 'markdown' ? content.trim().split('\n', 1)[0]!.replace(/^[#>*\s-]+/, '') : /<title>([^<]+)<\/title>/i.exec(content)?.[1]) || t('artifact.untitled', { language })
+        const a = await api.addArtifact({ chatId: chatId!, title: title.slice(0, 200), language, content })
+        setArtifactId(a.id)
+        await loadArtifacts(chatId!)
+      })
+  })
+  const open = useCallback<OpenArtifact>((content, language) => opener.current(content, language), [])
+
   const go = (path: string) => (e: React.MouseEvent) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey) return
     e.preventDefault()
@@ -106,7 +128,7 @@ function Hub({ local }: { local: boolean }) {
   const canSend = problem === null && model !== ''
 
   return (
-    <div className="app">
+    <div className={artifactId ? 'app with-panel' : 'app'}>
       <button type="button" className="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
         {t(menu ? 'nav.close' : 'nav.open')}
       </button>
@@ -155,7 +177,13 @@ function Hub({ local }: { local: boolean }) {
           </header>
         ) : messages ? (
           <Conversation
-            header={chat && <ChatSettings key={chat.id} chat={chat} folders={folders} collections={collections} projects={projects ?? []} attempt={attempt} onChanged={refresh} onTrashed={() => { navigate('/'); void refresh() }} />}
+            onOpen={open}
+            header={chat && (
+              <>
+                <ChatSettings key={chat.id} chat={chat} folders={folders} collections={collections} projects={projects ?? []} attempt={attempt} onChanged={refresh} onTrashed={() => { navigate('/'); void refresh() }} />
+                {artifacts.length > 0 && <p className="artifacts">{t('artifact.list')} {artifacts.map((a) => <button key={a.id} type="button" className="quiet" onClick={() => setArtifactId(a.id)}>{a.title}</button>)}</p>}
+              </>
+            )}
             onEdit={canSend && !runId ? (id, text) => send(text, { editOf: id }) : undefined}
             onBranch={runId ? undefined : (id) => void attempt(async () => { await api.selectBranch(chatId, id); await reload() })}
             key={chatId}
@@ -207,6 +235,7 @@ function Hub({ local }: { local: boolean }) {
         )}
       </main>
       )}
+      {artifactId && <ArtifactPanel key={artifactId} id={artifactId} model={model} onClose={() => setArtifactId(null)} onDeleted={() => { setArtifactId(null); void loadArtifacts(chatId!).catch(() => undefined) }} />}
     </div>
   )
 }

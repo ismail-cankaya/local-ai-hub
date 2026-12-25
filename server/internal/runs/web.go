@@ -75,7 +75,7 @@ func (m *Manager) withWeb(ctx context.Context, turn store.Turn, path []store.Mes
 	if err != nil || len(pages) == 0 {
 		return "", nil, err
 	}
-	budget = (budget - estimateTokens(webRules)) / len(pages)
+	budget = (budget - EstimateTokens(webRules)) / len(pages)
 	var b strings.Builder
 	for _, p := range pages {
 		host := p.URL
@@ -85,7 +85,7 @@ func (m *Manager) withWeb(ctx context.Context, turn store.Turn, path []store.Mes
 		name := cmp.Or(oneLine(p.Title), host)
 		head := fmt.Sprintf("[%d] %s, %s\n", first+len(sources), name, host)
 		var text strings.Builder
-		for _, x := range choose(pagePieces(p.Text), query+"\n"+path[len(path)-1].Content, budget-estimateTokens(head)-16) {
+		for _, x := range choose(pagePieces(p.Text), query+"\n"+path[len(path)-1].Content, budget-EstimateTokens(head)-16) {
 			text.WriteString(x.text + "\n")
 		}
 		if text.Len() == 0 {

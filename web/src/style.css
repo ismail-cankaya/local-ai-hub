@@ -113,6 +113,21 @@ main.home { justify-content: center; padding-bottom: 14vh; }
 .fields .choices label { display: flex; align-items: baseline; gap: 0.6rem; font-weight: 400; }
 .fields .choices input { flex: none; width: auto; margin: 0; accent-color: var(--turquoise); }
 .sources a { font-size: 0.875rem; color: var(--turquoise); }
+.app.with-panel { grid-template-columns: 17rem minmax(0, 1fr) minmax(0, 1fr); }
+.panel { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; min-height: 0; padding: 1.25rem; overflow: hidden; background: var(--glaze); border-left: 1px solid var(--line); }
+.panel header { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.panel h2 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.2rem; font-weight: 640; color: var(--question); }
+.panel p { margin: 0; }
+.panel .actions select { max-width: 14rem; }
+.panel .source, .panel .preview { flex: 1; width: 100%; min-height: 0; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; }
+.panel .source { resize: none; padding: 1rem; font: inherit; line-height: 1.55; color: inherit; background: var(--surface); }
+.panel .mono { font-family: ui-monospace, Consolas, monospace; font-size: 0.875rem; tab-size: 2; }
+.panel .preview { overflow: auto; }
+.panel div.preview { padding: 1rem; }
+.panel iframe.preview { background: #fff; }
+.panel form { display: grid; gap: 0.6rem; }
+.panel form input { padding: 0.6rem 0.8rem; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.artifacts { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0.5rem 0 0; font-size: 0.9rem; color: var(--muted); }
 .cite { margin-inline: 0.15rem; padding: 0 0.35rem; border: 0; border-radius: 6px; background: color-mix(in srgb, var(--turquoise) 16%, transparent); color: var(--turquoise); font-size: 0.8em; font-weight: 600; line-height: 1.5; vertical-align: 0.15em; }
 .cite:hover { background: color-mix(in srgb, var(--turquoise) 28%, transparent); }
 .sources { margin-block: 1rem 0.5rem; padding-left: 0.9rem; border-left: 2px solid var(--line); font-size: 0.9rem; }
@@ -161,7 +176,7 @@ a.quiet { text-decoration: none; }
 .table table { border-collapse: collapse; }
 .table :is(th, td) { padding: 0.4rem 0.9rem 0.4rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 .code { position: relative; margin-block: 1rem; border-radius: 8px; background: var(--code); }
-.code > .quiet { position: absolute; top: 0.35rem; right: 0.75rem; }
+.code > .bar { display: flex; gap: 1rem; position: absolute; top: 0.35rem; right: 0.75rem; }
 .code pre { margin: 0; padding: 2.2rem 1rem 1rem; overflow-x: auto; font-size: 0.875rem; line-height: 1.55; overflow-wrap: normal; }
 .hljs-comment, .hljs-quote { color: var(--muted); }
 .hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-type, .hljs-built_in { color: var(--question); font-weight: 600; }
@@ -235,7 +250,7 @@ progress { display: block; width: 100%; height: 0.5rem; margin-block: 0.5rem; ac
 .composer textarea::placeholder { color: var(--muted); }
 .tools > :is(.send, .stop) { margin-left: auto; }
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; margin-top: 0.5rem; }
-.tools select { min-width: 0; padding: 0.35rem 0.5rem; border: 0; border-radius: 6px; background: var(--surface); color: var(--muted); font-size: 0.9rem; }
+:is(.tools, .panel .actions) select { min-width: 0; padding: 0.35rem 0.5rem; border: 0; border-radius: 6px; background: var(--surface); color: var(--muted); font-size: 0.9rem; }
 .send, .stop { padding: 0.45rem 1.1rem; border: 0; border-radius: 8px; font-weight: 600; color: #fff; }
 .send { background: #1b2f7d; }
 .send:hover:not(:disabled) { background: #2a43a6; }
@@ -245,7 +260,13 @@ progress { display: block; width: 100%; height: 0.5rem; margin-block: 0.5rem; ac
 @media (prefers-color-scheme: dark) {
   .send:not(:disabled) { background: #4a66d9; }
 }
+@media (max-width: 1100px) {
+  .app.with-panel { grid-template-columns: 17rem minmax(0, 1fr); }
+  .panel { grid-area: 1 / 2; z-index: 1; }
+}
 @media (max-width: 760px) {
+  .app.with-panel { grid-template-columns: minmax(0, 1fr); }
+  .panel { grid-area: 2 / 1; }
   .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .menu { display: block; padding: 0.7rem 1.25rem; border: 0; background: var(--side); color: #fff; text-align: left; font-weight: 600; }
   .side { display: none; grid-area: 2 / 1; z-index: 1; }

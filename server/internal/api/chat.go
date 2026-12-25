@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/artifacts"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/documents"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/knowledge"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
@@ -221,6 +222,14 @@ func fail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found")
+	case errors.Is(err, store.ErrStale):
+		writeError(w, http.StatusConflict, "artifact_changed")
+	case errors.Is(err, artifacts.ErrBusy):
+		writeError(w, http.StatusConflict, "edit_running")
+	case errors.Is(err, artifacts.ErrSelection):
+		writeError(w, http.StatusBadRequest, "bad_selection")
+	case errors.Is(err, artifacts.ErrTooLong):
+		writeError(w, http.StatusBadRequest, "selection_too_long")
 	case errors.Is(err, store.ErrBusy):
 		writeError(w, http.StatusConflict, "chat_busy")
 	case errors.Is(err, runs.ErrEmpty):

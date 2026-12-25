@@ -27,7 +27,7 @@ const readerPrompt = "Uzun bir belgeyi parça parça okuyorsun. Sana verilen par
 // piece bir dosyanın bir bölümüdür.
 type piece struct{ file, label, text string }
 
-func (p piece) tokens() int { return estimateTokens(p.text) + estimateTokens(p.label) }
+func (p piece) tokens() int { return EstimateTokens(p.text) + EstimateTokens(p.label) }
 
 func render(pieces []piece) string {
 	var b strings.Builder
@@ -47,7 +47,7 @@ func total(pieces []piece) (n int) {
 	for _, p := range pieces {
 		if n += p.tokens(); p.file != name {
 			name = p.file
-			n += estimateTokens(name)
+			n += EstimateTokens(name)
 		}
 	}
 	return n
@@ -77,7 +77,7 @@ func (m *Manager) withFiles(ctx context.Context, userID, runID, model string, pa
 	if len(pieces) == 0 {
 		return "", "", nil
 	}
-	budget -= estimateTokens(fileRules) + 64
+	budget -= EstimateTokens(fileRules) + 64
 	body := render(pieces)
 	if total(pieces) > budget {
 		if body, note, err = m.readLong(ctx, runID, model, question, pieces, budget); err != nil {
@@ -89,7 +89,7 @@ func (m *Manager) withFiles(ctx context.Context, userID, runID, model string, pa
 
 // readLong bağlama sığmayan bölümleri sırayla modele okutur ve soruyla ilgili notları toplar.
 func (m *Manager) readLong(ctx context.Context, runID, model, question string, pieces []piece, budget int) (notes, note string, err error) {
-	room := m.opts.ContextTokens - noteTokens - estimateTokens(readerPrompt) - estimateTokens(question) - 64
+	room := m.opts.ContextTokens - noteTokens - EstimateTokens(readerPrompt) - EstimateTokens(question) - 64
 	groups := group(pieces, room)
 	if len(groups) > maxPasses {
 		chosen := choose(pieces, question, room*maxPasses*4/5) // gruplar tam dolmaz

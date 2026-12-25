@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session, WebSearch } from '../api'
+import type { Artifact, Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session, WebSearch } from '../api'
 
 export class FakeEventSource extends EventTarget {
   static all: FakeEventSource[] = []
@@ -40,6 +40,9 @@ export class FakeServer {
   collections: Collection[] = []
   projects: Project[] = []
   memories: Memory[] = []
+  artifact: Artifact | null = null
+  versions: { n: number; note: string; createdAt: number; content: string }[] = []
+  editing = false
   search: WebSearch = { provider: '', hasKey: false, ready: false }
   items: Item[] = []
   assistants: Assistant[] = []
@@ -54,6 +57,13 @@ export class FakeServer {
   nextError: { status: number; code: string } | null = null
   private n = 0
   private images = 0
+
+  finishEdit(content: string, note: string) {
+    this.editing = false
+    const n = this.versions.length + 1
+    this.versions.push({ n, note, createdAt: n, content })
+    this.artifact = { ...this.artifact!, version: n, content }
+  }
 
   install() {
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
@@ -171,6 +181,17 @@ export class FakeServer {
     if (path === '/pairing/claim') {
       this.session = { local: false, paired: true }
       return [200, { ok: true }]
+    }
+    if (path.endsWith('/artifacts') && path.startsWith('/chats/')) return [200, { artifacts: this.artifact ? [this.artifact] : [] }]
+    if (path.startsWith('/artifacts')) {
+      const b = body as { title?: string; language?: string; content?: string; note?: string }
+      if (path === '/artifacts') {
+        this.versions = [{ n: 1, note: '', createdAt: 1, content: b.content! }]
+        this.artifact = { id: 'a1', chatId: 'x', title: b.title!, language: b.language!, version: 1, content: b.content! }
+      } else if (path.endsWith('/versions')) this.finishEdit(b.content!, b.note ?? '')
+      else if (path.endsWith('/edit')) this.editing = true
+      else if (/versions\/\d+$/.test(path)) return [200, { version: this.versions[Number(path.split('/').at(-1)) - 1] }]
+      return [200, { artifact: this.artifact, versions: this.versions.toReversed(), edit: { running: this.editing } }]
     }
     if (path === '/web-search') {
       const b = body as { provider?: string; key?: string }
