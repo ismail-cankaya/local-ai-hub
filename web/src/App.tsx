@@ -2,12 +2,20 @@ import { useEffect, useState } from 'react'
 import { api, codeOf } from './api'
 import { Composer } from './Composer'
 import { Conversation } from './Conversation'
-import { navigate, useChats, useConversation, useHealth, useModels, usePath } from './hooks'
+import { navigate, useChats, useConversation, useHealth, useModels, usePath, useSession } from './hooks'
 import { ComparePage } from './Compare'
+import { DevicesPage, PairPage } from './Devices'
 import { errorText, t } from './i18n'
 import { ModelsPage } from './Models'
 
+/** Eşleşmemiş cihaz yalnızca eşleşme ekranını görür. */
 export function App() {
+  const { session, recheck } = useSession()
+  if (session && !session.paired) return <PairPage onPaired={recheck} />
+  return <Hub local={session?.local ?? false} />
+}
+
+function Hub({ local }: { local: boolean }) {
   const path = usePath()
   const chatId = /^\/chats\/([^/]+)$/.exec(path)?.[1] ?? null
   const onModels = path === '/models'
@@ -78,6 +86,7 @@ export function App() {
         )}
         <a className="page" href="/models" aria-current={onModels ? 'page' : undefined} onClick={go('/models')}>{t('nav.models')}</a>
         <a className="page" href="/compare" aria-current={path === '/compare' ? 'page' : undefined} onClick={go('/compare')}>{t('nav.compare')}</a>
+        {local && <a className="page" href="/devices" aria-current={path === '/devices' ? 'page' : undefined} onClick={go('/devices')}>{t('nav.devices')}</a>}
         <p className={problem ? 'engine down' : 'engine'}>
           {problem === 'network' ? t('service.down') : problem ? t('engine.down') : health ? t('engine.ok', { version: health.engine.version }) : t('engine.checking')}
         </p>
@@ -86,6 +95,8 @@ export function App() {
         <ModelsPage models={models} model={model} onModel={choose} onChanged={refreshModels} problem={problem} />
       ) : path === '/compare' ? (
         <ComparePage models={models} problem={problem} />
+      ) : path === '/devices' ? (
+        <DevicesPage />
       ) : (
       <main className={chatId ? 'chat' : 'home'}>
         {chatId === null ? (

@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { Chat, Download, Evals, Message, Resources } from '../api'
+import type { Chat, Device, Download, Evals, Message, Remote, Resources, Session } from '../api'
 
 export class FakeEventSource extends EventTarget {
   static all: FakeEventSource[] = []
@@ -32,6 +32,9 @@ export class FakeServer {
     onBattery: true,
     loaded: [],
   }
+  session: Session = { local: true, paired: true }
+  devices: Device[] = []
+  remote: Remote = { host: '', port: '7410', tailscale: { installed: true, running: true, host: 'pc.tail1.ts.net', https: true, serving: true, funnel: false } }
   job: Evals['job'] = null
   scores: Evals['scores'] = []
   bodies: unknown[] = []
@@ -55,8 +58,19 @@ export class FakeServer {
     this.messages[id] = messages
   }
 
-  private handle(method: string, path: string, body: { content?: string; model?: string; name?: string }): [number, unknown] {
+  private handle(method: string, path: string, body: { content?: string; model?: string; name?: string; host?: string; id?: string }): [number, unknown] {
     if (path === '/health') return [200, { status: 'ok', version: 't', engine: this.engine }]
+    if (path === '/session') return [200, this.session]
+    if (path === '/devices') return [200, { devices: this.devices }]
+    if (path === '/devices/revoke') {
+      this.devices = this.devices.filter((d) => d.id !== body.id)
+      return [200, { devices: this.devices }]
+    }
+    if (path === '/remote') {
+      if (method === 'POST') this.remote = { ...this.remote, host: body.host ?? '' }
+      return [200, this.remote]
+    }
+    if (path === '/pairing') return [200, { code: '123456', expiresAt: Date.now() + 300_000, url: 'https://pc.tail1.ts.net/pair#123456', qr: { size: 1, path: 'M0 0h1v1h-1z' } }]
     if (path === '/system/resources') return [200, this.resources]
     if (path === '/system/release-gpu') {
       this.resources = { ...this.resources, loaded: [] }
@@ -90,6 +104,10 @@ export class FakeServer {
     if (method === 'DELETE') {
       const name = new URLSearchParams(path.split('?')[1]).get('name')
       this.models = this.models.filter((m) => m.name !== name)
+      return [200, { ok: true }]
+    }
+    if (path === '/pairing/claim') {
+      this.session = { local: false, paired: true }
       return [200, { ok: true }]
     }
     if (path === '/chats' && method === 'GET') return [200, { chats: this.chats }]

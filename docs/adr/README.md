@@ -11,5 +11,6 @@
 | [0007](0007-model-downloads.md) | Model indirme |
 | [0008](0008-single-gpu-queue.md) | Ekran kartı için tek sıra ve uygunluk hesabı |
 | [0009](0009-turkish-eval-set.md) | Türkçe sınama seti |
+| [0010](0010-remote-access-and-pairing.md) | Uzaktan erişim ve eşleşme |
 
-Kullanıcı 2026-12-25'te teknik seçimlerin sorulmadan yapılmasını istedi. Araç izinleri, eşleşme ve remote-control'den kod alma kararları ilgili sürüm başlarken yazılır.
+Kullanıcı 2026-12-25'te teknik seçimlerin sorulmadan yapılmasını istedi. Araç izinleri ve remote-control'den kod alma kararları ilgili sürüm başlarken yazılır.

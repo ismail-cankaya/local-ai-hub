@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { api, ApiError, codeOf, followRun, type Chat, type Download, type Health, type Message, type Model, type Resources } from './api'
+import { api, UNPAIRED, ApiError, codeOf, followRun, type Chat, type Download, type Health, type Message, type Model, type Resources, type Session } from './api'
 
 const NAVIGATED = 'hub:navigate'
 
@@ -165,4 +165,23 @@ export function useResources() {
     return () => clearInterval(timer)
   }, [refresh])
   return { resources, refresh }
+}
+
+/** Bu tarayıcının kim olduğunu sorar; servis kapalıysa açılana kadar yineler. */
+export function useSession() {
+  const [session, setSession] = useState<Session | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const recheck = useCallback(() => setAttempt((n) => n + 1), [])
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>
+    api.session().then(setSession, () => {
+      timer = setTimeout(recheck, 3000)
+    })
+    return () => clearTimeout(timer)
+  }, [attempt, recheck])
+  useEffect(() => {
+    addEventListener(UNPAIRED, recheck)
+    return () => removeEventListener(UNPAIRED, recheck)
+  }, [recheck])
+  return { session, recheck }
 }
