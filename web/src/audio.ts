@@ -1,4 +1,5 @@
-const RATE = 16000
+import { Endpointer, FRAME, RATE } from './endpointer'
+import type { Microphone } from './talk'
 
 /** Kanalları tek kanala indirip 16 bit WAV yazar. */
 export function encodeWav(channels: Float32Array[]): Blob {
@@ -59,7 +60,63 @@ export async function record(): Promise<Recording> {
   }
 }
 
+/** Mikrofonu sürekli dinler; her konuşmayı başlayınca ve WAV olarak bitince bildirir. */
+export async function listen(onStart: () => void, onEnd: (wav: Blob) => void): Promise<Microphone> {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+  const context = new AudioContext()
+  const close = () => {
+    stream.getTracks().forEach((track) => track.stop())
+    void context.close()
+  }
+  try {
+    await context.resume()
+    await context.audioWorklet.addModule('/capture.js')
+  } catch (e) {
+    close()
+    throw e
+  }
+  const endpointer = new Endpointer(onStart, (parts) => onEnd(encodeWav([join(parts)])))
+  const node = new AudioWorkletNode(context, 'capture', { numberOfOutputs: 0 })
+  const resample = resampler(context.sampleRate, (frame) => endpointer.push(frame))
+  node.port.onmessage = (e: MessageEvent<Float32Array>) => resample(e.data)
+  context.createMediaStreamSource(stream).connect(node)
+  return { guard: (speaking) => { endpointer.guarded = speaking }, close }
+}
+
+function join(parts: Float32Array[]) {
+  const all = new Float32Array(parts.length * FRAME)
+  parts.forEach((p, i) => all.set(p, i * FRAME))
+  return all
+}
+
+/** 16 kHz'e indirir ve 20 ms'lik parçalara böler. */
+export function resampler(rate: number, onFrame: (frame: Float32Array) => void) {
+  let frame = new Float32Array(FRAME)
+  let filled = 0
+  let phase = 0
+  let sum = 0
+  let count = 0
+  return (samples: Float32Array) => {
+    for (const s of samples) {
+      sum += s
+      count++
+      phase += RATE
+      if (phase < rate) continue
+      phase -= rate
+      frame[filled++] = sum / count
+      sum = 0
+      count = 0
+      if (filled < FRAME) continue
+      onFrame(frame)
+      frame = new Float32Array(FRAME)
+      filled = 0
+    }
+  }
+}
+
 export interface Player {
+  pause: () => void
+  resume: () => void
   /** Ses bitince ya da kesilince tamamlanır. */
   play: (sound: ArrayBuffer, signal: AbortSignal) => Promise<void>
   close: () => void
@@ -81,6 +138,8 @@ export function openPlayer(): Player {
         source.start()
       })
     },
+    pause: () => void context.suspend(),
+    resume: () => void context.resume(),
     close: () => void context.close(),
   }
 }

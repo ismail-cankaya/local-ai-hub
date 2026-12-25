@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
 import 'package:http/http.dart' as http;
 
 import 'api.dart';
@@ -443,11 +444,13 @@ class ChoicesNotifier extends Notifier<Choices> {
   String modelFor(Library library) => library.models.contains(state.model) ? state.model : library.models.firstOrNull ?? '';
 }
 
-/// Soruyu gönderir; sohbet yoksa seçimlerle açar. Bağlantı yoksa sıraya koyar. Sohbetin kimliğini döner.
-Future<String> sendQuestion(WidgetRef ref, String? chatId, String text, {List<String> images = const [], List<String> files = const [], bool web = false, String? editOf}) async {
-  final api = ref.read(apiProvider), library = ref.read(libraryProvider), choices = ref.read(choicesProvider), outbox = ref.read(outboxProvider.notifier);
-  final online = ref.read(liveProvider), behind = ref.read(outboxProvider).any((o) => o.chatId == chatId);
-  var model = ref.read(choicesProvider.notifier).modelFor(library);
+typedef Read = T Function<T>(ProviderListenable<T>);
+
+/// Soruyu gönderir; sohbet yoksa seçimlerle açar. Bağlantı yoksa sıraya koyar; sesli soru sıraya girmez, hata verir. Sohbetin kimliğini döner.
+Future<String> sendQuestion(Read read, String? chatId, String text, {List<String> images = const [], List<String> files = const [], bool web = false, bool spoken = false, String? editOf}) async {
+  final api = read(apiProvider), library = read(libraryProvider), choices = read(choicesProvider), outbox = read(outboxProvider.notifier);
+  final online = read(liveProvider), behind = read(outboxProvider).any((o) => o.chatId == chatId);
+  var model = read(choicesProvider.notifier).modelFor(library);
   if (chatId == null) {
     String modelOf(List<Named> list, String id) => list.where((x) => x.id == id && library.models.contains(x.model)).firstOrNull?.model ?? '';
     for (final own in [modelOf(library.projects, choices.projectId), modelOf(library.assistants, choices.assistantId)]) {
@@ -467,9 +470,18 @@ Future<String> sendQuestion(WidgetRef ref, String? chatId, String text, {List<St
             if (choices.collectionId.isNotEmpty) 'collectionId': choices.collectionId,
             if (choices.memoryOff) 'memoryOff': true,
           },
-    body: {'id': newId(), 'content': text, 'model': model, if (images.isNotEmpty) 'images': images, if (files.isNotEmpty) 'files': files, if (web) 'web': true, 'editOf': ?editOf},
+    body: {
+      'id': newId(),
+      'content': text,
+      'model': model,
+      if (images.isNotEmpty) 'images': images,
+      if (files.isNotEmpty) 'files': files,
+      if (web) 'web': true,
+      if (spoken) 'spoken': true,
+      'editOf': ?editOf,
+    },
   );
-  if (editOf == null && (!online || behind)) {
+  if (editOf == null && !spoken && (!online || behind)) {
     await outbox.add(question);
     return id;
   }
@@ -477,7 +489,7 @@ Future<String> sendQuestion(WidgetRef ref, String? chatId, String text, {List<St
     await question.deliver(api);
   } on ApiException catch (e) {
     // İstek ulaşmış, cevabı kaybolmuş olabilir; aynı kimlikle yinelenince ikinci mesaj açılmaz.
-    if (editOf != null || !unreachable(e)) rethrow;
+    if (editOf != null || spoken || !unreachable(e)) rethrow;
     await outbox.add(question);
   }
   return id;

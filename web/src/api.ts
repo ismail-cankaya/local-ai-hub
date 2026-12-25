@@ -315,7 +315,7 @@ export const api = {
   chats: () => request<{ chats: Chat[] }>('/chats').then((r) => r.chats),
   chat: (id: string) => request<{ chat: Chat; messages: Message[] }>(`/chats/${encodeURIComponent(id)}`),
   createChat: (model: string, choice?: { assistantId?: string; collectionId?: string; projectId?: string; memoryOff?: boolean }) => request<{ chat: Chat }>('/chats', { model, ...choice }).then((r) => r.chat),
-  send: (id: string, content: string, model: string, extra?: { editOf?: string; images?: string[]; files?: string[]; web?: boolean }) => request<{ runId: string }>(`/chats/${id}/messages`, { content, model, ...extra }),
+  send: (id: string, content: string, model: string, extra?: { editOf?: string; images?: string[]; files?: string[]; web?: boolean; spoken?: boolean }) => request<{ runId: string }>(`/chats/${id}/messages`, { content, model, ...extra }),
   addImage: (data: string) => request<{ image: Image }>('/images', { data }).then((r) => r.image),
   addFile: (name: string, data: string) => request<{ file: FileInfo }>('/files', { name, data }).then((r) => r.file),
   file: (id: string) => request<{ file: FileInfo; parts: FilePart[] }>(`/files/${encodeURIComponent(id)}`),

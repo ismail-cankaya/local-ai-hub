@@ -39,6 +39,8 @@ class DeviceChannel(private val activity: Activity, messenger: BinaryMessenger) 
     private val player = Player(activity)
     private val speaker = Executors.newSingleThreadExecutor()
     private var asking: MethodChannel.Result? = null
+    private var onAllowed: (MethodChannel.Result) -> Unit = ::record
+    private var listener: Listener? = null
 
     init {
         channel.setMethodCallHandler { call, result ->
@@ -62,11 +64,15 @@ class DeviceChannel(private val activity: Activity, messenger: BinaryMessenger) 
                     incoming = null
                     run(result) { request?.invoke() }
                 }
-                "record" -> {
-                    if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) return@setMethodCallHandler record(result)
-                    asking?.success(false)
-                    asking = result
-                    activity.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MICROPHONE)
+                "record" -> withMicrophone(result, ::record)
+                "listen" -> withMicrophone(result, ::listen)
+                "deafen" -> {
+                    deafen()
+                    result.success(null)
+                }
+                "hold" -> {
+                    player.held = call.argument<Boolean>("on")!!
+                    result.success(null)
                 }
                 "recorded" -> run(result) { recorder.finish() }
                 "discard" -> run(result) { recorder.cancel(); null }
@@ -105,6 +111,38 @@ class DeviceChannel(private val activity: Activity, messenger: BinaryMessenger) 
         }
     }
 
+    private fun withMicrophone(result: MethodChannel.Result, action: (MethodChannel.Result) -> Unit) {
+        if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) return action(result)
+        asking?.success(false)
+        asking = result
+        onAllowed = action
+        activity.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MICROPHONE)
+    }
+
+    /** Sesli sohbet: duyulanı arayüze sürekli yollar. */
+    private fun listen(result: MethodChannel.Result) {
+        deafen()
+        TalkService.onStop = { main.post { channel.invokeMethod("hangup", null) } }
+        result.success(runCatching {
+            TalkService.start(activity)
+            listener = Listener { sound -> main.post { if (listener != null) channel.invokeMethod("sound", sound) } }
+        }.onFailure { deafen() }.isSuccess)
+    }
+
+    private fun deafen() {
+        val open = listener
+        listener = null
+        TalkService.onStop = null
+        if (open != null) worker.execute { open.close() }
+        TalkService.stop(activity)
+    }
+
+    /** Uygulama kapatıldı: mikrofon ve ses açık kalmaz. */
+    fun closed() {
+        deafen()
+        player.stop()
+    }
+
     /** Mikrofon açıldıysa true döner. */
     private fun record(result: MethodChannel.Result) = run(result) { runCatching { recorder.start() }.isSuccess }
 
@@ -112,7 +150,7 @@ class DeviceChannel(private val activity: Activity, messenger: BinaryMessenger) 
         if (code != MICROPHONE) return
         val result = asking ?: return
         asking = null
-        if (granted) record(result) else result.success(false)
+        if (granted) onAllowed(result) else result.success(false)
     }
 
     /** Uygulama ekrandan gidince mikrofon bırakılır, o ana kadarki kayıt kalır. */

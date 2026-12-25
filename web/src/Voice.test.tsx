@@ -21,6 +21,8 @@ beforeEach(() => {
       finish.push(done)
       signal.addEventListener('abort', () => done())
     }),
+    pause: vi.fn(),
+    resume: vi.fn(),
     close: vi.fn(),
   })
   history.replaceState(null, '', '/chats/x')
@@ -66,4 +68,28 @@ test('ses kurulu değilken düğme çıkmaz; ses ve hız seçilir', async () => 
   expect(within(section).queryByRole('button', { name: 'Seslendirme programı kullan' })).toBeNull()
   await userEvent.selectOptions(within(section).getByLabelText('Okuma hızı'), '1.4')
   await waitFor(() => expect(server.voice).toEqual({ voice: 'voice-dfki', speed: 1.4, ready: true }))
+})
+
+test('sesli sohbet yeni sohbet açar, cevabı okur, bitince mikrofonu bırakır', async () => {
+  server.speech.ready = true
+  server.heard = 'hava nasıl'
+  let hear = () => {}
+  let end: (wav: Blob) => void = () => {}
+  const close = vi.fn()
+  vi.spyOn(audio, 'listen').mockImplementation(async (s, e) => { hear = s; end = e; return { guard: vi.fn(), close } })
+  history.replaceState(null, '', '/')
+  render(<App />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Sesli sohbet' }))
+  expect(await screen.findByText('Seni dinliyorum')).toBeTruthy()
+  hear()
+  expect(await screen.findByText('Konuşuyorsun')).toBeTruthy()
+  end(new Blob(['RIFF'], { type: 'audio/wav' }))
+  await waitFor(() => expect(played).toEqual(['Bir.']))
+  expect(server.bodies).toContainEqual({ content: 'hava nasıl', model: 'qwen3-vl:8b-instruct', spoken: true })
+  expect(await screen.findByRole('heading', { name: 'hava nasıl' })).toBeTruthy()
+  finish[0]!()
+  await waitFor(() => expect(played).toEqual(['Bir.', 'İki.']))
+  await userEvent.click(screen.getByRole('button', { name: 'Sohbeti bitir' }))
+  expect(close).toHaveBeenCalled()
+  expect(await screen.findByRole('textbox', { name: 'Mesajın' })).toBeTruthy()
 })

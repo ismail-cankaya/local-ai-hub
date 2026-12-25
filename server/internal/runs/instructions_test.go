@@ -22,3 +22,19 @@ func TestInstructionsReachTheModelAndCountAgainstTheContext(t *testing.T) {
 		t.Fatal("talimatla birlikte sığmayan mesaj kabul edildi")
 	}
 }
+
+func TestSpokenQuestionAsksForSpeakableAnswer(t *testing.T) {
+	m, s, e, chatID := setup(t)
+	turn, err := m.SendWith(ctx, store.LocalUserID, chatID, "merhaba", "m", store.Attachments{Spoken: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	close(e.parts)
+	m.wg.Wait()
+	if system := e.last.Messages[0].Content; !strings.Contains(system, "yüksek sesle") {
+		t.Fatal(system)
+	}
+	if path, _ := s.PathTo(ctx, store.LocalUserID, chatID, turn.Assistant.ID); path[0].Content != "merhaba" {
+		t.Fatal("talimat mesaja karıştı")
+	}
+}

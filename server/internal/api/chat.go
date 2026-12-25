@@ -84,7 +84,7 @@ func (s *server) sendMessage(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		ID, Content, Model, EditOf string
 		Images, Files              []string
-		Web, Notify                bool
+		Web, Notify, Spoken        bool
 	}
 	if !readJSON(w, r, &in) || !requireModel(w, in.Model) || !goodID(w, in.ID) {
 		return
@@ -102,7 +102,7 @@ func (s *server) sendMessage(w http.ResponseWriter, r *http.Request) {
 	if id := r.PathValue("id"); in.EditOf != "" {
 		turn, err = s.Runs.Edit(r.Context(), store.LocalUserID, id, in.EditOf, in.Content, in.Model)
 	} else {
-		turn, err = s.Runs.SendWith(r.Context(), store.LocalUserID, id, in.Content, in.Model, store.Attachments{ID: in.ID, Images: in.Images, Files: in.Files, Web: in.Web, Notify: in.Notify})
+		turn, err = s.Runs.SendWith(r.Context(), store.LocalUserID, id, in.Content, in.Model, store.Attachments{ID: in.ID, Images: in.Images, Files: in.Files, Web: in.Web, Notify: in.Notify, Spoken: in.Spoken})
 	}
 	if errors.Is(err, store.ErrDuplicate) {
 		writeJSON(w, http.StatusOK, map[string]any{"duplicate": true})

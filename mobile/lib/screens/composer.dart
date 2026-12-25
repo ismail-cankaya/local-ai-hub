@@ -11,6 +11,7 @@ import '../models.dart';
 import '../state.dart';
 import '../strings.dart';
 import 'home.dart';
+import 'talk.dart';
 
 const maxImages = 4, maxFiles = 5, maxFileBytes = 25 * 1024 * 1024;
 
@@ -127,7 +128,7 @@ class _ComposerState extends ConsumerState<Composer> {
     final opened = ref.read(openChatProvider.notifier);
     final sent = await attempt(context, () async {
       final id = await sendQuestion(
-        ref,
+        ref.read,
         widget.chatId,
         text,
         images: [
@@ -281,6 +282,8 @@ class _ComposerState extends ConsumerState<Composer> {
                     )
                   else if (library.canDictate && ref.watch(liveProvider))
                     IconButton(tooltip: t('speech.dictate'), icon: const Icon(Icons.mic_none), onPressed: _busy ? null : _record),
+                  if (library.canDictate && library.canSpeak && ref.watch(liveProvider) && runId == null && !_busy && !_transcribing && model.isNotEmpty && _text.text.trim().isEmpty && _added.isEmpty)
+                    IconButton(tooltip: t('talk.start'), icon: const Icon(Icons.graphic_eq), onPressed: () => unawaited(attempt(context, () => ref.read(talkProvider.notifier).start(id)))),
                   if (runId != null)
                     IconButton.filled(
                       tooltip: t('composer.stop'),

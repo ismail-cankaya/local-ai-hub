@@ -26,6 +26,8 @@ interface Props {
   canSearch: boolean
   canDictate: boolean
   onDictate: (wav: Promise<Blob>) => Promise<string>
+  /** Verilmezse sesli sohbet açılamaz. */
+  onTalk?: () => void
   attempt: (action: () => Promise<unknown>) => Promise<boolean>
   running: boolean
   onSend: (text: string, images: string[], files: string[], web: boolean) => Promise<boolean>
@@ -36,7 +38,7 @@ interface Props {
 const MAX_IMAGES = 4
 const MAX_FILES = 5
 
-export function Composer({ prompts, assistants, assistant, onAssistant, collections, collection, onCollection, memoryOff, onMemoryOff, projects, project, onProject, models, model, onModel, canSend, canSearch, canDictate, onDictate, attempt, running, onSend, onAttach, onStop }: Props) {
+export function Composer({ prompts, assistants, assistant, onAssistant, collections, collection, onCollection, memoryOff, onMemoryOff, projects, project, onProject, models, model, onModel, canSend, canSearch, canDictate, onDictate, onTalk, attempt, running, onSend, onAttach, onStop }: Props) {
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [images, setImages] = useState<Image[]>([])
@@ -210,6 +212,7 @@ export function Composer({ prompts, assistants, assistant, onAssistant, collecti
         ) : (
           <button type="button" className="quiet" onClick={() => void attempt(recorder.start)}>{t('speech.dictate')}</button>
         ))}
+        {onTalk && !text.trim() && images.length + files.length === 0 && recorder.seconds === null && !transcribing && <button type="button" className="quiet" onClick={onTalk}>{t('talk.start')}</button>}
         {running ? (
           <button type="button" className="stop" onClick={onStop}>{t('composer.stop')}</button>
         ) : (

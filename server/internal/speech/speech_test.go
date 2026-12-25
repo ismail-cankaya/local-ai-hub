@@ -134,6 +134,17 @@ func TestMeasureModelsOnOwnRecordings(t *testing.T) {
 	}
 }
 
+func TestCleanDropsWhatWasNeverSaid(t *testing.T) {
+	for in, want := range map[string]string{
+		" [Müzik] ": "", "Altyazı M.K.": "", "İzlediğiniz için teşekkür ederim.": "", "...": "", "(gülüyor) Peki, olur.": "Peki, olur.",
+		"Altyazılı film öner, abone olduğum yerlerden.": "Altyazılı film öner, abone olduğum yerlerden.", "Teşekkür ederim.": "Teşekkür ederim.",
+	} {
+		if got := clean(in); got != want {
+			t.Errorf("%q: %q", in, got)
+		}
+	}
+}
+
 func TestErrorRate(t *testing.T) {
 	for _, c := range []struct {
 		said, heard string

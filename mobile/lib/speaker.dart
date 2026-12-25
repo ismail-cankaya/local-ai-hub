@@ -26,7 +26,7 @@ class Speaker extends Notifier<String?> {
   }
 
   /// Cevabı cümle cümle okur; biri okunurken sonraki hazırlanır. Kesilmeden bittiyse true döner.
-  Future<bool> read(String chatId, String messageId) async {
+  Future<bool> read(String chatId, String messageId, {void Function()? onStart}) async {
     await stop();
     final api = ref.read(apiProvider), device = ref.read(deviceProvider), turn = _turn;
     Future<Uint8List?> load(int n) => api.sound('/chats/$chatId/messages/$messageId/speech?n=$n');
@@ -38,6 +38,7 @@ class Speaker extends Notifier<String?> {
         if (turn != _turn) return false;
         if (sound == null) return true;
         next = load(n)..ignore();
+        if (n == 1) onStart?.call();
         if (!await device.play(sound) || turn != _turn) return false;
       }
     } on PlatformException {

@@ -2,6 +2,7 @@
 
 | Alan | Değer |
 |---|---|
+| 4.2 | [Sesli sohbet](releases/4.2-voice-conversation.md): 👀 gerçek konuşmayla deneme bekliyor |
 | 4.1 | [Sesli okuma](releases/4.1-read-aloud.md): 👀 gerçek sesle deneme bekliyor |
 | 4.0 | [Dikte](releases/4.0-dictation.md): 👀 gerçek modelle deneme bekliyor |
 | 3.3 | [Çevrimdışı okuma](releases/3.3-offline.md): 👀 telefonda deneme bekliyor |
