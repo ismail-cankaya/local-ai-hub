@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: local-ai-hub API
-  version: 3.0.2
+  version: 3.1.1
   description: |
     Yalnızca 127.0.0.1 üzerinde sunulur. Gövdeli istekler application/json olmalıdır.
     Uzak cihaz eşleşmeden yalnızca /session ve /pairing/claim uçlarına ulaşır, ötekiler 401 döner.
@@ -256,6 +256,10 @@ paths:
   /artifacts/{id}/preview:
     parameters: [{ $ref: '#/components/parameters/Id' }]
     get: { summary: "Sürümü (?v=) yalnızca çerçeve içinde, kapalı kipte gösterir", responses: { '200': { description: HTML }, '403': { description: frame_only } } }
+  /notifications:
+    get:
+      summary: "Uzun süren cevapların haberleri. ?after=<numara> sonrakileri verir, hiç yoksa yalnızca last döner; ?wait=<saniye> iş sürerken yeni haberi bekler (en çok 50)"
+      responses: { '200': { description: "notifications, last, running" } }
   /evals:
     get:
       summary: Son deneme ve modellerin son sınama puanları

@@ -69,7 +69,7 @@ func (s *server) sendMessage(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Content, Model, EditOf string
 		Images, Files          []string
-		Web                    bool
+		Web, Notify            bool
 	}
 	if !readJSON(w, r, &in) || !requireModel(w, in.Model) {
 		return
@@ -87,7 +87,7 @@ func (s *server) sendMessage(w http.ResponseWriter, r *http.Request) {
 	if id := r.PathValue("id"); in.EditOf != "" {
 		turn, err = s.Runs.Edit(r.Context(), store.LocalUserID, id, in.EditOf, in.Content, in.Model)
 	} else {
-		turn, err = s.Runs.SendWith(r.Context(), store.LocalUserID, id, in.Content, in.Model, store.Attachments{Images: in.Images, Files: in.Files, Web: in.Web})
+		turn, err = s.Runs.SendWith(r.Context(), store.LocalUserID, id, in.Content, in.Model, store.Attachments{Images: in.Images, Files: in.Files, Web: in.Web, Notify: in.Notify})
 	}
 	if err != nil {
 		fail(w, err)

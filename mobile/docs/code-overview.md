@@ -4,6 +4,7 @@
 - **lib/state.dart:** eşleşme, kitaplık (sohbet, klasör, proje, model), canlı bağlantı ve sohbet. Akış kopunca artan aralıklarla yeniden denenir.
 - **lib/screens/:** `pair`, `home`, `chat_list`, `conversation`, `composer`.
 - **lib/device.dart:** telefona özgü işler; karşılığı `DeviceChannel.kt`. Kasa `Vault.kt`, Android Keystore ile şifreli.
+- **Arka plan (Kotlin):** `HubService` süren iş varken bekler, `CheckJob` 15 dakikada bir bakar, `Notifier` ikisinin ortak işidir ve kaldığı yeri kasada tutar (ADR-0022). `MainActivity.visible` iken bildirim gösterilmez.
 - **assets/tr.json:** web dil dosyasının kopyası, test aynı kaldığını denetler. Uygulamaya özel metinler `tr_mobile.json` içinde.
 
 Sınama: `flutter analyze && flutter test`. APK: `flutter build apk --release`.

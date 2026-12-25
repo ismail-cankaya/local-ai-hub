@@ -22,6 +22,8 @@
   "add.remove": "Eki kaldır",
   "settings.title": "Ayarlar",
   "settings.connected": "Bağlı bilgisayar: {host}",
+  "settings.background": "Arka planda denetle",
+  "settings.backgroundHelp": "Süren iş yokken 15 dakikada bir bildirim var mı diye bakar. Kapatırsan yalnızca telefondan sorduklarının bildirimi gelir.",
   "settings.forget": "Bu telefonun eşleşmesini kaldır",
   "settings.forgetConfirm": "Telefondaki anahtar ve kopyalar silinir. Sohbetler bilgisayarda kalır.",
   "common.cancel": "Vazgeç",

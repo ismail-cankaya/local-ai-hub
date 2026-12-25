@@ -34,6 +34,9 @@ func (s *Store) Watch() (wake <-chan struct{}, stop func()) {
 	}
 }
 
+// Wake izleyenleri kayıt değişmeden uyandırır; süren işin bitmesi gibi.
+func (s *Store) Wake() { s.notify() }
+
 func (s *Store) notify() {
 	s.watchers.mu.Lock()
 	defer s.watchers.mu.Unlock()

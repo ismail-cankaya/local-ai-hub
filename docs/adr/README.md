@@ -23,5 +23,6 @@
 | [0019](0019-web-search.md) | Web araması ve sayfa okuma |
 | [0020](0020-artifacts.md) | Çalışma paneli ve kapalı önizleme |
 | [0021](0021-android-app.md) | Android uygulaması |
+| [0022](0022-notifications.md) | Google hizmeti olmadan bildirim |
 
 Kullanıcı 2026-12-25'te teknik seçimlerin sorulmadan yapılmasını istedi. Araç izinleri ve remote-control'den kod alma kararları ilgili sürüm başlarken yazılır.

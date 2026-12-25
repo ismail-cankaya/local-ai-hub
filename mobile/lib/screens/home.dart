@@ -43,17 +43,32 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   late final AppLifecycleListener _lifecycle;
   bool _drawer = false;
+  late final void Function() _forgetIncoming;
+
+  Future<void> _arrived() async {
+    final chat = (await ref.read(deviceProvider).incoming())?['chat'];
+    if (!mounted || chat is! String) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    ref.read(openChatProvider.notifier).open(chat);
+  }
 
   @override
   void initState() {
     super.initState();
     final live = ref.read(liveProvider.notifier);
     _lifecycle = AppLifecycleListener(onResume: live.restart, onPause: live.stop);
-    WidgetsBinding.instance.addPostFrameCallback((_) => live.start());
+    final device = ref.read(deviceProvider)..onIncoming(() => unawaited(_arrived()));
+    _forgetIncoming = () => device.onIncoming(null);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      live.start();
+      unawaited(_arrived());
+    });
+    ref.listenManual(backgroundProvider, (_, _) {}); // denetim uygulama açılınca kurulur
   }
 
   @override
   void dispose() {
+    _forgetIncoming();
     _lifecycle.dispose();
     super.dispose();
   }

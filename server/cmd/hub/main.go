@@ -66,7 +66,7 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	index := knowledge.New(st, eng, func(ctx context.Context, fn func() error) error { return manager.Exclusive(ctx, fn) })
 	search := websearch.New(st)
 	const contextTokens = 8192
-	manager = runs.New(st, eng, runs.Options{ContextTokens: contextTokens, FlushEvery: 500 * time.Millisecond, Search: index, Web: search})
+	manager = runs.New(st, eng, runs.Options{ContextTokens: contextTokens, FlushEvery: 500 * time.Millisecond, Search: index, Web: search, NotifyAfter: 20 * time.Second})
 	editor := artifacts.New(st, eng, manager.Exclusive, contextTokens)
 	exams := evals.New(eng, manager, st)
 	downloads := library.New(eng, func() (int64, error) {

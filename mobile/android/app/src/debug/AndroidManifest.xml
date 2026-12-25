@@ -4,4 +4,6 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Deneme derlemesi bu bilgisayara http ile bağlanabilir. -->
+    <application android:usesCleartextTraffic="true" />
 </manifest>

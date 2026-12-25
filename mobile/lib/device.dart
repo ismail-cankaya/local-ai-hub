@@ -24,6 +24,19 @@ class Device {
   /// Görseller küçültülüp JPEG olarak gelir; konum bilgisi de böylece silinir.
   Future<List<PickedFile>> takePhoto() async => _files(await _channel.invokeListMethod<Map<Object?, Object?>>('photo'));
 
+  /// Süren cevabı arka planda beklemeye başlar; gerekirse bildirim izni ister.
+  Future<void> watch() => _channel.invokeMethod('watch');
+
+  /// Ekrana gelen sohbetin bildirimini kaldırır.
+  Future<void> seen(String chatId) => _channel.invokeMethod('seen', {'chat': chatId});
+
+  /// 15 dakikada bir denetim.
+  Future<void> setBackground(bool on) => _channel.invokeMethod('background', {'on': on});
+
+  /// Bildirimden gelen, henüz işlenmemiş istek; bir kez okunur.
+  Future<Map<Object?, Object?>?> incoming() => _channel.invokeMapMethod('incoming');
+  void onIncoming(void Function()? handler) => _channel.setMethodCallHandler(handler == null ? null : (_) async => handler());
+
   Future<void> openUrl(String url) => _channel.invokeMethod('open', {'url': url});
 
   static List<PickedFile> _files(List<Map<Object?, Object?>>? raw) => [

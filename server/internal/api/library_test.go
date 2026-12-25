@@ -72,12 +72,17 @@ func TestLoadAndReleaseGPU(t *testing.T) {
 type blockingEngine struct {
 	echoEngine
 	started chan struct{}
+	release chan struct{} // nil: yalnızca iptalle biter
 }
 
 func (b *blockingEngine) Chat(ctx context.Context, _ engine.ChatRequest, _ func(string)) (engine.Result, error) {
 	close(b.started)
-	<-ctx.Done()
-	return engine.Result{}, ctx.Err()
+	select {
+	case <-b.release:
+		return engine.Result{}, nil
+	case <-ctx.Done():
+		return engine.Result{}, ctx.Err()
+	}
 }
 
 func TestModelLibraryEndpoints(t *testing.T) {
