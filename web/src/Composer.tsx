@@ -40,6 +40,8 @@ export function Composer({ prompts, assistants, assistant, onAssistant, collecti
   const [web, setWeb] = useState(false)
   const [adding, setAdding] = useState(false)
   const area = useRef<HTMLTextAreaElement>(null)
+  const hasLink = /https?:\/\/\S/.test(text)
+  const canUseWeb = canSearch || hasLink
   const ready = canSend && !running && !sending && !adding && text.trim() !== ''
 
   const full = adding || (images.length >= MAX_IMAGES && files.length >= MAX_FILES)
@@ -54,7 +56,7 @@ export function Composer({ prompts, assistants, assistant, onAssistant, collecti
   const submit = async () => {
     if (!ready) return
     setSending(true)
-    if (await onSend(text.trim(), images.map((i) => i.id), files.map((f) => f.id), web && canSearch)) {
+    if (await onSend(text.trim(), images.map((i) => i.id), files.map((f) => f.id), web && canUseWeb)) {
       setText('')
       setImages([])
       setFiles([])
@@ -181,7 +183,7 @@ export function Composer({ prompts, assistants, assistant, onAssistant, collecti
             {prompts.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
           </select>
         )}
-        {canSearch && <label className="toggle" title={t('web.askHelp')}><input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} />{t('web.ask')}</label>}
+        {canUseWeb && <label className="toggle" title={t(hasLink ? 'web.linkHelp' : 'web.askHelp')}><input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} />{t(hasLink ? 'web.link' : 'web.ask')}</label>}
         {memoryOff !== null && <label className="toggle" title={t('memory.offHelp')}><input type="checkbox" checked={memoryOff} onChange={(e) => onMemoryOff(e.target.checked)} />{t('memory.off')}</label>}
         {running ? (
           <button type="button" className="stop" onClick={onStop}>{t('composer.stop')}</button>

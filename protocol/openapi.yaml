@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: local-ai-hub API
-  version: 3.1.1
+  version: 3.2.1
   description: |
     Yalnızca 127.0.0.1 üzerinde sunulur. Gövdeli istekler application/json olmalıdır.
     Uzak cihaz eşleşmeden yalnızca /session ve /pairing/claim uçlarına ulaşır, ötekiler 401 döner.
@@ -228,7 +228,7 @@ paths:
   /web-search:
     get: { summary: "Arama ayarı: provider, url, hasKey, ready", responses: { '200': { description: ayar } } }
     post:
-      summary: "Ayarı değiştirir (yalnızca bilgisayardan); gövde {provider: '' | tavily | searxng, url, key}. Mesajda web: true ile aranır"
+      summary: "Ayarı değiştirir (yalnızca bilgisayardan); gövde {provider: '' | tavily | searxng, url, key}. Mesajda web: true ile aranır; mesajda bağlantı varsa arama yerine o sayfalar açılır"
       responses: { '200': { description: ayar }, '400': { description: web_search_address } }
   /chats/{id}/artifacts:
     parameters: [{ $ref: '#/components/parameters/Id' }]

@@ -42,6 +42,14 @@ test('işaretlenen soru aranır, işaret sonraki soruya kalmaz', async () => {
   await waitFor(() => expect((screen.getByRole('checkbox', { name: "Web'de ara" }) as HTMLInputElement).checked).toBe(false))
 })
 
+test('bağlantı içeren soruda sağlayıcı seçilmemiş olsa da sayfa açtırılabilir', async () => {
+  open('/')
+  await userEvent.type(await screen.findByRole('textbox', { name: 'Mesajın' }), 'özetle https://a.example/x')
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Bağlantıyı aç' }))
+  await userEvent.type(screen.getByRole('textbox', { name: 'Mesajın' }), '{Enter}')
+  await waitFor(() => expect(server.bodies).toContainEqual({ content: 'özetle https://a.example/x', model: 'qwen3-vl:8b-instruct', web: true }))
+})
+
 test('cevap giden sorguyu ve sayfa bağlantısını gösterir', async () => {
   server.addChat('x', [
     message('u', 'user', 'dolar'),

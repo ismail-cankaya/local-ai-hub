@@ -335,6 +335,22 @@ class BackgroundNotifier extends AsyncNotifier<bool> {
   }
 }
 
+/// Paylaşımdan ya da ana ekrandan gelen, soruya dönüşmeyi bekleyen içerik.
+class Draft {
+  const Draft({this.text = '', this.files = const [], this.camera = false});
+  final String text;
+  final List<PickedFile> files;
+  final bool camera;
+}
+
+final draftProvider = NotifierProvider<DraftNotifier, Draft?>(DraftNotifier.new);
+
+class DraftNotifier extends Notifier<Draft?> {
+  @override
+  Draft? build() => null;
+  void set(Draft? draft) => state = draft;
+}
+
 /// Yeni sohbetin seçimleri ve seçili model.
 class Choices {
   const Choices({this.model = '', this.assistantId = '', this.projectId = '', this.collectionId = '', this.memoryOff = false});

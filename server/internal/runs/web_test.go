@@ -16,12 +16,37 @@ type fakeWeb struct {
 	err     error
 	off     bool
 	queries []string
+	opened  []string
 }
 
 func (f *fakeWeb) Ready(context.Context) bool { return !f.off }
 func (f *fakeWeb) Lookup(_ context.Context, q string) ([]websearch.Page, error) {
 	f.queries = append(f.queries, q)
 	return f.pages, f.err
+}
+
+func (f *fakeWeb) Open(_ context.Context, links []string) []websearch.Page {
+	f.opened = append(f.opened, links...)
+	return f.pages
+}
+
+func TestLinksAreOpenedWithoutSearching(t *testing.T) {
+	web := &fakeWeb{pages: twoPages[:1], off: true} // bağlantı açmak için arama sağlayıcısı gerekmez
+	m, s, e, chat := webSetup(t, web)
+	link := "https://www.banka.example/kur"
+	turn := sendWeb(t, m, chat, "Özetle: ("+link+"), "+link+" ve http://b.example/x.")
+	waitStatus(t, s, turn.RunID, store.StatusComplete)
+	if len(web.queries) != 0 || strings.Join(web.opened, " ") != link+" http://b.example/x" {
+		t.Fatalf("aranan %v, açılan %v", web.queries, web.opened)
+	}
+	path, _ := s.ActivePath(ctx, store.LocalUserID, chat)
+	if path[1].SearchQuery != link+" http://b.example/x" || len(path[1].Sources) != 1 || !strings.Contains(lastText(e.asked[0]), "Dolar 41 lira") {
+		t.Fatalf("%+v", path[1])
+	}
+	waitStatus(t, s, send(t, m, chat, "işaretsiz "+link).RunID, store.StatusComplete)
+	if len(web.opened) != 2 {
+		t.Fatal("işaret yokken bağlantı açılmamalı")
+	}
 }
 
 func webSetup(t *testing.T, web *fakeWeb) (*Manager, *store.Store, *replyEngine, string) {

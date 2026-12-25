@@ -142,7 +142,21 @@ func (x *Searcher) Lookup(ctx context.Context, query string) ([]Page, error) {
 	if err != nil {
 		return nil, err
 	}
-	results = results[:min(len(results), maxResults)]
+	return x.openAll(ctx, results[:min(len(results), maxResults)]), nil
+}
+
+// Open verilen sayfaları açar; okunamayanlar atlanır.
+func (x *Searcher) Open(ctx context.Context, links []string) []Page {
+	ctx, cancel := context.WithTimeout(ctx, 2*timeout)
+	defer cancel()
+	results := make([]Result, len(links))
+	for i, l := range links {
+		results[i].URL = l
+	}
+	return x.openAll(ctx, results)
+}
+
+func (x *Searcher) openAll(ctx context.Context, results []Result) (out []Page) {
 	pages := make([]Page, len(results))
 	var wg sync.WaitGroup
 	for i, r := range results {
@@ -158,13 +172,12 @@ func (x *Searcher) Lookup(ctx context.Context, query string) ([]Page, error) {
 		})
 	}
 	wg.Wait()
-	var out []Page
 	for _, page := range pages {
 		if page.Text != "" && len(out) < maxPages {
 			out = append(out, page)
 		}
 	}
-	return out, nil
+	return out
 }
 
 var client = &http.Client{Timeout: timeout}

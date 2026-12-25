@@ -23,11 +23,40 @@ class Composer extends ConsumerStatefulWidget {
 class _ComposerState extends ConsumerState<Composer> {
   final _text = TextEditingController();
   final _added = <Attachment>[];
-  bool _busy = false, _web = false;
+  final _focus = FocusNode();
+  bool _busy = false, _web = false, _shared = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.chatId == null) ref.listenManual(draftProvider, fireImmediately: true, (_, draft) => draft == null ? null : Future.microtask(() => _take(draft)));
+  }
+
+  static final _link = RegExp(r'https?://\S');
+
+  /// Paylaşılan içeriği soruya hazırlar.
+  Future<void> _take(Draft draft) async {
+    if (!mounted) return;
+    ref.read(draftProvider.notifier).set(null);
+    setState(() {
+      _text.text = draft.text;
+      _shared = draft.text.isNotEmpty || draft.files.isNotEmpty;
+      _web = _link.hasMatch(draft.text);
+    });
+    if (draft.camera) return _add(ref.read(deviceProvider).takePhoto);
+    if (draft.files.isNotEmpty) await _add(() async => draft.files);
+    if (!_shared) _focus.requestFocus();
+  }
+
+  Future<void> _quick(String prompt) async {
+    _text.text = _text.text.trim().isEmpty ? prompt : '$prompt\n\n${_text.text.trim()}';
+    await _send();
+  }
 
   @override
   void dispose() {
     _text.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -48,6 +77,8 @@ class _ComposerState extends ConsumerState<Composer> {
     if (mounted) setState(() => _busy = false);
   }
 
+  bool get _canUseWeb => ref.read(libraryProvider).canSearch || _link.hasMatch(_text.text);
+
   Future<void> _send() async {
     final text = _text.text.trim();
     if (text.isEmpty || _busy) return;
@@ -66,7 +97,7 @@ class _ComposerState extends ConsumerState<Composer> {
           for (final a in _added)
             if (!a.isImage) a.id,
         ],
-        web: _web,
+        web: _web && _canUseWeb,
       );
       if (widget.chatId == null) {
         opened.open(id);
@@ -81,7 +112,7 @@ class _ComposerState extends ConsumerState<Composer> {
       if (!sent) return;
       _text.clear();
       _added.clear();
-      _web = false;
+      _web = _shared = false;
     });
   }
 
@@ -135,8 +166,17 @@ class _ComposerState extends ConsumerState<Composer> {
                     ),
                 ],
               ),
+            if (_shared)
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final key in const ['quick.summary', 'quick.explain', 'quick.translate'])
+                    ActionChip(label: Text(t(key)), onPressed: _busy || model.isEmpty ? null : () => unawaited(_quick(t('$key.prompt')))),
+                ],
+              ),
             TextField(
               controller: _text,
+              focusNode: _focus,
               minLines: 1,
               maxLines: 6,
               textCapitalization: TextCapitalization.sentences,
@@ -152,7 +192,7 @@ class _ComposerState extends ConsumerState<Composer> {
                     child: Row(
                       spacing: 8,
                       children: [
-                        if (library.canSearch) FilterChip(label: Text(t('web.ask')), selected: _web, onSelected: (v) => setState(() => _web = v)),
+                        if (_canUseWeb) FilterChip(label: Text(t(_link.hasMatch(_text.text) ? 'web.link' : 'web.ask')), selected: _web, onSelected: (v) => setState(() => _web = v)),
                         _Choice(
                           label: t('composer.model'),
                           value: model.isEmpty ? t('composer.noModel') : model,

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
+import '../device.dart';
 import '../models.dart';
 import '../state.dart';
 import '../strings.dart';
@@ -46,10 +47,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   late final void Function() _forgetIncoming;
 
   Future<void> _arrived() async {
-    final chat = (await ref.read(deviceProvider).incoming())?['chat'];
-    if (!mounted || chat is! String) return;
+    final request = await ref.read(deviceProvider).incoming();
+    if (!mounted || request == null) return;
     Navigator.of(context).popUntil((route) => route.isFirst);
-    ref.read(openChatProvider.notifier).open(chat);
+    ref.read(openChatProvider.notifier).open(request['chat'] as String?);
+    if (request['chat'] == null) {
+      ref.read(draftProvider.notifier).set(Draft(text: request['text'] as String? ?? '', files: Device.filesOf(request['files']), camera: request['camera'] == true));
+    }
   }
 
   @override

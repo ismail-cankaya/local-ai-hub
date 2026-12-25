@@ -84,7 +84,7 @@ func (m *Manager) Send(ctx context.Context, userID, chatID, content, model strin
 }
 
 func (m *Manager) SendWith(ctx context.Context, userID, chatID, content, model string, with store.Attachments) (store.Turn, error) {
-	if with.Web && (m.opts.Web == nil || !m.opts.Web.Ready(ctx)) {
+	if with.Web && (m.opts.Web == nil || len(links(content)) == 0 && !m.opts.Web.Ready(ctx)) {
 		return store.Turn{}, websearch.ErrOff
 	}
 	return m.ask(ctx, userID, chatID, content, model, len(with.Images) > 0, func(content, model string) (store.Turn, error) {

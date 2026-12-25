@@ -205,6 +205,53 @@ void main() {
     await closeApp(tester);
   });
 
+  testWidgets('paylaşılan bağlantı tek dokunuşla sorulur', (tester) async {
+    device.waiting = {'text': 'Haber https://a.example/x', 'files': <Object?>[]};
+    await openApp(tester, server, device);
+    expect(find.text('Bağlantıyı aç'), findsOneWidget);
+    await tester.tap(find.text('Özetle'));
+    await settle(tester);
+    expect(server.bodies.last, {'content': 'Bunu kısaca özetle.\n\nHaber https://a.example/x', 'model': 'qwen2.5:7b', 'web': true});
+    await closeApp(tester);
+  });
+
+  testWidgets('paylaşılan dosya açık sohbete değil yeni soruya eklenir', (tester) async {
+    server.addChat('x', [message('u', 'user', 'soru'), message('a', 'assistant', 'cevap')]);
+    device.waiting = {'chat': 'x'};
+    await openApp(tester, server, device);
+    device.arrive({
+      'text': '',
+      'files': [
+        {
+          'name': 'not.txt',
+          'type': 'text/plain',
+          'bytes': Uint8List.fromList([97]),
+        },
+      ],
+    });
+    await settle(tester);
+    expect(find.text('Yeni sohbet'), findsOneWidget);
+    await tester.tap(find.text('Türkçeye çevir'));
+    await settle(tester);
+    expect(server.bodies.last, {
+      'content': 'Bunu Türkçeye çevir.',
+      'model': 'qwen2.5:7b',
+      'files': ['dosya1'],
+    });
+    await closeApp(tester);
+  });
+
+  testWidgets('kısayol kamerayı açar, fotoğraf eklenir', (tester) async {
+    device
+      ..files = [
+        PickedFile('not.txt', 'text/plain', Uint8List.fromList([97])),
+      ]
+      ..waiting = {'camera': true};
+    await openApp(tester, server, device);
+    expect(find.text('not.txt'), findsOneWidget);
+    await closeApp(tester);
+  });
+
   test('kaynak numaraları kod dışında bağlantı olur', () {
     expect(linkCitations('a [1] `x[1]` [1, 2] [9]', 2), 'a [[1]](source:1) `x[1]` [[1]](source:1)[[2]](source:2) [9]');
   });

@@ -108,9 +108,9 @@ function Answer({ message: m, onRegenerate, onBranch, onOpen }: { message: Messa
   const [source, setSource] = useState<number | null>(null)
   return (
     <article className="answer" aria-busy={m.status === 'running'}>
-      {m.content ? <Markdown text={m.content} sources={m.sources?.length} onSource={setSource} onOpen={m.status === 'running' ? undefined : onOpen} /> : m.status === 'running' && (m.reading?.total ? <p className="waiting" role="status">{t('answer.reading', { at: String(m.reading.done + 1), total: String(m.reading.total) })}</p> : m.searchQuery ? <p className="waiting" role="status">{t('web.running', { query: m.searchQuery })}</p> : m.queued ? <p className="waiting" role="status">{t('answer.queued')}</p> : <Waiting />)}
+      {m.content ? <Markdown text={m.content} sources={m.sources?.length} onSource={setSource} onOpen={m.status === 'running' ? undefined : onOpen} /> : m.status === 'running' && (m.reading?.total ? <p className="waiting" role="status">{t('answer.reading', { at: String(m.reading.done + 1), total: String(m.reading.total) })}</p> : m.searchQuery ? <p className="waiting" role="status">{t(m.searchQuery.startsWith('http') ? 'web.opening' : 'web.running', { query: m.searchQuery })}</p> : m.queued ? <p className="waiting" role="status">{t('answer.queued')}</p> : <Waiting />)}
       {text && <p className={m.status === 'failed' ? 'note failed' : 'note'}>{text}</p>}
-      {m.searchQuery && m.status !== 'running' && <p className="note">{t('web.sent', { query: m.searchQuery })}</p>}
+      {m.searchQuery && m.status !== 'running' && <p className="note">{t(m.searchQuery.startsWith('http') ? 'web.opened' : 'web.sent', { query: m.searchQuery })}</p>}
       <Sources message={m} open={source} onToggle={setSource} />
       {m.status !== 'running' && (
         <footer>
