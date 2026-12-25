@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"time"
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/artifacts"
@@ -37,9 +38,20 @@ func (s *server) listChats(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"chats": chats})
 }
 
+var clientID = regexp.MustCompile(`^[A-Z2-7]{26}$`)
+
+// goodID istemcinin önerdiği kimliği denetler; boşsa kimliği servis üretir.
+func goodID(w http.ResponseWriter, id string) bool {
+	if id == "" || clientID.MatchString(id) {
+		return true
+	}
+	writeError(w, http.StatusBadRequest, "bad_request")
+	return false
+}
+
 func (s *server) createChat(w http.ResponseWriter, r *http.Request) {
 	var in store.NewChat
-	if !readJSON(w, r, &in) || !requireModel(w, in.Model) {
+	if !readJSON(w, r, &in) || !requireModel(w, in.Model) || !goodID(w, in.ID) {
 		return
 	}
 	chat, err := s.Store.CreateChatWith(r.Context(), store.LocalUserID, in)
@@ -67,11 +79,11 @@ func (s *server) getChat(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) sendMessage(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Content, Model, EditOf string
-		Images, Files          []string
-		Web, Notify            bool
+		ID, Content, Model, EditOf string
+		Images, Files              []string
+		Web, Notify                bool
 	}
-	if !readJSON(w, r, &in) || !requireModel(w, in.Model) {
+	if !readJSON(w, r, &in) || !requireModel(w, in.Model) || !goodID(w, in.ID) {
 		return
 	}
 	if len(in.Images) > maxImages {
@@ -87,7 +99,11 @@ func (s *server) sendMessage(w http.ResponseWriter, r *http.Request) {
 	if id := r.PathValue("id"); in.EditOf != "" {
 		turn, err = s.Runs.Edit(r.Context(), store.LocalUserID, id, in.EditOf, in.Content, in.Model)
 	} else {
-		turn, err = s.Runs.SendWith(r.Context(), store.LocalUserID, id, in.Content, in.Model, store.Attachments{Images: in.Images, Files: in.Files, Web: in.Web, Notify: in.Notify})
+		turn, err = s.Runs.SendWith(r.Context(), store.LocalUserID, id, in.Content, in.Model, store.Attachments{ID: in.ID, Images: in.Images, Files: in.Files, Web: in.Web, Notify: in.Notify})
+	}
+	if errors.Is(err, store.ErrDuplicate) {
+		writeJSON(w, http.StatusOK, map[string]any{"duplicate": true})
+		return
 	}
 	if err != nil {
 		fail(w, err)

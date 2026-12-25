@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models.dart';
+import '../outbox.dart';
 import '../state.dart';
 import '../strings.dart';
 import 'chat_list.dart';
@@ -69,7 +70,8 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
   @override
   Widget build(BuildContext context) {
     final conversation = ref.watch(conversationProvider(widget.chatId));
-    final messages = conversation.messages;
+    final queued = ref.watch(outboxProvider).where((o) => o.chatId == widget.chatId).toList();
+    final messages = conversation.messages ?? (queued.isEmpty ? null : const <Message>[]);
     if (messages == null) {
       return Center(
         child: Padding(padding: const EdgeInsets.all(24), child: Text(conversation.error == null ? t('chat.loading') : errorText(conversation.error!))),
@@ -84,8 +86,41 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
       child: ListView.builder(
         controller: _scroll,
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-        itemCount: messages.length,
-        itemBuilder: (_, i) => MessageView(key: ValueKey(messages[i].id), message: messages[i], chatId: widget.chatId, busy: conversation.runId != null, last: i == messages.length - 1),
+        itemCount: messages.length + queued.length,
+        itemBuilder: (_, i) => i >= messages.length
+            ? QueuedView(queued[i - messages.length])
+            : MessageView(key: ValueKey(messages[i].id), message: messages[i], chatId: widget.chatId, busy: conversation.runId != null, last: i == messages.length - 1),
+      ),
+    );
+  }
+}
+
+/// Gönderilmeyi bekleyen soru.
+class QueuedView extends ConsumerWidget {
+  const QueuedView(this.question, {super.key});
+  final Outgoing question;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context), error = question.error;
+    final outbox = ref.read(outboxProvider.notifier);
+    return Padding(
+      padding: const EdgeInsets.only(top: 20, bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SelectableText(
+            question.text,
+            style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant, fontWeight: FontWeight.w700),
+          ),
+          Text(error == null ? t('outbox.waiting') : errorText(error), style: TextStyle(color: error == null ? theme.colorScheme.onSurfaceVariant : theme.colorScheme.error)),
+          Row(
+            children: [
+              TextButton(onPressed: () => unawaited(outbox.remove(question.id)), child: Text(t('outbox.remove'))),
+              if (error != null) TextButton(onPressed: () => unawaited(outbox.retry(question.id)), child: Text(t('outbox.retry'))),
+            ],
+          ),
+        ],
       ),
     );
   }

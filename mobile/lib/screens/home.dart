@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import '../device.dart';
 import '../models.dart';
+import '../outbox.dart';
 import '../state.dart';
 import '../strings.dart';
 import 'chat_list.dart';
@@ -67,6 +68,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       live.start();
       unawaited(_arrived());
     });
+    ref.listenManual(outboxProvider, (_, _) {}); // sıra, sohbete girilmese de gönderilir
     ref.listenManual(backgroundProvider, (_, _) {}); // denetim uygulama açılınca kurulur
   }
 
@@ -91,7 +93,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(chat?.title ?? t(chatId == null ? 'chat.new' : 'chat.loading')),
+          title: Text(chat?.title ?? t(chatId == null || ref.watch(outboxProvider).any((o) => o.chatId == chatId) ? 'chat.new' : 'chat.loading')),
           leading: Builder(
             builder: (context) => IconButton(tooltip: t('common.menu'), icon: const Icon(Icons.menu), onPressed: Scaffold.of(context).openDrawer),
           ),

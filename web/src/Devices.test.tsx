@@ -49,7 +49,7 @@ test('eşleşmemiş telefon yalnızca kod ekranını görür', async () => {
   render(<App />)
   const code = (await screen.findByRole('textbox', { name: 'Eşleşme kodu' })) as HTMLInputElement
   expect(code.value).toBe('123456')
-  expect(location.hash).toBe('')
+  await waitFor(() => expect(location.hash).toBe('')) // kod çizimden sonra adresten silinir
   expect(screen.queryByRole('navigation')).toBeNull()
   server.nextError = { status: 403, code: 'bad_code' }
   await userEvent.click(screen.getByRole('button', { name: 'Eşleştir' }))

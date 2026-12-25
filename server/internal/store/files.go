@@ -24,6 +24,7 @@ type FilePart struct {
 
 // Attachments mesaja eklenen görsel ve dosyaların kimlikleridir.
 type Attachments struct {
+	ID            string // istemcinin ürettiği mesaj kimliği; aynısı ikinci kez kaydedilmez
 	Images, Files []string
 	Web           bool // cevaptan önce internette aranır
 	Notify        bool // cevap kısa sürse de bildirim bırakır; kaydedilmez

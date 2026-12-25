@@ -7,8 +7,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
 import 'api.dart';
+import 'cache.dart';
 import 'device.dart';
 import 'models.dart';
+import 'outbox.dart';
 
 final deviceProvider = Provider((_) => Device());
 final httpProvider = Provider<http.Client>((ref) {
@@ -41,8 +43,8 @@ class ConnectionNotifier extends AsyncNotifier<Connection?> {
 
   /// Eşleşme kalkınca telefonda hiçbir şey kalmaz.
   Future<void> forget() async {
+    state = const AsyncData(null); // önce: yoldaki cevaplar silinen kasaya yazılmasın
     await ref.read(deviceProvider).wipe();
-    state = const AsyncData(null);
   }
 }
 
@@ -53,38 +55,80 @@ final apiProvider = Provider<Api>((ref) {
   return Api(connection, ref.watch(httpProvider), onUnpaired: () => unawaited(ref.read(connectionProvider.notifier).forget()));
 });
 
+final cacheProvider = Provider<Cache>((ref) {
+  final connection = ref.watch(connectionProvider).value;
+  return Cache(ref.read(deviceProvider), () => connection != null && ref.mounted && identical(ref.read(connectionProvider).value, connection));
+});
+
 final libraryProvider = NotifierProvider<LibraryNotifier, Library>(LibraryNotifier.new);
 
 class LibraryNotifier extends Notifier<Library> {
   @override
   Library build() {
     ref.watch(apiProvider);
+    _fresh = false;
+    Future.microtask(_openSaved);
     return Library();
   }
 
-  Future<void> refresh() async {
-    final api = ref.read(apiProvider);
-    String? engineError;
-    final models = api.get('/models').then(chatModelsOf).onError<ApiException>((e, _) {
-      engineError = e.code;
-      return const [];
-    });
-    final results = await Future.wait([
-      for (final path in ['/chats', '/folders', '/projects', '/assistants', '/collections', '/memories', '/web-search']) api.get(path),
-    ]);
-    final names = await models;
+  static const _paths = ['/chats', '/folders', '/projects', '/assistants', '/collections', '/memories', '/web-search'];
+  bool _fresh = false, _syncing = false;
+  int _asked = 0, _shown = 0;
+
+  Library _library(List<Json> r, List<String> models, String? engineError) => Library(
+    chats: chatsOf(r[0]),
+    folders: namedOf(r[1], 'folders'),
+    projects: namedOf(r[2], 'projects'),
+    assistants: namedOf(r[3], 'assistants'),
+    collections: namedOf(r[4], 'collections'),
+    memories: memoriesOf(r[5]),
+    canSearch: r[6]['ready'] == true,
+    models: models,
+    engineError: engineError,
+  );
+
+  /// Bağlantı kurulana dek son görülen liste.
+  Future<void> _openSaved() async {
     if (!ref.mounted) return;
-    state = Library(
-      chats: chatsOf(results[0]),
-      folders: namedOf(results[1], 'folders'),
-      projects: namedOf(results[2], 'projects'),
-      assistants: namedOf(results[3], 'assistants'),
-      collections: namedOf(results[4], 'collections'),
-      memories: memoriesOf(results[5]),
-      canSearch: results[6]['ready'] == true,
-      models: names,
-      engineError: engineError,
-    );
+    final cache = ref.read(cacheProvider);
+    final saved = await Future.wait([
+      for (final path in [..._paths, '/models']) cache.read(path),
+    ]);
+    if (!ref.mounted || _fresh || saved.first == null) return;
+    state = _library([for (final j in saved.take(_paths.length)) j ?? const {}], chatModelsOf(saved.last ?? const {}), null);
+  }
+
+  Future<void> refresh() async {
+    final api = ref.read(apiProvider), cache = ref.read(cacheProvider);
+    final turn = ++_asked;
+    String? engineError;
+    final models = api.get('/models').then<Json?>((j) => j).onError<ApiException>((e, _) {
+      engineError = e.code;
+      return null;
+    });
+    final replies = await Future.wait([for (final path in _paths) api.get(path)]);
+    final reply = await models;
+    if (!ref.mounted || turn < _shown) return; // daha yeni bir istek önce döndü
+    _shown = turn;
+    _fresh = true;
+    state = _library(replies, chatModelsOf(reply ?? const {}), engineError);
+    for (final (i, path) in _paths.indexed) {
+      unawaited(cache.write(path, replies[i]));
+    }
+    if (reply != null) unawaited(cache.write('/models', reply));
+    unawaited(_sync(cache, api));
+  }
+
+  Future<void> _sync(Cache cache, Api api) async {
+    if (_syncing) return;
+    _syncing = true;
+    try {
+      await cache.sync(api, state.chats);
+    } on ApiException {
+      // Kopya bir sonraki yenilemede tamamlanır.
+    } finally {
+      _syncing = false;
+    }
   }
 }
 
@@ -214,15 +258,25 @@ class ConversationNotifier extends Notifier<Conversation> {
       if (now.$1 == chatId) unawaited(reload());
     });
     ref.onDispose(_unfollow);
-    Future.microtask(reload);
+    Future.microtask(_openSaved);
     return const Conversation();
+  }
+
+  Future<void> _openSaved() async {
+    if (!ref.mounted) return;
+    final saved = await ref.read(cacheProvider).read('/chats/$chatId');
+    if (!ref.mounted) return;
+    if (saved != null && state.messages == null) state = Conversation(messages: messagesOf(saved));
+    await reload();
   }
 
   Future<void> reload() async {
     if (!ref.mounted) return;
     try {
-      final messages = messagesOf(await ref.read(apiProvider).get('/chats/$chatId'));
+      final reply = await ref.read(apiProvider).get('/chats/$chatId');
       if (!ref.mounted) return;
+      final messages = messagesOf(reply);
+      if (!(messages.lastOrNull?.running ?? false)) unawaited(ref.read(cacheProvider).write('/chats/$chatId', reply));
       final last = messages.lastOrNull, old = state.messages?.lastOrNull;
       // Akan cevabın elimizdeki metni kayıttakinden yenidir.
       if (last != null && old != null && last.running && last.id == old.id && old.content.length > last.content.length) last.content = old.content;
@@ -387,9 +441,10 @@ class ChoicesNotifier extends Notifier<Choices> {
   String modelFor(Library library) => library.models.contains(state.model) ? state.model : library.models.firstOrNull ?? '';
 }
 
-/// Soruyu gönderir; sohbet yoksa seçimlerle açar. Sohbetin kimliğini döner.
+/// Soruyu gönderir; sohbet yoksa seçimlerle açar. Bağlantı yoksa sıraya koyar. Sohbetin kimliğini döner.
 Future<String> sendQuestion(WidgetRef ref, String? chatId, String text, {List<String> images = const [], List<String> files = const [], bool web = false, String? editOf}) async {
-  final api = ref.read(apiProvider), library = ref.read(libraryProvider), choices = ref.read(choicesProvider);
+  final api = ref.read(apiProvider), library = ref.read(libraryProvider), choices = ref.read(choicesProvider), outbox = ref.read(outboxProvider.notifier);
+  final online = ref.read(liveProvider), behind = ref.read(outboxProvider).any((o) => o.chatId == chatId);
   var model = ref.read(choicesProvider.notifier).modelFor(library);
   if (chatId == null) {
     String modelOf(List<Named> list, String id) => list.where((x) => x.id == id && library.models.contains(x.model)).firstOrNull?.model ?? '';
@@ -397,17 +452,31 @@ Future<String> sendQuestion(WidgetRef ref, String? chatId, String text, {List<St
       if (own.isNotEmpty) model = own;
     }
   }
-  final id =
-      chatId ??
-      ((await api.post('/chats', {
-                'model': model,
-                if (choices.assistantId.isNotEmpty) 'assistantId': choices.assistantId,
-                if (choices.projectId.isNotEmpty) 'projectId': choices.projectId,
-                if (choices.collectionId.isNotEmpty) 'collectionId': choices.collectionId,
-                if (choices.memoryOff) 'memoryOff': true,
-              }))['chat']
-              as Map)['id']
-          as String;
-  await api.post('/chats/$id/messages', {'content': text, 'model': model, if (images.isNotEmpty) 'images': images, if (files.isNotEmpty) 'files': files, if (web) 'web': true, 'editOf': ?editOf});
+  final id = chatId ?? newId();
+  final question = Outgoing(
+    chatId: id,
+    create: chatId != null
+        ? null
+        : {
+            'id': id,
+            'model': model,
+            if (choices.assistantId.isNotEmpty) 'assistantId': choices.assistantId,
+            if (choices.projectId.isNotEmpty) 'projectId': choices.projectId,
+            if (choices.collectionId.isNotEmpty) 'collectionId': choices.collectionId,
+            if (choices.memoryOff) 'memoryOff': true,
+          },
+    body: {'id': newId(), 'content': text, 'model': model, if (images.isNotEmpty) 'images': images, if (files.isNotEmpty) 'files': files, if (web) 'web': true, 'editOf': ?editOf},
+  );
+  if (editOf == null && (!online || behind)) {
+    await outbox.add(question);
+    return id;
+  }
+  try {
+    await question.deliver(api);
+  } on ApiException catch (e) {
+    // İstek ulaşmış, cevabı kaybolmuş olabilir; aynı kimlikle yinelenince ikinci mesaj açılmaz.
+    if (editOf != null || !unreachable(e)) rethrow;
+    await outbox.add(question);
+  }
   return id;
 }
