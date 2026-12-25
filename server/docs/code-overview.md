@@ -20,6 +20,7 @@ Tek Go programı. API'yi ve web arayüzünü sunar, veriyi SQLite'ta tutar.
 - **Belge:** `documents` metni yer adıyla çıkarır, `runs/files.go` bağlama sığdırır ya da parça parça okutur (ADR-0015).
 - **Bilgi havuzu:** `knowledge` klasörleri dizinler ve arar, `runs/sources.go` bulunanları numaralayıp soruya ekler (ADR-0016).
 - **Proje:** `store/projects.go`; her projenin yalnızca kendine açık bir havuzu vardır (ADR-0017).
+- **Hafıza:** `runs/memory.go` komutu tanır ve öneri sorar; `store.Instructions` onaylı hatıraları isteme ekler (ADR-0018).
 - **engine, engine/ollama:** Motor arayüzü ve Ollama uygulaması (ADR-0003). Her çağrıdan önce sürüm denetlenir. `done` gelmeden biten akış hata sayılır.
 - **runs:** Üretimi yürütür (ADR-0005). Sıra önemlidir: önce sonuç kaydedilir, sonra `done` yayımlanır. `context.go` geçmişi bağlama sığdırır; parça sayısı tahminîdir ve bilerek yüksektir.
 - **Açılış sırası:** Kapı alınmadan eski üretimler `interrupted` yapılmaz, yoksa ikinci kopya çalışan servisi bozardı.

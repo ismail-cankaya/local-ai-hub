@@ -54,7 +54,9 @@ type Manager struct {
 	closed bool
 	active map[string]*live
 	wg     sync.WaitGroup
-	others int           // sohbet dışı işler (sınama)
+	others int             // sohbet dışı işler (sınama)
+	base   context.Context // sohbet dışı işler servis kapanınca bununla kesilir
+	stop   context.CancelFunc
 	gpu    chan struct{} // tek yer: aynı anda tek üretim (ADR-0008)
 }
 
@@ -68,7 +70,8 @@ type live struct {
 }
 
 func New(s *store.Store, e engine.Engine, o Options) *Manager {
-	return &Manager{store: s, engine: e, opts: o, active: map[string]*live{}, gpu: make(chan struct{}, 1)}
+	base, stop := context.WithCancel(context.Background())
+	return &Manager{store: s, engine: e, opts: o, active: map[string]*live{}, base: base, stop: stop, gpu: make(chan struct{}, 1)}
 }
 
 func (m *Manager) Send(ctx context.Context, userID, chatID, content, model string, images ...string) (store.Turn, error) {
@@ -101,6 +104,9 @@ func (m *Manager) ask(ctx context.Context, userID, chatID, content, model string
 		return store.Turn{}, ErrTooLong
 	}
 	if model, err = m.route(ctx, userID, chatID, model, withImage); err != nil {
+		return store.Turn{}, err
+	}
+	if err := m.remember(ctx, userID, chatID, content); err != nil {
 		return store.Turn{}, err
 	}
 	return m.begin(userID, chatID, func() (store.Turn, error) { return start(content, model) })
@@ -199,6 +205,9 @@ func (m *Manager) run(ctx context.Context, userID, chatID string, turn store.Tur
 	l.subs = nil
 	m.mu.Unlock()
 	l.cancel(nil)
+	if out.Status == store.StatusComplete {
+		m.suggest(m.base, userID, chatID, turn)
+	}
 }
 
 func (m *Manager) generate(ctx context.Context, userID, chatID string, turn store.Turn) (engine.Result, error) {
@@ -217,6 +226,13 @@ func (m *Manager) generate(ctx context.Context, userID, chatID string, turn stor
 	}
 	stopFlush := m.flushLoop(turn.RunID)
 	defer stopFlush()
+	remembered, err := m.memoryNote(ctx, userID, chatID, path[len(path)-1].Content)
+	if err != nil {
+		return engine.Result{}, err
+	}
+	if remembered != "" {
+		m.write(turn.RunID, remembered)
+	}
 	block, answered, err := m.gather(ctx, userID, chatID, turn, path, instructions)
 	if err != nil || answered {
 		return engine.Result{}, err
@@ -429,6 +445,7 @@ func (m *Manager) Cancel(runID string) bool {
 func (m *Manager) Shutdown() {
 	m.mu.Lock()
 	m.closed = true
+	m.stop()
 	for _, l := range m.active {
 		l.cancel(ErrClosed)
 	}

@@ -55,7 +55,7 @@ func (s *Store) ListAssistants(ctx context.Context, userID string) ([]Assistant,
 	return out, rows.Err()
 }
 
-// Instructions sohbette geçerli talimatı verir: genel, projenin, sonra asistanın kendisininki.
+// Instructions sohbette geçerli talimatı verir: hafıza, genel, projenin, sonra asistanın kendisininki.
 func (s *Store) Instructions(ctx context.Context, userID, chatID string) (string, error) {
 	general, err := s.Setting(ctx, InstructionsKey)
 	if err != nil {
@@ -64,7 +64,11 @@ func (s *Store) Instructions(ctx context.Context, userID, chatID string) (string
 	var project, own string
 	err = s.db.QueryRowContext(ctx, `SELECT coalesce((SELECT p.instructions FROM chats c JOIN projects p ON p.id = c.project_id WHERE c.id = ?1 AND c.user_id = ?2), ''),
 		coalesce((SELECT a.instructions FROM chats c JOIN assistants a ON a.id = c.assistant_id WHERE c.id = ?1 AND c.user_id = ?2), '')`, chatID, userID).Scan(&project, &own)
-	return joinTexts(general, project, own), err
+	if err != nil {
+		return "", err
+	}
+	memory, err := s.memoryText(ctx, userID, chatID)
+	return joinTexts(memory, general, project, own), err
 }
 
 // joinTexts dolu metinleri boş satırla birleştirir.

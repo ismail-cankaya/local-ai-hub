@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
-import { api, UNPAIRED, ApiError, codeOf, followRun, type Assistant, type Project, type Prompt, type Chat, type Collection, type Download, type Folder, type Health, type Message, type Model, type Resources, type Session } from './api'
+import { api, UNPAIRED, ApiError, codeOf, followRun, type Assistant, type Project, type Prompt, type Chat, type Collection, type Download, type Folder, type Health, type Memories, type Message, type Model, type Resources, type Session } from './api'
 
 const NAVIGATED = 'hub:navigate'
 
@@ -81,10 +81,11 @@ export function useChats() {
   const [chats, setChats] = useState<Chat[]>([])
   const [folders, setFolders] = useState<Folder[]>([])
   const [projects, setProjects] = useState<Project[] | null>(null)
+  const [memories, setMemories] = useState<Memories>({ memories: [], suggest: true })
   const refresh = useCallback(async () => {
-    await Promise.all([api.chats().then(setChats), api.folders().then(setFolders), api.projects().then(setProjects)]).catch(() => undefined)
+    await Promise.all([api.chats().then(setChats), api.folders().then(setFolders), api.projects().then(setProjects), api.memories().then(setMemories)]).catch(() => undefined)
   }, [])
-  return { chats, folders, projects, refresh }
+  return { chats, folders, projects, memories, setMemories, refresh }
 }
 
 /** Asistanlar, hazır istemler ve bilgi havuzları; sayfa değişince yeniden okunur. */

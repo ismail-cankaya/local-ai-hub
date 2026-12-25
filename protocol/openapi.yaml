@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: local-ai-hub API
-  version: 2.2.1
+  version: 2.3.1
   description: |
     Yalnızca 127.0.0.1 üzerinde sunulur. Gövdeli istekler application/json olmalıdır.
     Uzak cihaz eşleşmeden yalnızca /session ve /pairing/claim uçlarına ulaşır, ötekiler 401 döner.
@@ -217,6 +217,14 @@ paths:
   /projects/{id}:
     parameters: [{ $ref: '#/components/parameters/Id' }]
     delete: { summary: Projeyi ve dizinini siler; sohbetleri kalır, responses: { '200': { description: ok } } }
+  /memories:
+    get: { summary: Hatıralar ve öneri ayarı, responses: { '200': { description: "memories, suggest" } } }
+    post: { summary: "Hatıra ekler ya da (id doluysa) değiştirir; gövde {id, text}. Öneriyi kaydetmek onaylar", responses: { '200': { description: memories } } }
+  /memories/settings:
+    post: { summary: "Önerileri açar ya da kapatır; gövde {suggest}", responses: { '200': { description: memories } } }
+  /memories/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    delete: { summary: Hatırayı siler, responses: { '200': { description: memories } } }
   /evals:
     get:
       summary: Son deneme ve modellerin son sınama puanları

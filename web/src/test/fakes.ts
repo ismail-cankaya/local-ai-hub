@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { Assistant, Collection, FileInfo, Item, Project, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session } from '../api'
+import type { Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session } from '../api'
 
 export class FakeEventSource extends EventTarget {
   static all: FakeEventSource[] = []
@@ -39,6 +39,7 @@ export class FakeServer {
   files: FileInfo[] = []
   collections: Collection[] = []
   projects: Project[] = []
+  memories: Memory[] = []
   items: Item[] = []
   assistants: Assistant[] = []
   prompts: Prompt[] = []
@@ -170,6 +171,9 @@ export class FakeServer {
       this.session = { local: false, paired: true }
       return [200, { ok: true }]
     }
+    if (path === '/memories' && method === 'POST') this.memories = [{ id: body.id ?? 'm9', text: body.text ?? '', suggested: false, createdAt: 1 }, ...this.memories.filter((m) => m.id !== body.id)]
+    if (path.startsWith('/memories/') && method === 'DELETE') this.memories = this.memories.filter((m) => !path.endsWith(m.id))
+    if (path.startsWith('/memories')) return [200, { memories: this.memories, suggest: true }]
     if (path === '/projects' && method === 'POST') {
       const p = { id: 'p9', collectionId: 'k9', name: '', instructions: '', model: '', ...body } as Project
       this.projects = [...this.projects.filter((x) => x.id !== p.id), p]
