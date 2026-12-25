@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"image/jpeg"
 	"net/http"
@@ -26,7 +27,7 @@ type pictureItem struct {
 
 func (s *server) listPictures(w http.ResponseWriter, r *http.Request) {
 	before, _ := strconv.ParseInt(r.URL.Query().Get("before"), 10, 64)
-	list, err := s.Store.Pictures(r.Context(), store.LocalUserID, before, picturesPerPage+1)
+	list, err := s.Store.Pictures(r.Context(), userOf(r).ID, before, picturesPerPage+1)
 	if err != nil {
 		fail(w, err)
 		return
@@ -45,34 +46,44 @@ func (s *server) startPicture(w http.ResponseWriter, r *http.Request) {
 	if !readJSONUpTo(w, r, &in, maxImageBytes) { // seçim PNG'si de gelir
 		return
 	}
-	p, err := s.Paint.Start(r.Context(), store.LocalUserID, in)
+	if err := s.Store.Allow(r.Context(), userOf(r).ID, in.Model); err != nil && !errors.Is(err, store.ErrModel) { // model izni sohbet modelleri içindir
+		fail(w, err)
+		return
+	}
+	p, err := s.Paint.Start(r.Context(), userOf(r).ID, in)
 	if err != nil {
 		fail(w, err)
 		return
 	}
+	s.count(r)
 	writeJSON(w, http.StatusAccepted, map[string]any{"picture": p})
 }
 
 func (s *server) cancelPicture(w http.ResponseWriter, r *http.Request) {
-	s.Paint.Cancel(r.PathValue("id"))
+	p, err := s.Store.Picture(r.Context(), userOf(r).ID, r.PathValue("id"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	s.Paint.Cancel(p.ID)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
 func (s *server) deletePicture(w http.ResponseWriter, r *http.Request) {
-	p, err := s.Store.Picture(r.Context(), store.LocalUserID, r.PathValue("id"))
+	p, err := s.Store.Picture(r.Context(), userOf(r).ID, r.PathValue("id"))
 	if err == nil && (p.Status == store.StatusQueued || p.Status == store.StatusRunning) {
 		writeError(w, http.StatusConflict, "picture_running")
 		return
 	}
 	if err == nil {
-		err = s.Store.DeletePicture(r.Context(), store.LocalUserID, p.ID)
+		err = s.Store.DeletePicture(r.Context(), userOf(r).ID, p.ID)
 	}
 	respond(w, err, map[string]any{"ok": true})
 }
 
 // thumbnail galeri için küçük bir JPEG verir; uzak bağlantıda özgün PNG'ler ağır kalır.
 func (s *server) thumbnail(w http.ResponseWriter, r *http.Request) {
-	_, data, err := s.Store.ReadImage(r.Context(), store.LocalUserID, r.PathValue("id"))
+	_, data, err := s.Store.ReadImage(r.Context(), userOf(r).ID, r.PathValue("id"))
 	if err != nil {
 		fail(w, err)
 		return

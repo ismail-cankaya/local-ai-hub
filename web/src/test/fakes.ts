@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { Artifact, Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session, Speech, Voice, Helpers, WebSearch, Picture, Model, Job, Schedule, WorkspaceEnv, WorkspaceState, Connection, ToolCall, ToolInfo } from '../api'
+import type { Artifact, Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Person, Share, Download, Evals, Message, Remote, Resources, Session, Speech, Voice, Helpers, WebSearch, Picture, Model, Job, Schedule, WorkspaceEnv, WorkspaceState, Connection, ToolCall, ToolInfo } from '../api'
 
 export class FakeEventSource extends EventTarget {
   static all: FakeEventSource[] = []
@@ -34,6 +34,8 @@ export class FakeServer {
   }
   session: Session = { local: true, paired: true }
   devices: Device[] = []
+  people: Person[] = [{ id: 'local', name: 'Yerel kullanıcı', role: 'owner', models: [], dailyLimit: 0, expiresAt: 0, usedToday: 0 }]
+  shares: Share[] = []
   trash: Chat[] = []
   folders: Folder[] = []
   files: FileInfo[] = []
@@ -161,6 +163,21 @@ export class FakeServer {
       if (method === 'POST') this.remote = { ...this.remote, host: body.host ?? '' }
       return [200, this.remote]
     }
+    if (path === '/users') {
+      if (method === 'POST') this.people = [...this.people.filter((p) => p.id !== body.id), { ...(body as unknown as Person), id: body.id ?? 'u9', expiresAt: 0, usedToday: 0 }]
+      return [200, { users: this.people }]
+    }
+    if (path.startsWith('/users/')) {
+      if (method === 'DELETE') this.people = this.people.filter((p) => !path.endsWith(p.id))
+      return [200, { users: this.people }]
+    }
+    if (path === '/shares') return [200, { shares: this.shares }]
+    if (path.startsWith('/shares/')) return (this.shares = []), [200, { ok: true }]
+    if (path.endsWith('/share')) {
+      this.shares = [{ id: 's1', chatId: path.split('/')[2]!, title: 'x', createdAt: Date.now(), expiresAt: Date.now() + 86_400_000 }]
+      return [200, { path: '/shared/ABC', url: 'https://pc.tail1.ts.net/shared/ABC' }]
+    }
+    if (path === '/shared/ABC') return this.shares.length ? [200, { title: 'Gezi', createdAt: Date.now(), expiresAt: Date.now(), messages: [{ role: 'user', content: 'soru?' }, { role: 'assistant', content: '**cevap**' }] }] : [404, { error: { code: 'not_found' } }]
     if (path === '/pairing') return [200, { code: '123456', expiresAt: Date.now() + 300_000, url: 'https://pc.tail1.ts.net/pair#123456', qr: { size: 1, path: 'M0 0h1v1h-1z' } }]
     if (path === '/system/resources') return [200, this.resources]
     if (path === '/system/release-gpu') {

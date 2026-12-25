@@ -115,6 +115,15 @@ void main() {
     await closeApp(tester);
   });
 
+  testWidgets('misafir sohbet eder, web ve araç görmez', (tester) async {
+    server.guest = true;
+    await openApp(tester, server, device);
+    await ask(tester, 'https://ornek.example nedir');
+    expect(server.bodies.last, {'content': 'https://ornek.example nedir', 'model': 'qwen2.5:7b'});
+    expect(find.widgetWithText(FilterChip, 'Araçlar'), findsNothing);
+    await closeApp(tester);
+  });
+
   testWidgets('başka cihazdaki değişiklik görünür', (tester) async {
     server.addChat('x', [message('u', 'user', 'soru'), message('a', 'assistant', 'cevap')]);
     await openApp(tester, server, device);

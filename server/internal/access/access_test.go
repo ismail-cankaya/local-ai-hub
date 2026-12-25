@@ -34,7 +34,7 @@ func wrong(code string) string {
 
 func TestPairedDeviceIsRecognisedUntilRevoked(t *testing.T) {
 	a, _ := setup(t)
-	code, _ := a.NewCode()
+	code, _ := a.NewCode(store.LocalUserID)
 	token, err := a.Claim(ctx, code, "Telefon")
 	if err != nil {
 		t.Fatal(err)
@@ -64,7 +64,7 @@ func TestPairedDeviceIsRecognisedUntilRevoked(t *testing.T) {
 
 func TestCodeWorksOnce(t *testing.T) {
 	a, _ := setup(t)
-	code, _ := a.NewCode()
+	code, _ := a.NewCode(store.LocalUserID)
 	_, _ = a.Claim(ctx, code, "a")
 	if _, err := a.Claim(ctx, code, "b"); !errors.Is(err, ErrBadCode) {
 		t.Fatalf("%v", err)
@@ -73,7 +73,7 @@ func TestCodeWorksOnce(t *testing.T) {
 
 func TestFiveWrongCodesCloseThePairing(t *testing.T) {
 	a, _ := setup(t)
-	code, _ := a.NewCode()
+	code, _ := a.NewCode(store.LocalUserID)
 	for range 5 {
 		if _, err := a.Claim(ctx, wrong(code), "x"); !errors.Is(err, ErrBadCode) {
 			t.Fatal(err)
@@ -86,7 +86,7 @@ func TestFiveWrongCodesCloseThePairing(t *testing.T) {
 
 func TestCodeExpires(t *testing.T) {
 	a, clock := setup(t)
-	code, _ := a.NewCode()
+	code, _ := a.NewCode(store.LocalUserID)
 	*clock = clock.Add(5*time.Minute + time.Second)
 	if _, err := a.Claim(ctx, code, "x"); !errors.Is(err, ErrBadCode) {
 		t.Fatal("süresi geçen kod kabul edildi")

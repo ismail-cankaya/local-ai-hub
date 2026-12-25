@@ -4,8 +4,6 @@ import (
 	"net/http"
 	"strconv"
 	"time"
-
-	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
 )
 
 const maxNotificationWait = 50 * time.Second // telefon operatörleri sessiz bağlantıyı yaklaşık bir dakikada keser
@@ -32,8 +30,8 @@ func (s *server) notifications(w http.ResponseWriter, r *http.Request) {
 	limit := time.NewTimer(min(time.Duration(min(wait, 60))*time.Second, maxNotificationWait))
 	defer limit.Stop()
 	for {
-		running := s.Runs.Active() || s.Jobs.Active() // listeden önce: arada biten işin haberi listede olur
-		list, last, err := s.Store.NotificationsAfter(r.Context(), store.LocalUserID, after)
+		running := s.Runs.ActiveFor(userOf(r).ID) || s.Jobs.ActiveFor(userOf(r).ID) // listeden önce: arada biten işin haberi listede olur
+		list, last, err := s.Store.NotificationsAfter(r.Context(), userOf(r).ID, after)
 		if err != nil {
 			fail(w, err)
 			return

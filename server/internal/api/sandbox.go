@@ -25,7 +25,7 @@ func (s *server) sandboxFrame(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) claimJob(w http.ResponseWriter, r *http.Request) {
-	job, err := s.Sandbox.Claim(store.LocalUserID, r.PathValue("id"))
+	job, err := s.Sandbox.Claim(userOf(r).ID, r.PathValue("id"))
 	respond(w, err, map[string]any{"job": job})
 }
 
@@ -34,7 +34,7 @@ func (s *server) finishJob(w http.ResponseWriter, r *http.Request) {
 	if !readJSONUpTo(w, r, &out, maxOutcome) {
 		return
 	}
-	respond(w, s.Sandbox.Finish(store.LocalUserID, r.PathValue("id"), out), map[string]any{"ok": true})
+	respond(w, s.Sandbox.Finish(userOf(r).ID, r.PathValue("id"), out), map[string]any{"ok": true})
 }
 
 func (s *server) sandboxPackage(w http.ResponseWriter, r *http.Request) {
@@ -55,7 +55,7 @@ func (s *server) sandboxPackage(w http.ResponseWriter, r *http.Request) {
 
 // readCallFile aracın ürettiği dosyayı verir; resim olmayan her şey yalnızca indirilir.
 func (s *server) readCallFile(w http.ResponseWriter, r *http.Request) {
-	f, err := s.Store.ReadCallFile(r.Context(), store.LocalUserID, r.PathValue("id"))
+	f, err := s.Store.ReadCallFile(r.Context(), userOf(r).ID, r.PathValue("id"))
 	if err != nil {
 		fail(w, err)
 		return

@@ -87,7 +87,8 @@ class LibraryNotifier extends Notifier<Library> {
     canDictate: r[7]['ready'] == true,
     canSpeak: r[8]['ready'] == true,
     models: chatModelsOf(models),
-    toolModels: chatModelsOf(models, tools: true),
+    toolModels: r[9]['limited'] == true ? const [] : chatModelsOf(models, tools: true),
+    limited: r[9]['limited'] == true,
     toolScores: toolScoresOf(r[9]),
     engineError: engineError,
   );
@@ -111,7 +112,11 @@ class LibraryNotifier extends Notifier<Library> {
       engineError = e.code;
       return null;
     });
-    final replies = await Future.wait([for (final path in _paths) api.get(path)]);
+    final replies = await Future.wait([
+      for (final path in _paths)
+        // Misafire kapalı alan boş görünür (ADR-0035).
+        api.get(path).onError<ApiException>((e, _) => e.code == 'not_allowed' ? {'limited': true} : throw e),
+    ]);
     final reply = await models;
     if (!ref.mounted || turn < _shown) return; // daha yeni bir istek önce döndü
     _shown = turn;

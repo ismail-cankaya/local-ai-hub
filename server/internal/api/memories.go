@@ -7,12 +7,12 @@ import (
 )
 
 func (s *server) listMemories(w http.ResponseWriter, r *http.Request) {
-	list, err := s.Store.ListMemories(r.Context(), store.LocalUserID)
+	list, err := s.Store.ListMemories(r.Context(), userOf(r).ID)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	off, err := s.Store.Setting(r.Context(), store.SuggestionsOffKey)
+	off, err := s.Store.UserSetting(r.Context(), userOf(r).ID, store.SuggestionsOffKey)
 	respond(w, err, map[string]any{"memories": list, "suggest": off == ""})
 }
 
@@ -24,9 +24,9 @@ func (s *server) saveMemory(w http.ResponseWriter, r *http.Request) {
 	}
 	var err error
 	if in.ID != "" {
-		err = s.Store.UpdateMemory(r.Context(), store.LocalUserID, in.ID, in.Text)
+		err = s.Store.UpdateMemory(r.Context(), userOf(r).ID, in.ID, in.Text)
 	} else {
-		_, err = s.Store.AddMemory(r.Context(), store.LocalUserID, in.Text, false)
+		_, err = s.Store.AddMemory(r.Context(), userOf(r).ID, in.Text, false)
 	}
 	if err != nil {
 		fail(w, err)
@@ -36,7 +36,7 @@ func (s *server) saveMemory(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) deleteMemory(w http.ResponseWriter, r *http.Request) {
-	if err := s.Store.DeleteMemory(r.Context(), store.LocalUserID, r.PathValue("id")); err != nil {
+	if err := s.Store.DeleteMemory(r.Context(), userOf(r).ID, r.PathValue("id")); err != nil {
 		fail(w, err)
 		return
 	}
@@ -52,7 +52,7 @@ func (s *server) setMemorySettings(w http.ResponseWriter, r *http.Request) {
 	if in.Suggest {
 		off = ""
 	}
-	if err := s.Store.SetSetting(r.Context(), store.SuggestionsOffKey, off); err != nil {
+	if err := s.Store.SetUserSetting(r.Context(), userOf(r).ID, store.SuggestionsOffKey, off); err != nil {
 		fail(w, err)
 		return
 	}

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -10,11 +11,15 @@ import (
 	"rsc.io/qr"
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/access"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
 )
 
 func (s *server) session(w http.ResponseWriter, r *http.Request) {
 	c := callerOf(r)
-	out := map[string]any{"local": c.local, "paired": c.local || c.device != nil}
+	out := map[string]any{"local": c.local, "paired": c.local || c.device != nil, "expired": c.user.Expired()}
+	if c.user.ID != "" {
+		out["user"] = c.user
+	}
 	if c.device != nil {
 		out["device"] = c.device
 	}
@@ -27,7 +32,19 @@ func (s *server) startPairing(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "remote_off")
 		return
 	}
-	code, expires := s.Access.NewCode()
+	var in struct{ UserID string }
+	if !readJSON(w, r, &in) {
+		return
+	}
+	user, err := s.Store.User(r.Context(), cmp.Or(in.UserID, store.LocalUserID))
+	if err == nil && user.Expired() {
+		err = store.ErrExpired
+	}
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	code, expires := s.Access.NewCode(user.ID)
 	url := "https://" + host + "/pair#" + code
 	size, path, err := qrPath(url)
 	if err != nil {

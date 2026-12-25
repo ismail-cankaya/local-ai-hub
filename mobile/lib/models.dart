@@ -136,6 +136,7 @@ class Library {
     this.toolModels = const [],
     this.toolScores = const {},
     this.memories = const [],
+    this.limited = false,
     this.canSearch = false,
     this.canDictate = false,
     this.canSpeak = false,
@@ -147,6 +148,7 @@ class Library {
   final List<String> toolModels; // araç çağırabilenler
   final Map<String, (int, int)> toolScores; // araç sınamasında doğru ve toplam
   final List<Memory> memories;
+  final bool limited; // misafir: web ve araç yok
   final bool canSearch, canDictate, canSpeak;
   final String? engineError;
 }

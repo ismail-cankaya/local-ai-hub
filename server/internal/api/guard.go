@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/access"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
@@ -22,6 +23,7 @@ const (
 type caller struct {
 	local  bool
 	device *store.Device
+	user   store.User // eşleşmemişse boş
 }
 
 type callerKey struct{}
@@ -31,8 +33,10 @@ func callerOf(r *http.Request) caller {
 	return c
 }
 
+func userOf(r *http.Request) store.User { return callerOf(r).user }
+
 // guard her isteğin nereden geldiğini belirler ve izinsiz olanı durdurur (ADR-0006, ADR-0010).
-func guard(a *access.Access, next http.Handler) http.Handler {
+func guard(a *access.Access, st *store.Store, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Content-Security-Policy", csp)
@@ -71,6 +75,14 @@ func guard(a *access.Access, next http.Handler) http.Handler {
 			}
 		}
 		ctx := r.Context()
+		if c.local && st != nil {
+			var err error
+			if c.user, err = st.User(ctx, store.LocalUserID); err != nil {
+				slog.Error("kullanıcı okunamadı", "hata", err)
+				writeError(w, http.StatusInternalServerError, "internal")
+				return
+			}
+		}
 		if !c.local {
 			var token string
 			if cookie, err := r.Cookie(cookieName); err == nil {
@@ -79,16 +91,18 @@ func guard(a *access.Access, next http.Handler) http.Handler {
 			d, err := a.Authenticate(ctx, token)
 			switch {
 			case err == nil:
-				c.device = &d
+				c.device, c.user = &d, d.User
 				var release func()
 				ctx, release = a.Bind(ctx, d.ID)
 				defer release()
+				if d.User.ExpiresAt != 0 { // süre dolunca açık bağlantılar da kapanır
+					var cancel context.CancelFunc
+					ctx, cancel = context.WithDeadline(ctx, time.UnixMilli(d.User.ExpiresAt))
+					defer cancel()
+				}
 			case !errors.Is(err, access.ErrUnauthorized):
 				slog.Error("cihaz denetlenemedi", "hata", err)
 				writeError(w, http.StatusInternalServerError, "internal")
-				return
-			case r.URL.Path != "/api/v1/session" && r.URL.Path != "/api/v1/pairing/claim":
-				writeError(w, http.StatusUnauthorized, "unpaired")
 				return
 			}
 		}
@@ -96,11 +110,35 @@ func guard(a *access.Access, next http.Handler) http.Handler {
 	})
 }
 
-// localOnly ucu yalnızca bilgisayarın kendisine açar.
-func localOnly(next http.HandlerFunc) http.HandlerFunc {
+// level bir ucu kimin kullanabileceğidir. Sıfır değeri geçersizdir: düzeyi unutulan uç açılmaz.
+type level int
+
+const (
+	open   level = iota + 1 // eşleşmemiş cihaz da
+	guest                   // eşleşmiş herkes
+	member                  // misafir olmayan
+	owner                   // sahibin cihazları
+	local                   // yalnızca bilgisayarın kendisi
+)
+
+// allow ucu düzeyine göre korur (ADR-0035).
+func allow(need level, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !callerOf(r).local {
+		c := callerOf(r)
+		have := map[string]level{store.RoleGuest: guest, store.RoleMember: member, store.RoleOwner: owner}[c.user.Role]
+		switch {
+		case need == open || c.local && need != 0:
+		case c.device == nil:
+			writeError(w, http.StatusUnauthorized, "unpaired")
+			return
+		case c.user.Expired():
+			writeError(w, http.StatusForbidden, "access_expired")
+			return
+		case need == local || need == 0:
 			writeError(w, http.StatusForbidden, "local_only")
+			return
+		case have < need:
+			writeError(w, http.StatusForbidden, "not_allowed")
 			return
 		}
 		next(w, r)

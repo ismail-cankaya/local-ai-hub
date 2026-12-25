@@ -29,7 +29,7 @@ func within(w http.ResponseWriter, limit int, text string) bool {
 }
 
 func (s *server) listAssistants(w http.ResponseWriter, r *http.Request) {
-	list, err := s.Store.ListAssistants(r.Context(), store.LocalUserID)
+	list, err := s.Store.ListAssistants(r.Context(), userOf(r).ID)
 	respond(w, err, map[string]any{"assistants": list})
 }
 
@@ -38,7 +38,7 @@ func (s *server) saveAssistant(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) || !requireText(w, 60, in.Name) || !requireText(w, maxInstructions, in.Instructions) {
 		return
 	}
-	if _, err := s.Store.SaveAssistant(r.Context(), store.LocalUserID, in); err != nil {
+	if _, err := s.Store.SaveAssistant(r.Context(), userOf(r).ID, in); err != nil {
 		fail(w, err)
 		return
 	}
@@ -46,7 +46,7 @@ func (s *server) saveAssistant(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) deleteAssistant(w http.ResponseWriter, r *http.Request) {
-	if err := s.Store.DeleteAssistant(r.Context(), store.LocalUserID, r.PathValue("id")); err != nil {
+	if err := s.Store.DeleteAssistant(r.Context(), userOf(r).ID, r.PathValue("id")); err != nil {
 		fail(w, err)
 		return
 	}
@@ -54,7 +54,7 @@ func (s *server) deleteAssistant(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) getInstructions(w http.ResponseWriter, r *http.Request) {
-	text, err := s.Store.Setting(r.Context(), store.InstructionsKey)
+	text, err := s.Store.UserSetting(r.Context(), userOf(r).ID, store.InstructionsKey)
 	respond(w, err, map[string]any{"text": text})
 }
 
@@ -63,7 +63,7 @@ func (s *server) setInstructions(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) || !within(w, maxInstructions, in.Text) {
 		return
 	}
-	if err := s.Store.SetSetting(r.Context(), store.InstructionsKey, strings.TrimSpace(in.Text)); err != nil {
+	if err := s.Store.SetUserSetting(r.Context(), userOf(r).ID, store.InstructionsKey, strings.TrimSpace(in.Text)); err != nil {
 		fail(w, err)
 		return
 	}
@@ -71,7 +71,7 @@ func (s *server) setInstructions(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) listPrompts(w http.ResponseWriter, r *http.Request) {
-	list, err := s.Store.ListPrompts(r.Context(), store.LocalUserID)
+	list, err := s.Store.ListPrompts(r.Context(), userOf(r).ID)
 	respond(w, err, map[string]any{"prompts": list})
 }
 
@@ -80,7 +80,7 @@ func (s *server) savePrompt(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) || !requireText(w, 60, in.Title) || !requireText(w, maxInstructions, in.Content) {
 		return
 	}
-	if _, err := s.Store.SavePrompt(r.Context(), store.LocalUserID, in); err != nil {
+	if _, err := s.Store.SavePrompt(r.Context(), userOf(r).ID, in); err != nil {
 		fail(w, err)
 		return
 	}
@@ -88,7 +88,7 @@ func (s *server) savePrompt(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) deletePrompt(w http.ResponseWriter, r *http.Request) {
-	if err := s.Store.DeletePrompt(r.Context(), store.LocalUserID, r.PathValue("id")); err != nil {
+	if err := s.Store.DeletePrompt(r.Context(), userOf(r).ID, r.PathValue("id")); err != nil {
 		fail(w, err)
 		return
 	}

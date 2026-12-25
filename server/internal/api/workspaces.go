@@ -8,7 +8,7 @@ import (
 )
 
 func (s *server) listWorkspaces(w http.ResponseWriter, r *http.Request) {
-	list, err := s.Store.Workspaces(r.Context(), store.LocalUserID)
+	list, err := s.Store.Workspaces(r.Context(), userOf(r).ID)
 	respond(w, err, map[string]any{"workspaces": list, "env": s.WorkspaceEnv.State()})
 }
 
@@ -17,12 +17,12 @@ func (s *server) createWorkspace(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) || !requireModel(w, in.Model) {
 		return
 	}
-	x, err := s.Workspaces.Create(r.Context(), store.Workspace{UserID: store.LocalUserID, Folder: in.Folder, Title: in.Title, Setup: in.Setup, Test: in.Test}, in.Model)
+	x, err := s.Workspaces.Create(r.Context(), store.Workspace{UserID: userOf(r).ID, Folder: in.Folder, Title: in.Title, Setup: in.Setup, Test: in.Test}, in.Model)
 	respond(w, err, map[string]any{"workspace": x})
 }
 
 func (s *server) getWorkspace(w http.ResponseWriter, r *http.Request) {
-	x, err := s.Workspaces.State(r.Context(), store.LocalUserID, r.PathValue("id"))
+	x, err := s.Workspaces.State(r.Context(), userOf(r).ID, r.PathValue("id"))
 	respond(w, err, map[string]any{"workspace": x, "env": s.WorkspaceEnv.State()})
 }
 
@@ -31,7 +31,7 @@ func (s *server) setWorkspaceCommands(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	respond(w, s.Workspaces.SetCommands(r.Context(), store.LocalUserID, r.PathValue("id"), in.Setup, in.Test), done)
+	respond(w, s.Workspaces.SetCommands(r.Context(), userOf(r).ID, r.PathValue("id"), in.Setup, in.Test), done)
 }
 
 func (s *server) applyWorkspace(w http.ResponseWriter, r *http.Request) {
@@ -39,7 +39,7 @@ func (s *server) applyWorkspace(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	respond(w, s.Workspaces.Apply(r.Context(), store.LocalUserID, r.PathValue("id"), in.Files), done)
+	respond(w, s.Workspaces.Apply(r.Context(), userOf(r).ID, r.PathValue("id"), in.Files), done)
 }
 
 func (s *server) discardWorkspace(w http.ResponseWriter, r *http.Request) {
@@ -47,11 +47,11 @@ func (s *server) discardWorkspace(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	respond(w, s.Workspaces.Discard(r.Context(), store.LocalUserID, r.PathValue("id"), in.Paths), done)
+	respond(w, s.Workspaces.Discard(r.Context(), userOf(r).ID, r.PathValue("id"), in.Paths), done)
 }
 
 func (s *server) prepareWorkspace(w http.ResponseWriter, r *http.Request) {
-	respond(w, s.Workspaces.Prepare(r.Context(), store.LocalUserID, r.PathValue("id")), done)
+	respond(w, s.Workspaces.Prepare(r.Context(), userOf(r).ID, r.PathValue("id")), done)
 }
 
 func (s *server) installWorkspaceEnv(w http.ResponseWriter, r *http.Request) {

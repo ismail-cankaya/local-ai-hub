@@ -59,7 +59,7 @@ func (s *server) speakMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for {
-		text, running, err := s.answer(r.Context(), r.PathValue("id"), r.PathValue("message"))
+		text, running, err := s.answer(r.Context(), userOf(r).ID, r.PathValue("id"), r.PathValue("message"))
 		if err != nil {
 			fail(w, err)
 			return
@@ -82,8 +82,8 @@ func (s *server) speakMessage(w http.ResponseWriter, r *http.Request) {
 }
 
 // answer mesajın o andaki metnidir; süren cevapta veritabanından önce akıştan okunur.
-func (s *server) answer(ctx context.Context, chatID, messageID string) (text string, running bool, err error) {
-	path, err := s.Store.PathTo(ctx, store.LocalUserID, chatID, messageID)
+func (s *server) answer(ctx context.Context, userID, chatID, messageID string) (text string, running bool, err error) {
+	path, err := s.Store.PathTo(ctx, userID, chatID, messageID)
 	if err != nil {
 		return "", false, err
 	}

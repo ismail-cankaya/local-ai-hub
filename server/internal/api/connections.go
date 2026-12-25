@@ -8,7 +8,7 @@ import (
 )
 
 func (s *server) listConnections(w http.ResponseWriter, r *http.Request) {
-	list, err := s.Store.Connections(r.Context(), store.LocalUserID)
+	list, err := s.Store.Connections(r.Context(), userOf(r).ID)
 	s.replyConnections(w, list, err)
 }
 
@@ -25,7 +25,7 @@ func (s *server) saveConnection(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	if _, err := s.Connections.Save(r.Context(), store.LocalUserID, in); err != nil {
+	if _, err := s.Connections.Save(r.Context(), userOf(r).ID, in); err != nil {
 		fail(w, err)
 		return
 	}
@@ -33,7 +33,7 @@ func (s *server) saveConnection(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) refreshConnection(w http.ResponseWriter, r *http.Request) {
-	if _, err := s.Connections.Refresh(r.Context(), store.LocalUserID, r.PathValue("id")); err != nil {
+	if _, err := s.Connections.Refresh(r.Context(), userOf(r).ID, r.PathValue("id")); err != nil {
 		fail(w, err)
 		return
 	}
@@ -45,7 +45,7 @@ func (s *server) enableConnection(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	if err := s.Connections.SetEnabled(r.Context(), store.LocalUserID, r.PathValue("id"), in.Enabled); err != nil {
+	if err := s.Connections.SetEnabled(r.Context(), userOf(r).ID, r.PathValue("id"), in.Enabled); err != nil {
 		fail(w, err)
 		return
 	}
@@ -58,7 +58,7 @@ func (s *server) approveTool(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	if err := s.Store.ApproveTool(r.Context(), store.LocalUserID, r.PathValue("id"), in.Name, in.Fingerprint); err != nil {
+	if err := s.Store.ApproveTool(r.Context(), userOf(r).ID, r.PathValue("id"), in.Name, in.Fingerprint); err != nil {
 		fail(w, err)
 		return
 	}
@@ -66,7 +66,7 @@ func (s *server) approveTool(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) deleteConnection(w http.ResponseWriter, r *http.Request) {
-	if err := s.Connections.Delete(r.Context(), store.LocalUserID, r.PathValue("id")); err != nil {
+	if err := s.Connections.Delete(r.Context(), userOf(r).ID, r.PathValue("id")); err != nil {
 		fail(w, err)
 		return
 	}

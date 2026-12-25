@@ -11,7 +11,7 @@ import (
 const maxProjectInstructions = 2000
 
 func (s *server) listProjects(w http.ResponseWriter, r *http.Request) {
-	list, err := s.Store.ListProjects(r.Context(), store.LocalUserID)
+	list, err := s.Store.ListProjects(r.Context(), userOf(r).ID)
 	respond(w, err, map[string]any{"projects": list})
 }
 
@@ -23,7 +23,7 @@ func (s *server) saveProject(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) || !requireText(w, 60, in.Name) || !within(w, maxProjectInstructions, in.Instructions) || !s.allowFolder(w, r, in.Folder) {
 		return
 	}
-	p, err := s.Store.SaveProject(r.Context(), store.LocalUserID, in.Project, in.Folder)
+	p, err := s.Store.SaveProject(r.Context(), userOf(r).ID, in.Project, in.Folder)
 	if err == nil && in.Folder != "" {
 		s.Knowledge.Wake()
 	}
@@ -31,7 +31,7 @@ func (s *server) saveProject(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) deleteProject(w http.ResponseWriter, r *http.Request) {
-	respond(w, s.Store.DeleteProject(r.Context(), store.LocalUserID, r.PathValue("id")), done)
+	respond(w, s.Store.DeleteProject(r.Context(), userOf(r).ID, r.PathValue("id")), done)
 }
 
 // allowFolder havuza bağlanacak klasörü denetler. Telefon bilgisayardaki rastgele bir klasörü okutamaz.

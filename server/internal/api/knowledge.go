@@ -10,7 +10,7 @@ import (
 )
 
 func (s *server) listCollections(w http.ResponseWriter, r *http.Request) {
-	list, err := s.Store.ListCollections(r.Context(), store.LocalUserID)
+	list, err := s.Store.ListCollections(r.Context(), userOf(r).ID)
 	respond(w, err, map[string]any{"collections": list})
 }
 
@@ -22,7 +22,7 @@ func (s *server) addCollection(w http.ResponseWriter, r *http.Request) {
 	if !s.allowFolder(w, r, in.Folder) {
 		return
 	}
-	c, err := s.Store.AddCollection(r.Context(), store.LocalUserID, in.Name, in.Folder)
+	c, err := s.Store.AddCollection(r.Context(), userOf(r).ID, in.Name, in.Folder)
 	if err == nil && in.Folder != "" {
 		s.Knowledge.Wake()
 	}
@@ -34,20 +34,20 @@ func (s *server) renameCollection(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) || !requireText(w, 60, in.Name) {
 		return
 	}
-	respond(w, s.Store.RenameCollection(r.Context(), store.LocalUserID, r.PathValue("id"), in.Name), done)
+	respond(w, s.Store.RenameCollection(r.Context(), userOf(r).ID, r.PathValue("id"), in.Name), done)
 }
 
 func (s *server) deleteCollection(w http.ResponseWriter, r *http.Request) {
-	respond(w, s.Store.DeleteCollection(r.Context(), store.LocalUserID, r.PathValue("id")), done)
+	respond(w, s.Store.DeleteCollection(r.Context(), userOf(r).ID, r.PathValue("id")), done)
 }
 
 func (s *server) listItems(w http.ResponseWriter, r *http.Request) {
-	c, err := s.Store.GetCollection(r.Context(), store.LocalUserID, r.PathValue("id"))
+	c, err := s.Store.GetCollection(r.Context(), userOf(r).ID, r.PathValue("id"))
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	items, err := s.Store.ListItems(r.Context(), store.LocalUserID, c.ID)
+	items, err := s.Store.ListItems(r.Context(), userOf(r).ID, c.ID)
 	respond(w, err, map[string]any{"collection": c, "items": items})
 }
 
@@ -66,7 +66,7 @@ func (s *server) addItem(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	item, err := s.Store.PutItem(r.Context(), store.LocalUserID, r.PathValue("id"), store.Item{Name: fileName(in.Name), Size: int64(len(data))}, parts, original(in.Name, data))
+	item, err := s.Store.PutItem(r.Context(), userOf(r).ID, r.PathValue("id"), store.Item{Name: fileName(in.Name), Size: int64(len(data))}, parts, original(in.Name, data))
 	if err == nil {
 		s.Knowledge.Wake()
 	}
@@ -74,11 +74,16 @@ func (s *server) addItem(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) deleteItem(w http.ResponseWriter, r *http.Request) {
-	respond(w, s.Store.DeleteItem(r.Context(), store.LocalUserID, r.PathValue("id"), r.PathValue("item")), done)
+	respond(w, s.Store.DeleteItem(r.Context(), userOf(r).ID, r.PathValue("id"), r.PathValue("item")), done)
 }
 
 func (s *server) searchCollection(w http.ResponseWriter, r *http.Request) {
-	hits, err := s.Knowledge.Search(r.Context(), store.LocalUserID, []string{r.PathValue("id")}, r.URL.Query().Get("q"))
+	c, err := s.Store.GetCollection(r.Context(), userOf(r).ID, r.PathValue("id"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	hits, err := s.Knowledge.Search(r.Context(), userOf(r).ID, []string{c.ID}, r.URL.Query().Get("q"))
 	if len(hits) > 10 {
 		hits = hits[:10]
 	}

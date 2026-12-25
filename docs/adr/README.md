@@ -38,3 +38,4 @@
 | [0034](0034-coding-workspace.md) | Proje klasöründe çalışma |
 
 Kullanıcı 2026-12-25'te teknik seçimlerin sorulmadan yapılmasını istedi. Araç izinleri ve remote-control'den kod alma kararları ilgili sürüm başlarken yazılır.
+| [0035](0035-users-and-guests.md) | Kullanıcılar, misafirler ve paylaşım | Kabul edildi |
