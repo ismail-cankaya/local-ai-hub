@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { api, UNPAIRED, ApiError, codeOf, followRun, type Chat, type Download, type Health, type Message, type Model, type Resources, type Session } from './api'
+import { api, UNPAIRED, ApiError, codeOf, followRun, type Assistant, type Prompt, type Chat, type Download, type Folder, type Health, type Message, type Model, type Resources, type Session } from './api'
 
 const NAVIGATED = 'hub:navigate'
 
@@ -71,8 +71,21 @@ export function useModels(ready: boolean) {
 
 export function useChats() {
   const [chats, setChats] = useState<Chat[]>([])
-  const refresh = useCallback(() => api.chats().then(setChats, () => undefined), [])
-  return { chats, refresh }
+  const [folders, setFolders] = useState<Folder[]>([])
+  const refresh = useCallback(async () => {
+    await Promise.all([api.chats().then(setChats), api.folders().then(setFolders)]).catch(() => undefined)
+  }, [])
+  return { chats, folders, refresh }
+}
+
+/** Asistanlar ve hazır istemler; sayfa değişince yeniden okunur. */
+export function useLibrary(path: string, connected: boolean) {
+  const [library, setLibrary] = useState<{ assistants: Assistant[]; prompts: Prompt[] }>({ assistants: [], prompts: [] })
+  useEffect(() => {
+    if (!connected) return
+    Promise.all([api.assistants(), api.prompts()]).then(([assistants, prompts]) => setLibrary({ assistants, prompts }), () => undefined)
+  }, [path, connected])
+  return library
 }
 
 /** Bir sohbetin mesajları ve süren cevabı. */

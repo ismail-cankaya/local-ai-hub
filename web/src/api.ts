@@ -6,6 +6,35 @@ export interface Chat {
   model: string
   createdAt: number
   updatedAt: number
+  pinned: boolean
+  folderId?: string
+  assistantId?: string
+  tags: string[]
+}
+
+export type ChatPatch = Partial<Pick<Chat, 'title' | 'pinned' | 'folderId' | 'tags'>>
+
+export interface Folder {
+  id: string
+  name: string
+}
+
+export interface Hit {
+  chat: Chat
+  excerpt: string
+}
+
+export interface Assistant {
+  id: string
+  name: string
+  instructions: string
+  model: string
+}
+
+export interface Prompt {
+  id: string
+  title: string
+  content: string
 }
 
 export interface Message {
@@ -19,6 +48,8 @@ export interface Message {
   model?: string
   createdAt: number
   queued?: boolean
+  /** Aynı yerdeki seçenekler (kendisi dahil), eskiden yeniye. */
+  siblings?: string[]
 }
 
 export interface Model {
@@ -136,8 +167,26 @@ export const api = {
   models: () => request<{ models: Model[] }>('/models').then((r) => r.models),
   chats: () => request<{ chats: Chat[] }>('/chats').then((r) => r.chats),
   chat: (id: string) => request<{ chat: Chat; messages: Message[] }>(`/chats/${encodeURIComponent(id)}`),
-  createChat: (model: string) => request<{ chat: Chat }>('/chats', { model }).then((r) => r.chat),
-  send: (id: string, content: string, model: string) => request<{ runId: string }>(`/chats/${id}/messages`, { content, model }),
+  createChat: (model: string, assistantId?: string) => request<{ chat: Chat }>('/chats', { model, assistantId }).then((r) => r.chat),
+  send: (id: string, content: string, model: string, editOf?: string) => request<{ runId: string }>(`/chats/${id}/messages`, { content, model, editOf }),
+  selectBranch: (id: string, messageId: string) => request(`/chats/${id}/branch`, { messageId }),
+  updateChat: (id: string, patch: ChatPatch) => request(`/chats/${id}`, patch, 'PATCH'),
+  trashChat: (id: string) => request(`/chats/${id}`, {}, 'DELETE'),
+  trash: () => request<{ chats: Chat[] }>('/trash').then((r) => r.chats),
+  restoreChat: (id: string) => request(`/trash/${id}/restore`, {}),
+  deleteChat: (id: string) => request(`/trash/${id}`, {}, 'DELETE'),
+  search: (q: string) => request<{ hits: Hit[] }>(`/search?q=${encodeURIComponent(q)}`).then((r) => r.hits),
+  folders: () => request<{ folders: Folder[] }>('/folders').then((r) => r.folders),
+  addFolder: (name: string) => request<{ folder: Folder }>('/folders', { name }).then((r) => r.folder),
+  deleteFolder: (id: string) => request(`/folders/${id}`, {}, 'DELETE'),
+  assistants: () => request<{ assistants: Assistant[] }>('/assistants').then((r) => r.assistants),
+  saveAssistant: (a: Omit<Assistant, 'id'> & { id?: string }) => request<{ assistants: Assistant[] }>('/assistants', a).then((r) => r.assistants),
+  deleteAssistant: (id: string) => request<{ assistants: Assistant[] }>(`/assistants/${id}`, {}, 'DELETE').then((r) => r.assistants),
+  instructions: () => request<{ text: string }>('/instructions').then((r) => r.text),
+  setInstructions: (text: string) => request<{ text: string }>('/instructions', { text }).then((r) => r.text),
+  prompts: () => request<{ prompts: Prompt[] }>('/prompts').then((r) => r.prompts),
+  savePrompt: (p: Omit<Prompt, 'id'> & { id?: string }) => request<{ prompts: Prompt[] }>('/prompts', p).then((r) => r.prompts),
+  deletePrompt: (id: string) => request<{ prompts: Prompt[] }>(`/prompts/${id}`, {}, 'DELETE').then((r) => r.prompts),
   regenerate: (id: string, messageId: string, model: string) =>
     request<{ runId: string }>(`/chats/${id}/messages/${messageId}/regenerate`, { model }),
   resources: () => request<Resources>('/system/resources'),

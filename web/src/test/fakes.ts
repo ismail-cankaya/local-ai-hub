@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session } from '../api'
+import type { Assistant, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session } from '../api'
 
 export class FakeEventSource extends EventTarget {
   static all: FakeEventSource[] = []
@@ -34,6 +34,11 @@ export class FakeServer {
   }
   session: Session = { local: true, paired: true }
   devices: Device[] = []
+  trash: Chat[] = []
+  folders: Folder[] = []
+  assistants: Assistant[] = []
+  prompts: Prompt[] = []
+  instructions = ''
   backups: Backup[] = []
   remote: Remote = { host: '', port: '7410', tailscale: { installed: true, running: true, host: 'pc.tail1.ts.net', https: true, serving: true, funnel: false } }
   job: Evals['job'] = null
@@ -55,13 +60,53 @@ export class FakeServer {
   }
 
   addChat(id: string, messages: Message[]) {
-    this.chats.unshift({ id, title: messages[0]?.content ?? '', model: 'qwen2.5:7b', createdAt: 1, updatedAt: 1 })
+    this.chats.unshift({ id, title: messages[0]?.content ?? '', model: 'qwen2.5:7b', createdAt: 1, updatedAt: 1, pinned: false, tags: [] })
     this.messages[id] = messages
   }
 
-  private handle(method: string, path: string, body: { content?: string; model?: string; name?: string; host?: string; id?: string }): [number, unknown] {
+  private handle(method: string, path: string, body: { content?: string; model?: string; text?: string; title?: string; instructions?: string; editOf?: string; messageId?: string; name?: string; host?: string; id?: string }): [number, unknown] {
     if (path === '/health') return [200, { status: 'ok', version: 't', engine: this.engine }]
     if (path === '/session') return [200, this.session]
+    if (path.startsWith('/search')) {
+      const q = decodeURIComponent(path.split('q=')[1] ?? '')
+      return [200, { hits: this.chats.filter((c) => c.title.includes(q)).map((chat) => ({ chat, excerpt: `…${q} geçen yer` })) }]
+    }
+    const trashed = /^\/trash\/(\w+)/.exec(path)?.[1]
+    if (path === '/trash') return [200, { chats: this.trash }]
+    if (trashed) {
+      const chat = this.trash.find((c) => c.id === trashed)!
+      this.trash = this.trash.filter((c) => c !== chat)
+      if (method === 'POST') this.chats.unshift(chat)
+      return [200, { ok: true }]
+    }
+    if (path === '/folders' && method === 'POST') {
+      this.folders.push({ id: 'f1', name: body.name ?? '' })
+      return [200, { folder: this.folders.at(-1) }]
+    }
+    if (path === '/folders') return [200, { folders: this.folders }]
+    if (path.startsWith('/folders/')) {
+      this.folders = []
+      return [200, { ok: true }]
+    }
+    if (path === '/instructions') {
+      if (method === 'POST') this.instructions = body.text ?? ''
+      return [200, { text: this.instructions }]
+    }
+    for (const kind of ['assistants', 'prompts'] as const) {
+      if (path === `/${kind}` && method === 'POST') (this[kind] as unknown[]) = [...this[kind].filter((x) => x.id !== body.id), { ...body, id: body.id ?? `${kind}1` }]
+      if (path.startsWith(`/${kind}/`)) (this[kind] as unknown[]) = this[kind].filter((x) => !path.endsWith(x.id))
+      if (path.startsWith(`/${kind}`)) return [200, { [kind]: this[kind] }]
+    }
+    const own = /^\/chats\/(\w+)$/.exec(path)?.[1]
+    if (own && method === 'PATCH') {
+      this.chats = this.chats.map((c) => (c.id === own ? { ...c, ...body } : c))
+      return [200, { ok: true }]
+    }
+    if (own && method === 'DELETE') {
+      this.trash = this.chats.filter((c) => c.id === own)
+      this.chats = this.chats.filter((c) => c.id !== own)
+      return [200, { ok: true }]
+    }
     if (path === '/backups') {
       if (method === 'POST') this.backups = [{ name: 'elle-1.db', kind: 'elle', sizeBytes: 5 * 2 ** 20, createdAt: 1 }, ...this.backups]
       return [200, { folder: 'C:\\veri\\backups', backups: this.backups }]
@@ -127,8 +172,10 @@ export class FakeServer {
     const list = this.messages[id]
     if (!list) return [404, { error: { code: 'not_found' } }]
     if (method === 'GET') return [200, { chat: this.chats.find((c) => c.id === id), messages: list }]
+    if (path.endsWith('/branch')) return [200, { ok: true }]
+    if (body.editOf) this.messages[id] = list.slice(0, list.findIndex((m) => m.id === body.editOf))
     if (regen) this.messages[id] = list.filter((m) => m.id !== target)
-    else list.push(message(`u${++this.n}`, 'user', body.content ?? ''))
+    else this.messages[id]!.push(message(`u${++this.n}`, 'user', body.content ?? ''))
     const runId = `r${++this.n}`
     this.messages[id]!.push({ ...message(`a${this.n}`, 'assistant', '', 'running'), runId, model: body.model })
     return [202, { runId }]

@@ -2,12 +2,16 @@ import { useEffect, useState } from 'react'
 import { api, codeOf } from './api'
 import { Composer } from './Composer'
 import { Conversation } from './Conversation'
-import { navigate, useChats, useConversation, useHealth, useLiveSync, useModels, usePath, useSession } from './hooks'
+import { navigate, useChats, useConversation, useHealth, useLibrary, useLiveSync, useModels, usePath, useSession } from './hooks'
+import { AssistantsPage } from './Assistants'
 import { BackupsPage } from './Backups'
+import { ChatSettings } from './ChatSettings'
 import { ComparePage } from './Compare'
 import { DevicesPage, PairPage } from './Devices'
 import { errorText, t } from './i18n'
 import { ModelsPage } from './Models'
+import { ChatList } from './Sidebar'
+import { TrashPage } from './Trash'
 
 /** Eşleşmemiş cihaz yalnızca eşleşme ekranını görür. */
 export function App() {
@@ -22,7 +26,7 @@ function Hub({ local }: { local: boolean }) {
   const onModels = path === '/models'
   const { health, problem } = useHealth()
   const { models, model, choose, refresh: refreshModels } = useModels(health !== null && problem === null)
-  const { chats, refresh } = useChats()
+  const { chats, folders, refresh } = useChats()
   const { messages, error, runId, reload } = useConversation(chatId, problem !== 'network')
   const [failure, setFailure] = useState<string | null>(null)
   const [menu, setMenu] = useState(false)
@@ -36,7 +40,8 @@ function Hub({ local }: { local: boolean }) {
   })
   useEffect(() => setFailure(null), [path])
 
-  const title = chats.find((c) => c.id === chatId)?.title
+  const chat = chats.find((c) => c.id === chatId)
+  const title = chat?.title
   useEffect(() => {
     document.title = title ? `${title} | ${t('app.name')}` : t('app.name')
   }, [title])
@@ -52,10 +57,16 @@ function Hub({ local }: { local: boolean }) {
     }
   }
 
-  const send = (text: string) =>
+  const [assistantId, setAssistantId] = useState('')
+  const { assistants, prompts } = useLibrary(path, problem !== 'network')
+  const assistant = assistants.find((a) => a.id === assistantId)
+
+  const send = (text: string, editOf?: string) =>
     attempt(async () => {
-      const id = chatId ?? (await api.createChat(model)).id
-      await api.send(id, text, model)
+      // Asistanın modeli kurulu değilse seçili model kullanılır.
+      const own = chatId === null && models?.some((m) => m.name === assistant?.model) ? assistant!.model : model
+      const id = chatId ?? (await api.createChat(own, assistant?.id)).id
+      await api.send(id, text, own, editOf)
       if (id === chatId) await reload()
       else navigate(`/chats/${id}`)
       void refresh()
@@ -69,6 +80,13 @@ function Hub({ local }: { local: boolean }) {
   }
 
   const warning = problem ?? failure ?? (models?.length === 0 ? 'no_models' : null)
+  const pages = [
+    ['/assistants', 'nav.assistants'],
+    ['/models', 'nav.models'],
+    ['/compare', 'nav.compare'],
+    ...(local ? [['/devices', 'nav.devices'], ['/backups', 'nav.backups']] as const : []),
+    ['/trash', 'nav.trash'],
+  ] as const
   const canSend = problem === null && model !== ''
 
   return (
@@ -78,21 +96,12 @@ function Hub({ local }: { local: boolean }) {
       </button>
       <nav className={menu ? 'side open' : 'side'} aria-label={t('nav.chats')}>
         <a className="new" href="/" onClick={go('/')}>{t('nav.new')}</a>
-        {chats.length ? (
-          <ul>
-            {chats.map((c) => (
-              <li key={c.id}>
-                <a href={`/chats/${c.id}`} aria-current={c.id === chatId ? 'page' : undefined} onClick={go(`/chats/${c.id}`)}>{c.title}</a>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="none">{t('nav.empty')}</p>
-        )}
-        <a className="page" href="/models" aria-current={onModels ? 'page' : undefined} onClick={go('/models')}>{t('nav.models')}</a>
-        <a className="page" href="/compare" aria-current={path === '/compare' ? 'page' : undefined} onClick={go('/compare')}>{t('nav.compare')}</a>
-        {local && <a className="page" href="/devices" aria-current={path === '/devices' ? 'page' : undefined} onClick={go('/devices')}>{t('nav.devices')}</a>}
-        {local && <a className="page" href="/backups" aria-current={path === '/backups' ? 'page' : undefined} onClick={go('/backups')}>{t('nav.backups')}</a>}
+        <ChatList chats={chats} folders={folders} chatId={chatId} go={go} />
+        <div className="pages">
+          {pages.map(([href, label]) => (
+            <a key={href} className="page" href={href} aria-current={path === href ? 'page' : undefined} onClick={go(href)}>{t(label)}</a>
+          ))}
+        </div>
         <p className={problem ? 'engine down' : 'engine'}>
           {problem === 'network' ? t('service.down') : problem ? t('engine.down') : health ? t('engine.ok', { version: health.engine.version }) : t('engine.checking')}
         </p>
@@ -105,6 +114,10 @@ function Hub({ local }: { local: boolean }) {
         <DevicesPage />
       ) : path === '/backups' ? (
         <BackupsPage />
+      ) : path === '/assistants' ? (
+        <AssistantsPage models={models} />
+      ) : path === '/trash' ? (
+        <TrashPage onChanged={refresh} />
       ) : (
       <main className={chatId ? 'chat' : 'home'}>
         {chatId === null ? (
@@ -114,6 +127,9 @@ function Hub({ local }: { local: boolean }) {
           </header>
         ) : messages ? (
           <Conversation
+            header={chat && <ChatSettings key={chat.id} chat={chat} folders={folders} attempt={attempt} onChanged={refresh} onTrashed={() => { navigate('/'); void refresh() }} />}
+            onEdit={canSend && !runId ? (id, text) => send(text, id) : undefined}
+            onBranch={runId ? undefined : (id) => void attempt(async () => { await api.selectBranch(chatId, id); await reload() })}
             key={chatId}
             messages={messages}
             onRegenerate={canSend && !runId ? (id) => void attempt(async () => { await api.regenerate(chatId, id, model); await reload() }) : undefined}
@@ -124,6 +140,10 @@ function Hub({ local }: { local: boolean }) {
         {warning && <p className="warning" role="alert">{errorText(warning)}</p>}
         {(chatId === null || messages) && (
           <Composer
+            prompts={prompts}
+            assistants={chatId === null ? assistants : []}
+            assistant={assistantId}
+            onAssistant={setAssistantId}
             key={chatId ?? 'new'}
             models={models}
             model={model}
