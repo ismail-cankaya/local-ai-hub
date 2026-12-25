@@ -1,0 +1,128 @@
+package com.ismailcankaya.local_ai_hub
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import android.provider.OpenableColumns
+import androidx.core.content.FileProvider
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.concurrent.Executors
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+
+/** lib/device.dart'ın karşılığı. Disk ve görsel işleri ana iş parçacığını bekletmez. */
+class DeviceChannel(private val activity: Activity, messenger: BinaryMessenger) {
+    private val vault = Vault(activity)
+    private val worker = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+    private var waiting: MethodChannel.Result? = null
+    private val photo = File(activity.cacheDir, "camera/photo.jpg")
+
+    init {
+        MethodChannel(messenger, "hub/device").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "read" -> run(result) { vault.read(call.argument("key")!!) }
+                "write" -> run(result) { vault.write(call.argument("key")!!, call.argument("value")); null }
+                "wipe" -> run(result) { vault.wipe(); null }
+                "name" -> result.success("${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}")
+                "pick" -> start(result, PICK, Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true))
+                "photo" -> {
+                    photo.parentFile!!.mkdirs()
+                    val target = FileProvider.getUriForFile(activity, "${activity.packageName}.files", photo)
+                    start(result, PHOTO, Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, target).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION))
+                }
+                "open" -> {
+                    val uri = Uri.parse(call.argument("url"))
+                    if (uri.scheme == "https" || uri.scheme == "http") runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun run(result: MethodChannel.Result, work: () -> Any?) = worker.execute {
+        val out = runCatching(work)
+        main.post { out.fold(result::success) { result.error("device", it.javaClass.simpleName, null) } }
+    }
+
+    private fun start(result: MethodChannel.Result, code: Int, intent: Intent) {
+        waiting?.success(emptyList<Any>())
+        waiting = result
+        try {
+            @Suppress("DEPRECATION")
+            activity.startActivityForResult(intent, code)
+        } catch (_: ActivityNotFoundException) {
+            waiting = null
+            result.success(emptyList<Any>())
+        }
+    }
+
+    fun onResult(code: Int, status: Int, data: Intent?) {
+        if (code != PICK && code != PHOTO) return
+        val result = waiting ?: return
+        waiting = null
+        if (status != Activity.RESULT_OK) return result.success(emptyList<Any>())
+        val clip = data?.clipData
+        val uris = when {
+            code == PHOTO -> listOf(Uri.fromFile(photo))
+            clip != null -> (0 until clip.itemCount).map { clip.getItemAt(it).uri }
+            else -> listOfNotNull(data?.data)
+        }
+        run(result) { uris.map(::load) }
+    }
+
+    /** Dosyayı okur; görselse küçültür. */
+    fun load(uri: Uri): Map<String, Any> {
+        val resolver = activity.contentResolver
+        val type = if (uri.scheme == "file") "image/jpeg" else resolver.getType(uri) ?: "application/octet-stream"
+        if (type.startsWith("image/")) return mapOf("name" to "foto.jpg", "type" to "image/jpeg", "bytes" to shrink(uri))
+        val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "dosya"
+        // Sınırın bir fazlası okunur; uygulama büyük dosyayı reddeder, bellek dolmaz.
+        val bytes = resolver.openInputStream(uri)!!.use { input ->
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(1 shl 16)
+            while (out.size() <= MAX_BYTES) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                out.write(buffer, 0, n)
+            }
+            out.toByteArray()
+        }
+        return mapOf("name" to name, "type" to type, "bytes" to bytes)
+    }
+
+    /** Yönü düzeltip küçültür ve JPEG yapar; konum gibi gömülü bilgiler yazılmaz. */
+    private fun shrink(uri: Uri): ByteArray {
+        val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(activity.contentResolver, uri)) { decoder, info, _ ->
+            val (w, h) = info.size.width to info.size.height
+            val scale = min(1.0, min(sqrt(MAX_PIXELS / (w.toDouble() * h)), MAX_SIDE / max(w, h)))
+            decoder.setTargetSize(max(1, (w * scale).roundToInt()), max(1, (h * scale).roundToInt()))
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+        val out = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+        bitmap.recycle()
+        return out.toByteArray()
+    }
+
+    private companion object {
+        const val PICK = 41
+        const val PHOTO = 42
+        const val MAX_BYTES = 25 * 1024 * 1024
+        const val MAX_PIXELS = 1_600_000.0
+        const val MAX_SIDE = 4000.0
+    }
+}

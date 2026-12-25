@@ -1,0 +1,172 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:local_ai_hub/app.dart';
+import 'package:local_ai_hub/device.dart';
+import 'package:local_ai_hub/state.dart';
+import 'package:local_ai_hub/strings.dart';
+
+class FakeDevice extends Device {
+  final vault = <String, String>{};
+  List<PickedFile> files = [];
+  final opened = <String>[];
+  @override
+  Future<String?> read(String key) async => vault[key];
+  @override
+  Future<void> write(String key, String? value) async => value == null ? vault.remove(key) : vault[key] = value;
+  @override
+  Future<void> wipe() async => vault.clear();
+  @override
+  Future<String> name() async => 'A34';
+  @override
+  Future<List<PickedFile>> pickFiles() async => files;
+  @override
+  Future<List<PickedFile>> takePhoto() async => files;
+  @override
+  Future<void> openUrl(String url) async => opened.add(url);
+}
+
+class _Bundle extends CachingAssetBundle {
+  @override
+  Future<ByteData> load(String key) async => ByteData.sublistView(File(key).readAsBytesSync());
+  @override
+  Future<String> loadString(String key, {bool cache = true}) async => File(key).readAsStringSync();
+}
+
+/// Servisin sözleşmesini bellekte uygular.
+class FakeServer extends http.BaseClient {
+  bool down = false;
+  final calls = <String>[];
+  final bodies = <Map<String, dynamic>>[];
+  final chats = <Map<String, dynamic>>[];
+  final messages = <String, List<Map<String, dynamic>>>{};
+  final folders = <Map<String, dynamic>>[], projects = <Map<String, dynamic>>[], memories = <Map<String, dynamic>>[];
+  List<String> models = ['qwen2.5:7b'];
+  bool canSearch = false;
+  final streams = <String, StreamController<List<int>>>{};
+
+  void addChat(String id, List<Map<String, dynamic>> list) {
+    chats.insert(0, {'id': id, 'title': list.first['content']});
+    messages[id] = list;
+  }
+
+  void emit(String path, String name, Object data, {int? id}) => streams[path]!.add(utf8.encode('${id == null ? '' : 'id: $id\n'}event: $name\ndata: ${jsonEncode(data)}\n\n'));
+
+  /// Açık bağlantıları koparır.
+  void cut() {
+    down = true;
+    for (final s in streams.values.toList()) {
+      s.addError(const SocketException('koptu'));
+    }
+    streams.clear();
+  }
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final path = request.url.path.replaceFirst('/api/v1', '');
+    calls.add('${request.method} $path');
+    if (down) throw const SocketException('yok');
+    if (path == '/events' || path.endsWith('/stream')) {
+      late final StreamController<List<int>> c;
+      c = StreamController<List<int>>(
+        onCancel: () {
+          if (streams[path] == c) streams.remove(path);
+        },
+      );
+      streams[path] = c;
+      return http.StreamedResponse(c.stream, 200);
+    }
+    final body = request is http.Request && request.body.isNotEmpty ? jsonDecode(request.body) as Map<String, dynamic> : <String, dynamic>{};
+    if (body.isNotEmpty) bodies.add(body);
+    final (status, reply) = handle(request.method, path, body);
+    return http.StreamedResponse(Stream.value(utf8.encode(jsonEncode(reply))), status, headers: {if (path == '/pairing/claim') 'set-cookie': 'hub_device=anahtar; Path=/'});
+  }
+
+  (int, Object) handle(String method, String path, Map<String, dynamic> body) {
+    final part = path.split('/');
+    switch (path) {
+      case '/pairing/claim':
+        return body['code'] == '123456'
+            ? (200, {'ok': true})
+            : (
+                403,
+                {
+                  'error': {'code': 'bad_code'},
+                },
+              );
+      case '/chats' when method == 'POST':
+        addChat('yeni', [
+          {'content': ''},
+        ]);
+        messages['yeni'] = [];
+        return (201, {'chat': chats.first});
+      case '/chats':
+        return (200, {'chats': chats});
+      case '/models':
+        return (
+          200,
+          {
+            'models': [
+              for (final m in models) {'name': m},
+            ],
+          },
+        );
+      case '/web-search':
+        return (200, {'ready': canSearch});
+      case '/memories':
+        return (200, {'memories': memories});
+      case '/folders':
+        return (200, {'folders': folders});
+      case '/projects':
+        return (200, {'projects': projects});
+      case '/assistants' || '/collections':
+        return (200, {part[1]: const <Object>[]});
+      case '/files':
+        return (
+          200,
+          {
+            'file': {'id': 'dosya1', 'name': body['name']},
+          },
+        );
+    }
+    if (part[1] == 'chats' && part.length == 4 && part[3] == 'messages') {
+      final list = messages[part[2]]!, n = list.length;
+      chats.firstWhere((c) => c['id'] == part[2])['title'] = body['content'];
+      list
+        ..add({'id': 'u$n', 'role': 'user', 'content': body['content']})
+        ..add({'id': 'a$n', 'role': 'assistant', 'content': '', 'status': 'running', 'runId': 'r$n', 'model': body['model']});
+      return (202, {'runId': 'r$n'});
+    }
+    if (part[1] == 'chats' && part.length == 3) return (200, {'chat': <String, dynamic>{}, 'messages': messages[part[2]]});
+    return (200, {'ok': true});
+  }
+}
+
+Map<String, dynamic> message(String id, String role, String content, {Map<String, dynamic> more = const {}}) => {'id': id, 'role': role, 'content': content, 'status': 'complete', ...more};
+
+/// Uygulamayı eşleşmiş ya da eşleşmemiş olarak açar.
+Future<void> openApp(WidgetTester tester, FakeServer server, FakeDevice device, {bool paired = true}) async {
+  await loadStrings(_Bundle());
+  if (paired) device.vault['connection'] = jsonEncode({'base': 'https://pc.ts.net', 'token': 'anahtar'});
+  await tester.pumpWidget(ProviderScope(retry: (_, _) => null, overrides: [deviceProvider.overrideWithValue(device), httpProvider.overrideWithValue(server)], child: const HubApp()));
+  await settle(tester);
+}
+
+/// Bekleyen isteklerin ve kısa geçişlerin bitmesini bekler; açık akışlar yüzünden pumpAndSettle kullanılmaz.
+Future<void> settle(WidgetTester tester) async {
+  for (var i = 0; i < 12; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
+/// Zamanlayıcıların bitmesi için uygulamayı kapatır.
+Future<void> closeApp(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump(const Duration(minutes: 3));
+}

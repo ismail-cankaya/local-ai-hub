@@ -2,6 +2,7 @@
 
 | Alan | Değer |
 |---|---|
+| 3.0 | [Uygulamada sohbet](releases/3.0-android-chat.md): 👀 telefonda deneme bekliyor |
 | 2.5 | [Çalışma paneli](releases/2.5-artifact-panel.md): 👀 gerçek modelle deneme bekliyor |
 | 2.4 | [Web araması](releases/2.4-web-search.md): 👀 arama hesabıyla deneme bekliyor |
 | 2.3 | [Hafıza](releases/2.3-memory.md): 👀 gerçek modelle deneme bekliyor |

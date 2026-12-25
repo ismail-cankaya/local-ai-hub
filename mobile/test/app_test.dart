@@ -1,0 +1,180 @@
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:local_ai_hub/device.dart';
+import 'package:local_ai_hub/screens/conversation.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'fakes.dart';
+
+void main() {
+  late FakeServer server;
+  late FakeDevice device;
+  setUp(() {
+    server = FakeServer();
+    device = FakeDevice();
+  });
+
+  Future<void> ask(WidgetTester tester, String text) async {
+    await tester.enterText(find.byType(TextField), text);
+    await tester.pump();
+    await tester.tap(find.byTooltip('Gönder'));
+    await settle(tester);
+  }
+
+  testWidgets('yapıştırılan bağlantıyla eşleşir, iptal edilince telefonda bir şey kalmaz', (tester) async {
+    await openApp(tester, server, device, paired: false);
+    await tester.enterText(find.byType(TextField).first, 'https://pc.tail1.ts.net/pair#123456');
+    await tester.pump();
+    await tester.tap(find.text('Eşle'));
+    await settle(tester);
+    expect(device.vault['connection'], contains('anahtar'));
+    expect(server.bodies.first, {'code': '123456', 'name': 'A34'});
+    expect(find.text('Ne sormak istersin?'), findsOneWidget);
+    await tester.tap(find.byTooltip('Sohbet listesi'));
+    await settle(tester);
+    await tester.tap(find.text('Ayarlar'));
+    await settle(tester);
+    await tester.tap(find.text('Bu telefonun eşleşmesini kaldır'));
+    await settle(tester);
+    expect(device.vault, isEmpty);
+    expect(find.text('Eşle'), findsOneWidget);
+    await closeApp(tester);
+  });
+
+  testWidgets('yanlış kod açıklanır', (tester) async {
+    await openApp(tester, server, device, paired: false);
+    await tester.enterText(find.byType(TextField).first, 'pc.tail1.ts.net');
+    await tester.enterText(find.byType(TextField).last, '000000');
+    await tester.tap(find.text('Eşle'));
+    await settle(tester);
+    expect(find.textContaining('Kod'), findsWidgets);
+    expect(device.vault, isEmpty);
+    await closeApp(tester);
+  });
+
+  testWidgets('soru sorulur, cevap akar, bağlantı kopup gelince tam görünür', (tester) async {
+    await openApp(tester, server, device);
+    await ask(tester, 'merhaba');
+    expect(server.bodies.last, {'content': 'merhaba', 'model': 'qwen2.5:7b'});
+    const stream = '/runs/r0/stream';
+    server.emit(stream, 'snapshot', {'content': 'Se'});
+    server.emit(stream, 'delta', {'text': 'lam'});
+    await settle(tester);
+    expect(find.text('Selam'), findsOneWidget);
+
+    server.cut();
+    await settle(tester);
+    expect(find.textContaining('Bilgisayara ulaşılamıyor'), findsOneWidget);
+    expect(find.text('Selam'), findsOneWidget, reason: 'eldeki metin kaybolmaz');
+    server.down = false;
+    server.messages['yeni']!.last.addAll({'content': 'Selam, nasılsın?', 'status': 'complete'});
+    await tester.pump(const Duration(seconds: 4));
+    await settle(tester);
+    expect(find.text('Selam, nasılsın?'), findsOneWidget);
+    expect(find.textContaining('Bilgisayara ulaşılamıyor'), findsNothing);
+    await closeApp(tester);
+  });
+
+  testWidgets('başka cihazdaki değişiklik görünür', (tester) async {
+    server.addChat('x', [message('u', 'user', 'soru'), message('a', 'assistant', 'cevap')]);
+    await openApp(tester, server, device);
+    await tester.tap(find.byTooltip('Sohbet listesi'));
+    await settle(tester);
+    await tester.tap(find.text('soru'));
+    await settle(tester);
+    expect(find.text('cevap'), findsOneWidget);
+    server.messages['x']!.addAll([message('u2', 'user', 'bilgisayardan'), message('a2', 'assistant', 'yeni cevap')]);
+    server.emit('/events', 'change', {'seq': 1, 'kind': 'chat', 'id': 'x'}, id: 1);
+    await settle(tester);
+    expect(find.text('yeni cevap'), findsOneWidget);
+    await closeApp(tester);
+  });
+
+  testWidgets('dosya, proje ve web araması isteğe girer', (tester) async {
+    server
+      ..canSearch = true
+      ..projects.add({'id': 'p1', 'name': 'Tez', 'model': ''});
+    device.files = [
+      PickedFile('not.txt', 'text/plain', Uint8List.fromList([97])),
+    ];
+    await openApp(tester, server, device);
+    await tester.tap(find.byTooltip('Ekle'));
+    await settle(tester);
+    await tester.tap(find.text('Dosya seç'));
+    await settle(tester);
+    expect(find.text('not.txt'), findsOneWidget);
+    await tester.tap(find.text("Web'de ara"));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Proje yok'));
+    await tester.pump();
+    await tester.tap(find.text('Proje yok'));
+    await settle(tester);
+    await tester.tap(find.text('Tez').last);
+    await settle(tester);
+    await ask(tester, 'özetle');
+    expect(server.bodies, contains(equals({'model': 'qwen2.5:7b', 'projectId': 'p1'})));
+    expect(server.bodies.last, {
+      'content': 'özetle',
+      'model': 'qwen2.5:7b',
+      'files': ['dosya1'],
+      'web': true,
+    });
+    await closeApp(tester);
+  });
+
+  testWidgets('kaynak açılır, hatıra önerisi onaylanır', (tester) async {
+    server
+      ..addChat('x', [
+        message('u', 'user', 'soru'),
+        message(
+          'a',
+          'assistant',
+          'Salı [1]',
+          more: {
+            'sources': [
+              {'n': 1, 'fileId': 'f', 'name': 'a.md', 'label': 'satır 1', 'text': 'Toplantı salı', 'url': 'https://a.example/'},
+            ],
+          },
+        ),
+      ])
+      ..memories.add({'id': 'm1', 'text': "Ankara'da yaşıyor", 'suggested': true});
+    await openApp(tester, server, device);
+    await tester.tap(find.byTooltip('Sohbet listesi'));
+    await settle(tester);
+    await tester.tap(find.text('soru'));
+    await settle(tester);
+    await tester.tap(find.text('Hatırla'));
+    await settle(tester);
+    expect(server.bodies.last, {'id': 'm1', 'text': "Ankara'da yaşıyor"});
+    await tester.tap(find.text('1. a.md, satır 1'));
+    await settle(tester);
+    expect(find.text('Toplantı salı'), findsOneWidget);
+    await tester.tap(find.text('Sayfayı aç'));
+    expect(device.opened, ['https://a.example/']);
+    await closeApp(tester);
+  });
+
+  testWidgets('geri tuşu önce çekmeceyi, sonra sohbeti kapatır', (tester) async {
+    server.addChat('x', [message('u', 'user', 'soru'), message('a', 'assistant', 'cevap')]);
+    await openApp(tester, server, device);
+    await tester.tap(find.byTooltip('Sohbet listesi'));
+    await settle(tester);
+    await tester.tap(find.text('soru'));
+    await settle(tester);
+    await tester.tap(find.byTooltip('Sohbet listesi'));
+    await settle(tester);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(find.text('Ayarlar'), findsNothing);
+    expect(find.text('cevap'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(find.text('Ne sormak istersin?'), findsOneWidget);
+    await closeApp(tester);
+  });
+
+  test('kaynak numaraları kod dışında bağlantı olur', () {
+    expect(linkCitations('a [1] `x[1]` [1, 2] [9]', 2), 'a [[1]](source:1) `x[1]` [[1]](source:1)[[2]](source:2) [9]');
+  });
+}
