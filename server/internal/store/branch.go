@@ -16,14 +16,15 @@ func (s *Store) StartEdit(ctx context.Context, userID, chatID, messageID, conten
 		}
 		var parent string
 		var web, tools bool
-		err := tx.QueryRowContext(ctx, `SELECT coalesce(parent_id, ''), web, tools FROM messages WHERE id = ? AND chat_id = ? AND role = 'user'`, messageID, chatID).Scan(&parent, &web, &tools)
+		var skill, steps string
+		err := tx.QueryRowContext(ctx, `SELECT coalesce(parent_id, ''), web, tools, skill, skill_steps FROM messages WHERE id = ? AND chat_id = ? AND role = 'user'`, messageID, chatID).Scan(&parent, &web, &tools, &skill, &steps)
 		if errors.Is(err, sql.ErrNoRows) {
 			return "", ErrNotFound
 		}
 		if err != nil {
 			return "", err
 		}
-		user := Message{ID: rand.Text(), ParentID: parent, Role: "user", Content: content, Status: StatusComplete, CreatedAt: now(), Web: web, Tools: tools}
+		user := Message{ID: rand.Text(), ParentID: parent, Role: "user", Content: content, Status: StatusComplete, CreatedAt: now(), Web: web, Tools: tools, Skill: skill, SkillSteps: steps}
 		if err := insertMessage(ctx, tx, userID, chatID, user); err != nil {
 			return "", err
 		}

@@ -88,7 +88,8 @@ func (x *house) fill(user, cookie string) map[string]string {
 	x.as(cookie, "POST", "/api/v1/memories", `{"text":"TURKUAZ hatıra"}`, 200)
 	x.as(cookie, "POST", "/api/v1/assistants", `{"name":"TURKUAZ","instructions":"TURKUAZ","model":""}`, 200)
 	x.as(cookie, "POST", "/api/v1/prompts", `{"title":"TURKUAZ","content":"TURKUAZ"}`, 200)
-	for key, path := range map[string]string{"memory": "memories", "assistant": "assistants", "prompt": "prompts"} {
+	x.as(cookie, "POST", "/api/v1/skills", `{"name":"TURKUAZ","description":"TURKUAZ","steps":"TURKUAZ"}`, 200)
+	for key, path := range map[string]string{"memory": "memories", "assistant": "assistants", "prompt": "prompts", "skill": "skills"} {
 		ids[key] = x.as(cookie, "GET", "/api/v1/"+path, "", 200)[path].([]any)[0].(map[string]any)["id"].(string)
 	}
 	turn := x.as(cookie, "POST", "/api/v1/chats/"+ids["chat"]+"/messages", `{"content":"TURKUAZ soru","model":"m","files":["`+ids["file"]+`"]}`, 202)

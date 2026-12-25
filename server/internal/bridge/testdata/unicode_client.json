@@ -1,0 +1,9 @@
+{
+  "description": "UTF-8 clientId",
+  "na": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "nc": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+  "fingerprint": "8a8e7d3fc21f3a8062220172d6dbdda42cbf714f3e2d1c10d55e5f6101b08da3",
+  "clientId": "telefon-Çağrı-İş",
+  "commitment": "31fe70d15ba28f6da6debd8308ad29812ef7d33a8b3697d6ef5a0f09415570a5",
+  "sas": "639799"
+}

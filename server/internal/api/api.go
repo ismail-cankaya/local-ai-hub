@@ -9,6 +9,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/access"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/apps"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/artifacts"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/bridge"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/connections"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/evals"
@@ -48,6 +49,7 @@ type Options struct {
 	Paint        *paint.Service
 	Tools        *tools.Box
 	Connections  *connections.Service
+	Bridge       *bridge.Bridge
 	Sandbox      *sandbox.Service
 	Jobs         *jobs.Manager
 	Schedules    *schedule.Service
@@ -170,6 +172,13 @@ func (s *server) routes() []route {
 		{"DELETE /api/v1/pictures/{id}", member, s.deletePicture},
 		{"GET /api/v1/tools", member, s.listTools},
 		{"POST /api/v1/tools", local, s.setTool},
+		{"GET /api/v1/skills", member, s.listSkills},
+		{"POST /api/v1/skills", member, s.saveSkill},
+		{"DELETE /api/v1/skills/{id}", member, s.deleteSkill},
+		{"GET /api/v1/bridge", local, s.bridgeState},
+		{"POST /api/v1/bridge/pair", local, s.pairBridge},
+		{"POST /api/v1/bridge/confirm", local, s.confirmBridge},
+		{"DELETE /api/v1/bridge", local, s.forgetBridge},
 		{"GET /api/v1/connections", local, s.listConnections},
 		{"POST /api/v1/connections", local, s.saveConnection},
 		{"POST /api/v1/connections/{id}/refresh", local, s.refreshConnection},

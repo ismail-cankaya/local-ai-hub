@@ -62,6 +62,8 @@ type Message struct {
 	Web         bool       `json:"web,omitempty"`
 	SearchQuery string     `json:"searchQuery,omitempty"`
 	Tools       bool       `json:"tools,omitempty"` // soruda araçlar açıktı
+	Skill       string     `json:"skill,omitempty"` // soruyla seçilen becerinin adı
+	SkillSteps  string     `json:"-"`
 	Calls       []ToolCall `json:"calls,omitempty"`
 }
 
@@ -188,7 +190,7 @@ func (s *Store) PathTo(ctx context.Context, userID, chatID, leafID string) ([]Me
 		       coalesce(r.error_code, ''), coalesce(r.id, ''), coalesce(r.model, ''), m.created_at, m.web, m.search_query,
 		       (SELECT group_concat(id, ',' ORDER BY created_at, rowid) FROM messages WHERE chat_id = m.chat_id AND parent_id IS m.parent_id),
 		       (SELECT coalesce(group_concat(i.id || ':' || i.width || ':' || i.height, ' ' ORDER BY mi.position), '')
-		        FROM message_images mi JOIN images i ON i.id = mi.image_id WHERE mi.message_id = m.id), `+filesOf+`, `+sourcesOf+`, m.tools, `+callsOf+`
+		        FROM message_images mi JOIN images i ON i.id = mi.image_id WHERE mi.message_id = m.id), `+filesOf+`, `+sourcesOf+`, m.tools, m.skill, m.skill_steps, `+callsOf+`
 		FROM path JOIN messages m ON m.id = path.id LEFT JOIN runs r ON r.message_id = m.id
 		ORDER BY depth DESC`, leafID, chatID, userID)
 	if err != nil {
@@ -199,7 +201,7 @@ func (s *Store) PathTo(ctx context.Context, userID, chatID, leafID string) ([]Me
 	for rows.Next() {
 		var m Message
 		var siblings, images, files, sources, calls string
-		if err := rows.Scan(&m.ID, &m.ParentID, &m.Role, &m.Content, &m.Status, &m.ErrorCode, &m.RunID, &m.Model, &m.CreatedAt, &m.Web, &m.SearchQuery, &siblings, &images, &files, &sources, &m.Tools, &calls); err != nil {
+		if err := rows.Scan(&m.ID, &m.ParentID, &m.Role, &m.Content, &m.Status, &m.ErrorCode, &m.RunID, &m.Model, &m.CreatedAt, &m.Web, &m.SearchQuery, &siblings, &images, &files, &sources, &m.Tools, &m.Skill, &m.SkillSteps, &calls); err != nil {
 			return nil, err
 		}
 		if m.Images, err = parseImages(images); err != nil {
@@ -245,7 +247,7 @@ func (s *Store) StartTurnWith(ctx context.Context, userID, chatID, content, mode
 		if err != nil {
 			return "", err
 		}
-		user := Message{ID: cmp.Or(with.ID, rand.Text()), ParentID: c.activeLeafID, Role: "user", Content: content, Status: StatusComplete, CreatedAt: now(), Web: with.Web, Tools: with.Tools}
+		user := Message{ID: cmp.Or(with.ID, rand.Text()), ParentID: c.activeLeafID, Role: "user", Content: content, Status: StatusComplete, CreatedAt: now(), Web: with.Web, Tools: with.Tools, Skill: with.Skill.Name, SkillSteps: with.Skill.Steps}
 		if err := insertMessage(ctx, tx, userID, chatID, user); err != nil {
 			return "", err
 		}
@@ -321,8 +323,8 @@ func startRun(ctx context.Context, tx *sql.Tx, userID, chatID, parentID, model s
 }
 
 func insertMessage(ctx context.Context, tx *sql.Tx, userID, chatID string, m Message) error {
-	_, err := tx.ExecContext(ctx, `INSERT INTO messages (id, user_id, chat_id, parent_id, role, content, created_at, web, tools) VALUES (?, ?, ?, nullif(?, ''), ?, ?, ?, ?, ?)`,
-		m.ID, userID, chatID, m.ParentID, m.Role, m.Content, m.CreatedAt, m.Web, m.Tools)
+	_, err := tx.ExecContext(ctx, `INSERT INTO messages (id, user_id, chat_id, parent_id, role, content, created_at, web, tools, skill, skill_steps) VALUES (?, ?, ?, nullif(?, ''), ?, ?, ?, ?, ?, ?, ?)`,
+		m.ID, userID, chatID, m.ParentID, m.Role, m.Content, m.CreatedAt, m.Web, m.Tools, m.Skill, m.SkillSteps)
 	return err
 }
 

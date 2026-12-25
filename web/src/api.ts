@@ -323,6 +323,8 @@ export interface Message {
   web?: boolean
   /** Soruda araçlar açıktı. */
   tools?: boolean
+  /** Soruyla seçilen becerinin adı. */
+  skill?: string
   calls?: ToolCall[]
   /** Cevap için internete giden metin. */
   searchQuery?: string
@@ -395,6 +397,23 @@ export interface Session {
   /** Süresi biten kişi hiçbir şey açamaz. */
   expired?: boolean
   user?: Person
+}
+
+/** Tekrar kullanılan iş tarifi. */
+export interface Skill {
+  id: string
+  name: string
+  description: string
+  steps: string
+  /** Model araçlar açıkken kendisi seçebilir. */
+  auto: boolean
+}
+
+export interface BridgeState {
+  paired: boolean
+  device?: string
+  /** Hata kodu: eşleşme var ama şu an kullanılamıyor. */
+  problem?: string
 }
 
 /** Yerel modeli anahtarla kullanan uygulama. */
@@ -589,7 +608,7 @@ export const api = {
   chats: () => request<{ chats: Chat[] }>('/chats').then((r) => r.chats),
   chat: (id: string) => request<{ chat: Chat; messages: Message[]; job?: Job | null; workspaceId?: string }>(`/chats/${encodeURIComponent(id)}`),
   createChat: (model: string, choice?: { assistantId?: string; collectionId?: string; projectId?: string; memoryOff?: boolean }) => request<{ chat: Chat }>('/chats', { model, ...choice }).then((r) => r.chat),
-  send: (id: string, content: string, model: string, extra?: { editOf?: string; images?: string[]; files?: string[]; web?: boolean; tools?: boolean; spoken?: boolean }) => request<{ runId: string }>(`/chats/${id}/messages`, { content, model, ...extra }),
+  send: (id: string, content: string, model: string, extra?: { editOf?: string; images?: string[]; files?: string[]; web?: boolean; tools?: boolean; spoken?: boolean; skill?: string }) => request<{ runId: string }>(`/chats/${id}/messages`, { content, model, ...extra }),
   addImage: (data: string) => request<{ image: Image }>('/images', { data }).then((r) => r.image),
   addFile: (name: string, data: string) => request<{ file: FileInfo }>('/files', { name, data }).then((r) => r.file),
   file: (id: string) => request<{ file: FileInfo; parts: FilePart[] }>(`/files/${encodeURIComponent(id)}`),
@@ -669,6 +688,13 @@ export const api = {
   saveUser: (p: { id?: string; name: string; role: string; models: string[]; dailyLimit: number; days?: number }) => request<{ users: Person[] }>('/users', p).then((r) => r.users),
   closeUser: (id: string) => request<{ users: Person[] }>(`/users/${id}/close`, {}).then((r) => r.users),
   deleteUser: (id: string) => request<{ users: Person[] }>(`/users/${id}`, {}, 'DELETE').then((r) => r.users),
+  skills: () => request<{ skills: Skill[] }>('/skills').then((r) => r.skills),
+  saveSkill: (s: Omit<Skill, 'id'> & { id?: string }) => request<{ skills: Skill[] }>('/skills', s).then((r) => r.skills),
+  deleteSkill: (id: string) => request<{ skills: Skill[] }>(`/skills/${id}`, {}, 'DELETE').then((r) => r.skills),
+  bridge: () => request<BridgeState>('/bridge'),
+  pairBridge: (code: string, port: number) => request<{ check: string }>('/bridge/pair', { code, port }).then((r) => r.check),
+  confirmBridge: () => request<BridgeState>('/bridge/confirm', {}),
+  forgetBridge: () => request<BridgeState>('/bridge', {}, 'DELETE'),
   apps: () => request<Apps>('/apps'),
   saveApp: (a: Pick<App, 'name' | 'models' | 'pools' | 'dailyLimit'> & { id?: string }) => request<Apps>('/apps', a),
   deleteApp: (id: string) => request<Apps>(`/apps/${id}`, {}, 'DELETE'),

@@ -35,6 +35,7 @@ type Attachments struct {
 	Images, Files []string
 	Web           bool   // cevaptan önce internette aranır
 	Tools         bool   // model araç çağırabilir
+	Skill         Skill  // soruya özel iş tarifi; ID değil içeriği kaydedilir
 	Notify        bool   // cevap kısa sürse de bildirim bırakır; kaydedilmez
 	Spoken        bool   // cevap sesli okunacak; kaydedilmez
 	Quiet         bool   // bitince bildirim bırakmaz; kaydedilmez

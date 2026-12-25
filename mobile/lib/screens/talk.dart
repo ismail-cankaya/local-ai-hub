@@ -27,6 +27,7 @@ class TalkError extends Notifier<(int, String)> {
 class TalkNotifier extends Notifier<TalkState?> {
   Talk? _talk;
   String? _chatId;
+  bool _tools = false;
   late Device _device;
 
   @override
@@ -54,7 +55,7 @@ class TalkNotifier extends Notifier<TalkState?> {
     if (ref.mounted) state = null;
   }
 
-  Future<void> start(String? chatId) async {
+  Future<void> start(String? chatId, {bool tools = false}) async {
     _close();
     await ref.read(speakerProvider.notifier).stop();
     late final Talk talk;
@@ -72,6 +73,7 @@ class TalkNotifier extends Notifier<TalkState?> {
     endpointer = Endpointer(onStart: talk.heard, onEnd: (wav) => unawaited(talk.said(wav)));
     _talk = talk;
     _chatId = chatId;
+    _tools = tools;
     final opened = await _device.listen(endpointer.add, onStop: stop);
     if (_talk != talk) return; // açılırken vazgeçildi
     if (!opened) {
@@ -83,7 +85,7 @@ class TalkNotifier extends Notifier<TalkState?> {
 
   Future<Reading> _ask(String text, void Function() onSpeaking) async {
     final talk = _talk, api = ref.read(apiProvider), speaker = ref.read(speakerProvider.notifier);
-    final id = await _whenFree(() => sendQuestion(ref.read, _chatId, text, spoken: true));
+    final id = await _whenFree(() => sendQuestion(ref.read, _chatId, text, spoken: true, tools: _tools));
     final last = messagesOf(await api.get('/chats/$id')).last;
     Future<void> stop() async {
       await speaker.stop();
