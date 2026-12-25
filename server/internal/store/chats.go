@@ -50,6 +50,7 @@ type Message struct {
 	// Siblings aynı yerdeki seçeneklerdir (kendisi dahil), eskiden yeniye.
 	Siblings []string `json:"siblings,omitempty"`
 	Images   []Image  `json:"images,omitempty"`
+	Files    []File   `json:"files,omitempty"`
 }
 
 type Turn struct {
@@ -152,7 +153,7 @@ func (s *Store) PathTo(ctx context.Context, userID, chatID, leafID string) ([]Me
 		       coalesce(r.error_code, ''), coalesce(r.id, ''), coalesce(r.model, ''), m.created_at,
 		       (SELECT group_concat(id, ',' ORDER BY created_at, rowid) FROM messages WHERE chat_id = m.chat_id AND parent_id IS m.parent_id),
 		       (SELECT coalesce(group_concat(i.id || ':' || i.width || ':' || i.height, ' ' ORDER BY mi.position), '')
-		        FROM message_images mi JOIN images i ON i.id = mi.image_id WHERE mi.message_id = m.id)
+		        FROM message_images mi JOIN images i ON i.id = mi.image_id WHERE mi.message_id = m.id), `+filesOf+`
 		FROM path JOIN messages m ON m.id = path.id LEFT JOIN runs r ON r.message_id = m.id
 		ORDER BY depth DESC`, leafID, chatID, userID)
 	if err != nil {
@@ -162,11 +163,14 @@ func (s *Store) PathTo(ctx context.Context, userID, chatID, leafID string) ([]Me
 	out := []Message{}
 	for rows.Next() {
 		var m Message
-		var siblings, images string
-		if err := rows.Scan(&m.ID, &m.ParentID, &m.Role, &m.Content, &m.Status, &m.ErrorCode, &m.RunID, &m.Model, &m.CreatedAt, &siblings, &images); err != nil {
+		var siblings, images, files string
+		if err := rows.Scan(&m.ID, &m.ParentID, &m.Role, &m.Content, &m.Status, &m.ErrorCode, &m.RunID, &m.Model, &m.CreatedAt, &siblings, &images, &files); err != nil {
 			return nil, err
 		}
 		if m.Images, err = parseImages(images); err != nil {
+			return nil, err
+		}
+		if m.Files, err = parseFiles(files); err != nil {
 			return nil, err
 		}
 		m.Siblings = strings.Split(siblings, ",")
@@ -175,8 +179,12 @@ func (s *Store) PathTo(ctx context.Context, userID, chatID, leafID string) ([]Me
 	return out, rows.Err()
 }
 
-// StartTurn kullanıcı mesajını ve boş cevabı birlikte kaydeder.
 func (s *Store) StartTurn(ctx context.Context, userID, chatID, content, model string, images ...string) (Turn, error) {
+	return s.StartTurnWith(ctx, userID, chatID, content, model, Attachments{Images: images})
+}
+
+// StartTurnWith kullanıcı mesajını, eklerini ve boş cevabı birlikte kaydeder.
+func (s *Store) StartTurnWith(ctx context.Context, userID, chatID, content, model string, with Attachments) (Turn, error) {
 	var turn Turn
 	err := s.change(ctx, func(tx *sql.Tx) (string, error) {
 		c, err := idleChat(ctx, tx, userID, chatID)
@@ -187,7 +195,10 @@ func (s *Store) StartTurn(ctx context.Context, userID, chatID, content, model st
 		if err := insertMessage(ctx, tx, userID, chatID, user); err != nil {
 			return "", err
 		}
-		if err := attachImages(ctx, tx, userID, user.ID, images); err != nil {
+		if err := attachImages(ctx, tx, userID, user.ID, with.Images); err != nil {
+			return "", err
+		}
+		if err := attachFiles(ctx, tx, userID, user.ID, with.Files); err != nil {
 			return "", err
 		}
 		if c.Title == "" {

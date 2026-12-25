@@ -30,10 +30,10 @@ test('yapıştırılan görsel küçültülür ve mesajla gider', async () => {
 
 test('sürüklenen ve seçilen görseller eklenir, biri çıkarılır', async () => {
   const box = await ready()
-  fireEvent.drop(box, { dataTransfer: { files: [png('a.png'), new File(['x'], 'b.txt', { type: 'text/plain' })] } })
+  fireEvent.drop(box, { dataTransfer: { files: [png('a.png')] } })
   await screen.findByRole('img', { name: 'Eklenen görsel' })
-  await waitFor(() => expect((screen.getByLabelText('Görsel ekle') as HTMLInputElement).disabled).toBe(false))
-  await userEvent.upload(screen.getByLabelText('Görsel ekle'), png('c.png'))
+  await waitFor(() => expect((screen.getByLabelText('Dosya ekle') as HTMLInputElement).disabled).toBe(false))
+  await userEvent.upload(screen.getByLabelText('Dosya ekle'), png('c.png'))
   await waitFor(() => expect(screen.getAllByRole('img', { name: 'Eklenen görsel' })).toHaveLength(2))
   await userEvent.click(screen.getAllByRole('button', { name: 'Görseli çıkar' })[0]!)
   expect(screen.getAllByRole('img', { name: 'Eklenen görsel' })).toHaveLength(1)

@@ -107,6 +107,10 @@ func (s *Store) DeleteChat(ctx context.Context, userID, id string) error {
 			SELECT user_id, 'chat', id FROM chats WHERE id = ? AND user_id = ? AND deleted_at IS NOT NULL`, id, userID)); err != nil {
 			return err
 		}
+		files, err := column(ctx, tx, `SELECT DISTINCT file_id FROM message_files JOIN messages ON id = message_id WHERE chat_id = ?`, id)
+		if err != nil {
+			return err
+		}
 		// Dalların paylaştığı görsel de sohbetle birlikte gider; başka sohbette kullanılan kalır.
 		for _, q := range []string{`DELETE FROM images WHERE id IN (SELECT image_id FROM message_images JOIN messages ON id = message_id WHERE chat_id = ?1)
 				AND id NOT IN (SELECT image_id FROM message_images JOIN messages ON id = message_id WHERE chat_id <> ?1)`,
@@ -116,12 +120,34 @@ func (s *Store) DeleteChat(ctx context.Context, userID, id string) error {
 				return err
 			}
 		}
+		for _, f := range files {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM files WHERE id = ? AND `+unusedFile, f); err != nil {
+				return err
+			}
+		}
 		return nil
 	})
 	if err == nil {
 		s.notify()
 	}
 	return err
+}
+
+// column tek sütunlu bir sorgunun satırlarını döner.
+func column(ctx context.Context, tx *sql.Tx, query string, args ...any) (out []string, err error) {
+	rows, err := tx.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var s string
+		if err := rows.Scan(&s); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
 }
 
 func (s *Store) AddFolder(ctx context.Context, userID, name string) (Folder, error) {

@@ -1,7 +1,14 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
 import { api, UNPAIRED, ApiError, codeOf, followRun, type Assistant, type Prompt, type Chat, type Download, type Folder, type Health, type Message, type Model, type Resources, type Session } from './api'
 
 const NAVIGATED = 'hub:navigate'
+
+/** Bağlantıyı sayfayı yeniden yüklemeden açar; yeni sekme kısayolları çalışmayı sürdürür. */
+export function follow(e: MouseEvent<HTMLAnchorElement>) {
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return
+  e.preventDefault()
+  navigate(e.currentTarget.pathname + e.currentTarget.hash)
+}
 
 export function navigate(path: string) {
   history.pushState(null, '', path)
@@ -130,7 +137,7 @@ export function useConversation(id: string | null, connected: boolean) {
         text = next
         frame ||= requestAnimationFrame(flush)
       },
-      onQueued: (queued) => patch({ queued }),
+      onState: (state) => patch(state),
       onDone: (status, errorCode) => {
         cancelAnimationFrame(frame)
         patch(text ? { content: text, status, errorCode } : { status, errorCode })

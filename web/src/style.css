@@ -97,6 +97,11 @@ main.home { justify-content: center; padding-bottom: 14vh; }
 .composer .images img { height: 4.5rem; }
 .composer .images span { position: relative; }
 .composer .images button { position: absolute; top: 0.2rem; right: 0.2rem; width: 1.6rem; height: 1.6rem; padding: 0; border: 0; border-radius: 50%; background: #101a3ad9; color: #fff; line-height: 1; }
+.files { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; flex: 1 1 100%; margin: 0.4rem 0; padding: 0; list-style: none; font-size: 0.95rem; overflow-wrap: anywhere; }
+.files a { color: var(--turquoise); }
+.composer .files { margin: 0 0.5rem 0.6rem; }
+.composer .files button { margin-left: 0.3rem; padding: 0 0.4rem; border: 0; background: none; color: var(--muted); font-size: 1.1rem; line-height: 1; }
+.part p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .attach { position: relative; padding: 0.35rem 0.5rem; border-radius: 6px; font-size: 0.9rem; color: var(--turquoise); cursor: pointer; }
 .attach.off { color: var(--muted); cursor: default; }
 .attach input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: inherit; }

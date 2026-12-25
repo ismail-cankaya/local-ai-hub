@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { Assistant, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session } from '../api'
+import type { Assistant, FileInfo, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session } from '../api'
 
 export class FakeEventSource extends EventTarget {
   static all: FakeEventSource[] = []
@@ -36,6 +36,7 @@ export class FakeServer {
   devices: Device[] = []
   trash: Chat[] = []
   folders: Folder[] = []
+  files: FileInfo[] = []
   assistants: Assistant[] = []
   prompts: Prompt[] = []
   instructions = ''
@@ -166,6 +167,11 @@ export class FakeServer {
       this.session = { local: false, paired: true }
       return [200, { ok: true }]
     }
+    if (path === '/files') {
+      this.files.push({ id: `file${this.files.length + 1}`, name: body.name ?? '', size: 3, parts: 1, createdAt: 1 })
+      return [200, { file: this.files.at(-1) }]
+    }
+    if (path.startsWith('/files/')) return [200, { file: this.files.find((f) => path.endsWith(f.id)), parts: [{ label: 'sayfa 1', text: 'dosyanın metni' }] }]
     if (path === '/images') return [200, { image: { id: `img${++this.images}`, width: 4, height: 3 } }]
     if (path === '/chats' && method === 'GET') return [200, { chats: this.chats }]
     if (path === '/chats') {

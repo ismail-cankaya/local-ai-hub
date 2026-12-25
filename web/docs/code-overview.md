@@ -12,6 +12,7 @@ React 19 arayüzü. Derlemesi servisin içine gömülür (`server/internal/webui
 - **Oturum:** Servis 401 dönerse `hub:unpaired` olayı yayımlanır ve eşleşme ekranı açılır.
 - **Sohbet listesi:** `Sidebar.tsx`; arama yazılınca listenin yerini sonuçlar alır.
 - **Görsel:** `image.ts` dosyayı tarayıcıda küçültür, servise yalnızca sonucu gider.
+- **Dosya:** `Composer` ekler, `FilePage` okunan metni gösterir.
 - **Güvenlik:** Model çıktısında ham HTML işlenmez, görsel yerine bağlantı gösterilir.
 - **Hata metni:** Servis yalnızca kod gönderir; `error.<kod>` anahtarı dil dosyasındadır.
 - **Tasarım:** İznik çinisi renkleri. Soru, cevabının başlığıdır; balon yoktur. Yazı tipi pakete dahildir, dışarıdan yüklenmez.

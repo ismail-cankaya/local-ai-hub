@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { imageUrl, type Message } from './api'
+import { follow } from './hooks'
 import { errorText, t } from './i18n'
 import { CopyButton, Markdown } from './Markdown'
 
@@ -70,6 +71,11 @@ function Question({ message: m, onEdit, onBranch }: { message: Message; onEdit?:
           ))}
         </div>
       )}
+      {m.files && (
+        <p className="files">
+          {m.files.map((f) => <a key={f.id} href={`/files/${f.id}`} onClick={follow}>{f.name}</a>)}
+        </p>
+      )}
       <Branches message={m} onBranch={onBranch} />
       {onEdit && <button type="button" className="quiet" onClick={() => setDraft(m.content)}>{t('question.edit')}</button>}
     </div>
@@ -80,7 +86,7 @@ function Answer({ message: m, onRegenerate, onBranch }: { message: Message; onRe
   const text = note(m)
   return (
     <article className="answer" aria-busy={m.status === 'running'}>
-      {m.content ? <Markdown text={m.content} /> : m.status === 'running' && (m.queued ? <p className="waiting" role="status">{t('answer.queued')}</p> : <Waiting />)}
+      {m.content ? <Markdown text={m.content} /> : m.status === 'running' && (m.reading?.total ? <p className="waiting" role="status">{t('answer.reading', { at: String(m.reading.done + 1), total: String(m.reading.total) })}</p> : m.queued ? <p className="waiting" role="status">{t('answer.queued')}</p> : <Waiting />)}
       {text && <p className={m.status === 'failed' ? 'note failed' : 'note'}>{text}</p>}
       {m.status !== 'running' && (
         <footer>
