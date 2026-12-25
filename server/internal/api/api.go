@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/access"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/apps"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/artifacts"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/connections"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
@@ -52,6 +53,7 @@ type Options struct {
 	Schedules    *schedule.Service
 	Workspaces   *workspace.Service
 	WorkspaceEnv *workspace.WSL
+	Apps         *apps.Service
 
 	Helpers         *helpers.Installer
 	HelperDownloads *library.Downloads
@@ -204,6 +206,10 @@ func (s *server) routes() []route {
 		{"POST /api/v1/users", local, s.saveUser},
 		{"POST /api/v1/users/{id}/close", local, s.closeUser},
 		{"DELETE /api/v1/users/{id}", local, s.deleteUser},
+		{"GET /api/v1/apps", local, s.listApps},
+		{"POST /api/v1/apps", local, s.saveApp},
+		{"DELETE /api/v1/apps/{id}", local, s.deleteApp},
+		{"GET /api/v1/apps/{id}/calls", local, s.appCalls},
 		{"GET /api/v1/shares", member, s.listShares},
 		{"POST /api/v1/chats/{id}/share", member, s.shareChat},
 		{"DELETE /api/v1/shares/{id}", member, s.deleteShare},
@@ -221,7 +227,11 @@ func New(o Options) http.Handler {
 		writeError(w, http.StatusNotFound, "not_found")
 	}))
 	mux.HandleFunc("/", s.web)
-	return guard(s.Access, s.Store, mux)
+	var door http.Handler
+	if s.Apps != nil {
+		door = s.Apps
+	}
+	return guard(s.Access, s.Store, door, mux)
 }
 
 func (s *server) health(w http.ResponseWriter, r *http.Request) {

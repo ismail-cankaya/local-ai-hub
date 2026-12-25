@@ -119,6 +119,15 @@ func (c *Client) Chat(ctx context.Context, req engine.ChatRequest, onText func(s
 	if req.Temperature != nil {
 		options["temperature"] = *req.Temperature
 	}
+	if req.TopP != nil {
+		options["top_p"] = *req.TopP
+	}
+	if req.Seed != nil {
+		options["seed"] = *req.Seed
+	}
+	if len(req.Stop) > 0 {
+		options["stop"] = req.Stop
+	}
 	body := map[string]any{"model": req.Model, "messages": messages, "stream": true, "options": options}
 	if req.Format != nil {
 		body["format"] = req.Format

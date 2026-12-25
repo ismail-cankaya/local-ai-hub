@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/access"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/apps"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
 )
 
@@ -36,8 +37,17 @@ func callerOf(r *http.Request) caller {
 func userOf(r *http.Request) store.User { return callerOf(r).user }
 
 // guard her isteğin nereden geldiğini belirler ve izinsiz olanı durdurur (ADR-0006, ADR-0010).
-func guard(a *access.Access, st *store.Store, next http.Handler) http.Handler {
+func guard(a *access.Access, st *store.Store, open, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if open != nil && apps.Mine(r.URL.Path) {
+			// Uygulamaları adres değil anahtar tanıtır (ADR-0036); uzaktan erişim kapalıysa dışarıdan yine gelinmez.
+			if forwarded(r) && !remote(a, r) {
+				writeError(w, http.StatusForbidden, "forbidden_host")
+				return
+			}
+			open.ServeHTTP(w, r)
+			return
+		}
 		h := w.Header()
 		h.Set("Content-Security-Policy", csp)
 		h.Set("X-Content-Type-Options", "nosniff")
@@ -48,7 +58,7 @@ func guard(a *access.Access, st *store.Store, next http.Handler) http.Handler {
 		switch {
 		case localHost(r.Host) && !forwarded(r):
 			c.local, origin = true, "http://"+r.Host
-		case a != nil && a.RemoteHost() != "" && r.Host == a.RemoteHost() && r.Header.Get("Tailscale-Funnel-Request") == "":
+		case remote(a, r):
 			origin = "https://" + r.Host
 		default:
 			writeError(w, http.StatusForbidden, "forbidden_host")
@@ -108,6 +118,11 @@ func guard(a *access.Access, st *store.Store, next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(ctx, callerKey{}, c)))
 	})
+}
+
+// remote isteğin izin verilen uzak adresten, genel internete açılmadan geldiğini söyler.
+func remote(a *access.Access, r *http.Request) bool {
+	return a != nil && a.RemoteHost() != "" && r.Host == a.RemoteHost() && r.Header.Get("Tailscale-Funnel-Request") == ""
 }
 
 // level bir ucu kimin kullanabileceğidir. Sıfır değeri geçersizdir: düzeyi unutulan uç açılmaz.

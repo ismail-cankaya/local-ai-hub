@@ -397,6 +397,40 @@ export interface Session {
   user?: Person
 }
 
+/** Yerel modeli anahtarla kullanan uygulama. */
+export interface App {
+  id: string
+  name: string
+  /** Boş: bütün modeller. */
+  models: string[]
+  /** Boş: hiçbiri. */
+  pools: string[]
+  dailyLimit: number
+  createdAt: number
+  lastUsedAt: number
+  today: number
+  failed: number
+  tokens: number
+}
+
+export interface Apps {
+  apps: App[]
+  port: number
+  host?: string
+  /** Yalnızca anahtar üretilen cevapta gelir. */
+  token?: string
+}
+
+export interface AppCall {
+  kind: string
+  model: string
+  errorCode?: string
+  promptTokens: number
+  outputTokens: number
+  durationMs: number
+  createdAt: number
+}
+
 export interface Person {
   id: string
   name: string
@@ -635,6 +669,10 @@ export const api = {
   saveUser: (p: { id?: string; name: string; role: string; models: string[]; dailyLimit: number; days?: number }) => request<{ users: Person[] }>('/users', p).then((r) => r.users),
   closeUser: (id: string) => request<{ users: Person[] }>(`/users/${id}/close`, {}).then((r) => r.users),
   deleteUser: (id: string) => request<{ users: Person[] }>(`/users/${id}`, {}, 'DELETE').then((r) => r.users),
+  apps: () => request<Apps>('/apps'),
+  saveApp: (a: Pick<App, 'name' | 'models' | 'pools' | 'dailyLimit'> & { id?: string }) => request<Apps>('/apps', a),
+  deleteApp: (id: string) => request<Apps>(`/apps/${id}`, {}, 'DELETE'),
+  appCalls: (id: string) => request<{ calls: AppCall[] }>(`/apps/${id}/calls`).then((r) => r.calls),
   shares: () => request<{ shares: Share[] }>('/shares').then((r) => r.shares),
   share: (chatId: string, days: number) => request<{ path: string; url?: string }>(`/chats/${chatId}/share`, { days }),
   unshare: (id: string) => request(`/shares/${id}`, {}, 'DELETE'),

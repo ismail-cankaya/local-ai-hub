@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: local-ai-hub API
-  version: 6.0.0
+  version: 6.1.0
   description: |
     Yalnızca 127.0.0.1 üzerinde sunulur. Gövdeli istekler application/json olmalıdır.
     Uzak cihaz eşleşmeden yalnızca /session ve /pairing/claim uçlarına ulaşır, ötekiler 401 döner.
@@ -539,6 +539,66 @@ paths:
       responses:
         '200': { description: Tamam }
         '404': { description: Bulunamadı }
+  /apps:
+    get:
+      summary: Uygulamalar ve kullanımları
+      responses:
+        '200': { description: Tamam }
+        '403': { description: Yalnızca bu bilgisayardan }
+    post:
+      summary: Uygulama ekler ya da değiştirir (name, models, pools, dailyLimit); eklerken token bir kez döner
+      responses:
+        '200': { description: Tamam }
+        '400': { description: İstek karşılanamıyor }
+        '403': { description: Yalnızca bu bilgisayardan }
+  /apps/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    delete:
+      summary: Anahtarı iptal eder, kaydı siler
+      responses:
+        '200': { description: Tamam }
+        '403': { description: Yalnızca bu bilgisayardan }
+        '404': { description: Bulunamadı }
+  /apps/{id}/calls:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get:
+      summary: Son 50 istek; metin içermez
+      responses:
+        '200': { description: Tamam }
+        '403': { description: Yalnızca bu bilgisayardan }
+        '404': { description: Bulunamadı }
+  /v1/models:
+    servers: [{ url: / }]
+    get:
+      summary: Anahtara açık modeller (Authorization Bearer)
+      responses:
+        '200': { description: Tamam }
+        '401': { description: Uygulama anahtarı geçersiz }
+  /v1/chat/completions:
+    servers: [{ url: / }]
+    post:
+      summary: OpenAI Chat Completions; stream, tools, response_format ve data adresli görsel
+      responses:
+        '200': { description: Tamam }
+        '400': { description: İstek karşılanamıyor }
+        '401': { description: Uygulama anahtarı geçersiz }
+        '429': { description: Sınır doldu }
+  /v1/embeddings:
+    servers: [{ url: / }]
+    post:
+      summary: OpenAI Embeddings
+      responses:
+        '200': { description: Tamam }
+        '400': { description: İstek karşılanamıyor }
+        '401': { description: Uygulama anahtarı geçersiz }
+        '429': { description: Sınır doldu }
+  /mcp:
+    servers: [{ url: / }]
+    post:
+      summary: Durumsuz MCP sunucusu (Streamable HTTP); list_pools, search_knowledge, read_document
+      responses:
+        '200': { description: Tamam }
+        '401': { description: Uygulama anahtarı geçersiz }
   /evals:
     get:
       summary: Son deneme ve modellerin son sınama puanları
