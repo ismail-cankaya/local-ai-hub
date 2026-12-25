@@ -2,6 +2,7 @@
 
 | Alan | Değer |
 |---|---|
+| 5.3 | [Arka plan görevleri](releases/5.3-background-jobs.md): 👀 gerçek modelle deneme bekliyor |
 | 5.2 | [Kod çalıştırma](releases/5.2-code-execution.md): 👀 gerçek modelle deneme bekliyor |
 | 5.1 | [MCP bağlantıları](releases/5.1-mcp-connections.md): 👀 gerçek sunucularla deneme bekliyor |
 | 5.0 | [Araç çağırma ve izinler](releases/5.0-tool-permissions.md): 👀 gerçek modelle deneme bekliyor |

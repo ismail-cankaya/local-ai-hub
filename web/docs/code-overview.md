@@ -32,6 +32,7 @@ React 19 arayüzü. Derlemesi servisin içine gömülür (`server/internal/webui
 
 - **Bağlantılar:** `Connections.tsx` sayfa, `recipes.ts` hazır tarifler; paket sürümleri sabittir.
 - **Python:** `python.ts` duyurulan işi alır, Pyodide'ı kapalı çerçeveye bellekten verir, süre dolunca çerçeveyi kaldırır.
+- **Jobs.tsx:** Görevler sayfası ve sohbetin sonundaki görev kartı.
 - **Güvenlik:** Model çıktısında ham HTML işlenmez, görsel yerine bağlantı gösterilir.
 - **Hata metni:** Servis yalnızca kod gönderir; `error.<kod>` anahtarı dil dosyasındadır.
 - **Tasarım:** İznik çinisi renkleri. Soru, cevabının başlığıdır; balon yoktur. Yazı tipi pakete dahildir, dışarıdan yüklenmez.

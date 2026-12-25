@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -230,11 +231,23 @@ func (l *toolLoop) wait(ctx context.Context, rec store.ToolCall, canRemember boo
 	rec.CanRemember = canRemember
 	l.setState(l.turn.RunID, func(x *live) { x.pending, x.calls = p, append(slices.Clip(x.calls), rec) })
 	l.slot.free()
-	select {
-	case decision := <-p.decided:
-		return decision, l.slot.take(ctx)
-	case <-ctx.Done():
-		return "", ctx.Err()
+	var late <-chan time.Time
+	if l.opts.AskAfter > 0 {
+		timer := time.NewTimer(l.opts.AskAfter)
+		defer timer.Stop()
+		late = timer.C
+	}
+	for {
+		select {
+		case decision := <-p.decided:
+			return decision, l.slot.take(ctx)
+		case <-late:
+			if err := l.store.AddNotification(ctx, l.userID, l.chatID, "Bir araç için iznin bekleniyor.", store.StatusWaiting, l.turn.Assistant.Model); err != nil {
+				slog.Error("bildirim kaydedilemedi", "çalışma", l.turn.RunID, "hata", err)
+			}
+		case <-ctx.Done():
+			return "", ctx.Err()
+		}
 	}
 }
 

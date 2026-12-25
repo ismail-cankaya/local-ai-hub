@@ -126,6 +126,7 @@ class FakeServer extends http.BaseClient {
   final chats = <Map<String, dynamic>>[];
   final messages = <String, List<Map<String, dynamic>>>{};
   final folders = <Map<String, dynamic>>[], projects = <Map<String, dynamic>>[], memories = <Map<String, dynamic>>[];
+  Map<String, dynamic>? job;
   List<String> models = ['qwen2.5:7b'];
   bool canSearch = false;
   final streams = <String, StreamController<List<int>>>{};
@@ -238,7 +239,7 @@ class FakeServer extends http.BaseClient {
         ..add({'id': 'a$n', 'role': 'assistant', 'content': '', 'status': 'running', 'runId': 'r$n', 'model': body['model']});
       return (202, {'runId': 'r$n'});
     }
-    if (part[1] == 'chats' && part.length == 3) return (200, {'chat': <String, dynamic>{}, 'messages': messages[part[2]]});
+    if (part[1] == 'chats' && part.length == 3) return (200, {'chat': <String, dynamic>{}, 'messages': messages[part[2]], 'job': job});
     return (200, {'ok': true});
   }
 }

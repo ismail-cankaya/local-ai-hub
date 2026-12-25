@@ -52,6 +52,7 @@ type ChatRequest struct {
 	MaxTokens     int
 	Temperature   *float64 // nil: modelin varsayılanı
 	Tools         []ToolSpec
+	Format        json.RawMessage // doluysa cevap bu JSON şemasına uyar
 }
 
 type Result struct {

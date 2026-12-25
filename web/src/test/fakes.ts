@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { Artifact, Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session, Speech, Voice, Helpers, WebSearch, Picture, Model, Connection, ToolCall, ToolInfo } from '../api'
+import type { Artifact, Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session, Speech, Voice, Helpers, WebSearch, Picture, Model, Job, Connection, ToolCall, ToolInfo } from '../api'
 
 export class FakeEventSource extends EventTarget {
   static all: FakeEventSource[] = []
@@ -64,6 +64,7 @@ export class FakeServer {
   tools: ToolInfo[] = [{ name: 'calculate', level: 'read', enabled: true }, { name: 'web_search', level: 'network', enabled: true }]
   toolCalls: ToolCall[] = []
   connections: Connection[] = []
+  task: Job | null = null
   bodies: unknown[] = []
   calls: string[] = []
   nextError: { status: number; code: string } | null = null
@@ -268,6 +269,9 @@ export class FakeServer {
     }
     if (path.startsWith('/files/')) return [200, { file: this.files.find((f) => path.endsWith(f.id)), parts: [{ label: 'sayfa 1', text: 'dosyanın metni' }] }]
     if (path === '/images') return [200, { image: { id: `img${++this.images}`, width: 4, height: 3 } }]
+    if (path === '/jobs' && method === 'GET') return [200, { jobs: this.task ? [this.task] : [] }]
+    if (path === '/jobs') return [200, { job: (this.task = { ...fakeJob, goal: (body as unknown as Job).goal }) }]
+    if (path.startsWith('/jobs/')) return [200, { job: this.task }]
     if (path === '/chats' && method === 'GET') return [200, { chats: this.chats }]
     if (path === '/chats') {
       const id = `c${++this.n}`
@@ -278,7 +282,7 @@ export class FakeServer {
     const [, , id = '', , target, regen] = path.split('/')
     const list = this.messages[id]
     if (!list) return [404, { error: { code: 'not_found' } }]
-    if (method === 'GET') return [200, { chat: this.chats.find((c) => c.id === id), messages: list }]
+    if (method === 'GET') return [200, { chat: this.chats.find((c) => c.id === id), messages: list, job: this.task?.chatId === id ? this.task : null }]
     if (path.endsWith('/branch')) return [200, { ok: true }]
     if (body.editOf) this.messages[id] = list.slice(0, list.findIndex((m) => m.id === body.editOf))
     if (regen) this.messages[id] = list.filter((m) => m.id !== target)
@@ -288,6 +292,8 @@ export class FakeServer {
     return [202, { runId }]
   }
 }
+
+export const fakeJob: Job = { id: 'g1', chatId: 'c1', goal: 'Rapor', status: 'waiting_plan', limitMinutes: 30, limitCalls: 30, spentMs: 0, calls: 0, steps: [{ n: 1, title: 'Bul', status: 'pending' }, { n: 2, title: 'Yaz', status: 'pending' }], createdAt: 1 }
 
 export function message(id: string, role: 'user' | 'assistant', content: string, status: Message['status'] = 'complete'): Message {
   return { id, role, content, status, createdAt: 1 }

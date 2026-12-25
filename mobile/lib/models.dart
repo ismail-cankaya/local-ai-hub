@@ -55,6 +55,31 @@ class ToolCall {
   final bool canRemember;
 }
 
+/// Arka plan görevinin durumu.
+class Job {
+  Job(Json j)
+    : id = j['id'] as String,
+      status = j['status'] as String,
+      reason = j['reason'] as String? ?? '',
+      limitMinutes = j['limitMinutes'] as int? ?? 0,
+      limitCalls = j['limitCalls'] as int? ?? 0,
+      spentMs = j['spentMs'] as int? ?? 0,
+      calls = j['calls'] as int? ?? 0,
+      checked = (j['review'] as Map?)?['checked'] as int?,
+      weak = ((j['review'] as Map?)?['weak'] as List? ?? const []).cast<String>(),
+      steps = [for (final s in j['steps'] as List? ?? const []) (title: (s as Map)['title'] as String, status: s['status'] as String)];
+  final String id, status, reason;
+  final int limitMinutes, limitCalls, spentMs, calls;
+  final int? checked;
+  final List<String> weak;
+  final List<({String title, String status})> steps;
+
+  bool get stopped => status == 'paused' || status == 'failed';
+  bool get over => status == 'complete' || status == 'cancelled';
+}
+
+Job? jobOf(Json j) => j['job'] == null ? null : Job((j['job'] as Map).cast<String, dynamic>());
+
 class Message {
   Message(Json j)
     : id = j['id'] as String,

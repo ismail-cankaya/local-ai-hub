@@ -24,6 +24,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/evals"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/hardware"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/helpers"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/jobs"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/knowledge"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/library"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/paint"
@@ -81,7 +82,8 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	connected := connections.New(st, filepath.Join(cfg.DataDir, "connections"))
 	toolbox.Extend(connected.Tools)
 	const contextTokens = 8192
-	manager = runs.New(st, eng, runs.Options{ContextTokens: contextTokens, FlushEvery: 500 * time.Millisecond, Search: index, Web: search, Tools: toolbox, NotifyAfter: 20 * time.Second})
+	manager = runs.New(st, eng, runs.Options{ContextTokens: contextTokens, FlushEvery: 500 * time.Millisecond, Search: index, Web: search, Tools: toolbox, NotifyAfter: 20 * time.Second, AskAfter: 15 * time.Second})
+	background := jobs.NewManager(st, manager, eng, jobs.Options{Tools: toolbox, RetryIn: 20 * time.Second})
 	editor := artifacts.New(st, eng, manager.Exclusive, contextTokens)
 	exams := evals.New(eng, manager, st)
 	downloads := library.New(eng, func() (int64, error) {
@@ -102,7 +104,7 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	srv := &http.Server{
 		Handler: api.New(api.Options{Version: version, Port: port, Web: webui.FS(), Store: st, Engine: eng, Runs: manager,
 			ModelStore: eng, Downloads: downloads, Evals: exams, Knowledge: index, Search: search, Artifacts: editor, Access: access.New(st),
-			Speech: dictation, Voice: voice.New(st, installer), Paint: pictures, Tools: toolbox, Connections: connected, Sandbox: python, Helpers: installer, HelperDownloads: helperDownloads, Restart: stop}),
+			Speech: dictation, Voice: voice.New(st, installer), Paint: pictures, Tools: toolbox, Connections: connected, Sandbox: python, Jobs: background, Helpers: installer, HelperDownloads: helperDownloads, Restart: stop}),
 		// Kapanışta açık akışlar bu bağlamla biter; yoksa kapanış onları beklerdi.
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 		ReadHeaderTimeout: 10 * time.Second,
@@ -116,6 +118,9 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 		return false, err
 	}
 	if err := st.PruneUploads(ctx, time.Now().Add(-24*time.Hour)); err != nil {
+		return false, err
+	}
+	if err := background.Resume(ctx); err != nil {
 		return false, err
 	}
 	go dailyBackups(ctx, st)
@@ -137,6 +142,7 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	pictures.Shutdown()
 	exams.Shutdown()
 	editor.Shutdown()
+	background.Shutdown() // cevaplardan önce: yarım adım yarım kalsın, açılışta sürsün
 	connected.Shutdown()
 	manager.Shutdown() // akışlar da böylece kapanır
 	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)

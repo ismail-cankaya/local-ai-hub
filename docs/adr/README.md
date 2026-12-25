@@ -32,5 +32,6 @@
 | [0028](0028-tool-permissions.md) | Araç çağırma ve izinler |
 | [0029](0029-mcp-connections.md) | MCP bağlantıları |
 | [0030](0030-python-sandbox.md) | Kapalı Python |
+| [0031](0031-background-jobs.md) | Arka plan görevleri |
 
 Kullanıcı 2026-12-25'te teknik seçimlerin sorulmadan yapılmasını istedi. Araç izinleri ve remote-control'den kod alma kararları ilgili sürüm başlarken yazılır.

@@ -32,7 +32,7 @@ func (s *server) notifications(w http.ResponseWriter, r *http.Request) {
 	limit := time.NewTimer(min(time.Duration(min(wait, 60))*time.Second, maxNotificationWait))
 	defer limit.Stop()
 	for {
-		running := s.Runs.Active() // listeden önce: arada biten işin haberi listede olur
+		running := s.Runs.Active() || s.Jobs.Active() // listeden önce: arada biten işin haberi listede olur
 		list, last, err := s.Store.NotificationsAfter(r.Context(), store.LocalUserID, after)
 		if err != nil {
 			fail(w, err)

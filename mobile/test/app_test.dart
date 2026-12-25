@@ -42,6 +42,38 @@ void main() {
     await closeApp(tester);
   });
 
+  testWidgets('görev kararı telefondan verilir', (tester) async {
+    server.addChat('g', [
+      {'id': 'u', 'role': 'user', 'content': 'Rapor hazırla', 'createdAt': 1},
+    ]);
+    server.job = {
+      'id': 'j1',
+      'status': 'paused',
+      'reason': 'time',
+      'limitMinutes': 30,
+      'limitCalls': 10,
+      'spentMs': 1800000,
+      'calls': 4,
+      'steps': [
+        {'title': 'Bul', 'status': 'done'},
+        {'title': 'Yaz', 'status': 'pending'},
+      ],
+    };
+    await openApp(tester, server, device);
+    await tester.tap(find.byTooltip('Sohbet listesi'));
+    await settle(tester);
+    await tester.tap(find.text('Rapor hazırla'));
+    await settle(tester);
+    expect(find.text('30 dakikalık sınır doldu.'), findsOneWidget);
+    server.job = {...server.job!, 'status': 'running', 'reason': ''};
+    await tester.tap(find.text('Sürdür'));
+    await settle(tester);
+    expect(server.calls, contains('POST /jobs/j1'));
+    expect(server.bodies.last, {'action': 'continue'});
+    expect(find.text('Görev sürüyor'), findsOneWidget);
+    await closeApp(tester);
+  });
+
   testWidgets('yanlış kod açıklanır', (tester) async {
     await openApp(tester, server, device, paired: false);
     await tester.enterText(find.byType(TextField).first, 'pc.tail1.ts.net');

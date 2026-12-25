@@ -108,6 +108,25 @@ export interface ToolCall {
   chatId?: string
 }
 
+export type JobAction = 'approve' | 'continue' | 'finish' | 'cancel'
+
+export interface Job {
+  id: string
+  chatId: string
+  goal: string
+  status: 'planning' | 'waiting_plan' | 'running' | 'paused' | 'reporting' | 'complete' | 'failed' | 'cancelled'
+  /** Durduysa time, calls ya da stopped; başarısızsa hata kodu. */
+  reason?: string
+  limitMinutes: number
+  limitCalls: number
+  spentMs: number
+  calls: number
+  /** Kaynak gösteren kaç cümle denetlendi, hangileri kaynağında bulunamadı. */
+  review?: { checked: number; weak: string[] }
+  steps: { n: number; title: string; status: 'pending' | 'running' | 'done' }[]
+  createdAt: number
+}
+
 export interface ToolInfo {
   name: string
   level: Level
@@ -442,7 +461,7 @@ export const api = {
   health: () => request<Health>('/health'),
   models: () => request<{ models: Model[] }>('/models').then((r) => r.models),
   chats: () => request<{ chats: Chat[] }>('/chats').then((r) => r.chats),
-  chat: (id: string) => request<{ chat: Chat; messages: Message[] }>(`/chats/${encodeURIComponent(id)}`),
+  chat: (id: string) => request<{ chat: Chat; messages: Message[]; job?: Job | null }>(`/chats/${encodeURIComponent(id)}`),
   createChat: (model: string, choice?: { assistantId?: string; collectionId?: string; projectId?: string; memoryOff?: boolean }) => request<{ chat: Chat }>('/chats', { model, ...choice }).then((r) => r.chat),
   send: (id: string, content: string, model: string, extra?: { editOf?: string; images?: string[]; files?: string[]; web?: boolean; tools?: boolean; spoken?: boolean }) => request<{ runId: string }>(`/chats/${id}/messages`, { content, model, ...extra }),
   addImage: (data: string) => request<{ image: Image }>('/images', { data }).then((r) => r.image),
@@ -534,6 +553,9 @@ export const api = {
   decide: (runId: string, callId: string, decision: Decision) => request(`/runs/${runId}/calls/${callId}`, { decision }),
   claimJob: (id: string) => request<{ job: PythonJob }>(`/sandbox/jobs/${id}/claim`, {}).then((r) => r.job),
   finishJob: (id: string, outcome: PythonOutcome) => request(`/sandbox/jobs/${id}/result`, outcome),
+  jobs: () => request<{ jobs: Job[] }>('/jobs').then((r) => r.jobs),
+  createJob: (job: { goal: string; model: string; askPlan: boolean; minutes: number; calls: number }) => request<{ job: Job }>('/jobs', job).then((r) => r.job),
+  decideJob: (id: string, action: JobAction, steps?: string[]) => request(`/jobs/${id}`, { action, ...(steps && { steps }) }),
   tools: () => request<Tools>('/tools'),
   setTool: (name: string, enabled: boolean) => request<Tools>('/tools', { name, enabled }),
   connections: () => request<{ connections: Connection[] }>('/connections').then(connectionsOf),

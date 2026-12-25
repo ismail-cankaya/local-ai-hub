@@ -13,6 +13,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/connections"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/documents"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/helpers"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/jobs"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/knowledge"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/paint"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
@@ -81,7 +82,12 @@ func (s *server) getChat(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"chat": chat, "messages": messages})
+	job, err := s.Store.ChatJob(r.Context(), store.LocalUserID, id)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"chat": chat, "messages": messages, "job": job})
 }
 
 func (s *server) sendMessage(w http.ResponseWriter, r *http.Request) {
@@ -264,6 +270,10 @@ func fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, "bad_picture_settings")
 	case errors.Is(err, paint.ErrFull):
 		writeError(w, http.StatusConflict, "pictures_full")
+	case errors.Is(err, jobs.ErrInput):
+		writeError(w, http.StatusBadRequest, "bad_job")
+	case errors.Is(err, jobs.ErrState):
+		writeError(w, http.StatusConflict, "job_state")
 	case errors.Is(err, sandbox.ErrTaken):
 		writeError(w, http.StatusConflict, "job_taken")
 	case errors.Is(err, connections.ErrInput):

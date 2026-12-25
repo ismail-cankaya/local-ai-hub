@@ -22,14 +22,22 @@ type FilePart struct {
 	Text  string `json:"text"`
 }
 
+// Ready önceden hazırlanmış bağlamdır; sohbetin geçmişi modele gitmez.
+type Ready struct {
+	Block   string
+	Sources []Source
+}
+
 // Attachments mesaja eklenen görsel ve dosyaların kimlikleridir.
 type Attachments struct {
 	ID            string // istemcinin ürettiği mesaj kimliği; aynısı ikinci kez kaydedilmez
 	Images, Files []string
-	Web           bool // cevaptan önce internette aranır
-	Tools         bool // model araç çağırabilir
-	Notify        bool // cevap kısa sürse de bildirim bırakır; kaydedilmez
-	Spoken        bool // cevap sesli okunacak; kaydedilmez
+	Web           bool   // cevaptan önce internette aranır
+	Tools         bool   // model araç çağırabilir
+	Notify        bool   // cevap kısa sürse de bildirim bırakır; kaydedilmez
+	Spoken        bool   // cevap sesli okunacak; kaydedilmez
+	Quiet         bool   // bitince bildirim bırakmaz; kaydedilmez
+	Ready         *Ready // doluysa bağlam aranmaz, yalnızca bu verilir; kaydedilmez
 }
 
 const fileColumns = `f.id, f.name, f.size, (SELECT count(*) FROM file_parts WHERE file_id = f.id), f.created_at`
