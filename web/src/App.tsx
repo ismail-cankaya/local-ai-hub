@@ -29,6 +29,7 @@ import { SharedPage } from './Share'
 import { ChatList } from './Sidebar'
 import { ToolsPage } from './Tools'
 import { TrashPage } from './Trash'
+import { AppsPage } from './Apps'
 import { UsersPage } from './Users'
 import { WebSearchPage } from './WebSearch'
 
@@ -169,7 +170,7 @@ function Hub({ local, role }: { local: boolean; role: Person['role'] }) {
     ...(guest ? [] : [['/memory', 'nav.memory']] as const),
     ...(role === 'owner' ? [['/models', 'nav.models'], ['/compare', 'nav.compare'], ['/speech', 'nav.speech']] as const : []),
     ...(guest ? [] : [['/tools', 'nav.tools']] as const),
-    ...(local ? [['/users', 'nav.users'], ['/connections', 'nav.connections'], ['/web-search', 'nav.search'], ['/devices', 'nav.devices'], ['/backups', 'nav.backups']] as const : []),
+    ...(local ? [['/users', 'nav.users'], ['/apps', 'nav.apps'], ['/connections', 'nav.connections'], ['/web-search', 'nav.search'], ['/devices', 'nav.devices'], ['/backups', 'nav.backups']] as const : []),
     ['/trash', 'nav.trash'],
   ] as const
   const inSettings = settings.some(([href]) => href === path)
@@ -211,6 +212,8 @@ function Hub({ local, role }: { local: boolean; role: Person['role'] }) {
         <JobsPage local={local} models={models} model={model} onModel={choose} version={version} onStarted={refresh} />
       ) : path === '/users' && local ? (
         <UsersPage models={models} />
+      ) : path === '/apps' && local ? (
+        <AppsPage models={installed} />
       ) : path === '/code' ? (
         <CodePage local={local} models={models} model={model} onModel={choose} onStarted={refresh} />
       ) : path === '/pictures' ? (

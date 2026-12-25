@@ -36,6 +36,7 @@
 | [0032](0032-schedules.md) | Zamanlanmış görevler |
 | [0033](0033-deep-research.md) | Derin araştırma |
 | [0034](0034-coding-workspace.md) | Proje klasöründe çalışma |
+| [0035](0035-users-and-guests.md) | Kullanıcılar, misafirler ve paylaşım |
+| [0036](0036-app-api.md) | Uygulamalara açık API |
 
 Kullanıcı 2026-12-25'te teknik seçimlerin sorulmadan yapılmasını istedi. Araç izinleri ve remote-control'den kod alma kararları ilgili sürüm başlarken yazılır.
-| [0035](0035-users-and-guests.md) | Kullanıcılar, misafirler ve paylaşım | Kabul edildi |

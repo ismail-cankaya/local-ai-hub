@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/access"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/apps"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/artifacts"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/connections"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
@@ -85,7 +86,8 @@ func fullOptions(t *testing.T, e engine.Engine, notifyAfter time.Duration) (Opti
 	background := jobs.NewManager(s, m, e, jobs.Options{Tools: box, Web: websearch.New(s)})
 	p := paint.New(s, installer, m.Exclusive, func(context.Context) error { return nil })
 	t.Cleanup(func() { background.Shutdown(); p.Shutdown(); m.Shutdown(); s.Close() })
-	return Options{Version: "t", Web: testWeb(), Store: s, Access: access.New(s), Engine: e, Runs: m, Knowledge: knowledge.New(s, e, m.Exclusive), Search: websearch.New(s), Artifacts: artifacts.New(s, e, m.Exclusive, 8192),
+	index := knowledge.New(s, e, m.Exclusive)
+	return Options{Version: "t", Web: testWeb(), Store: s, Access: access.New(s), Engine: e, Runs: m, Knowledge: index, Apps: apps.New(s, e, m, index), Search: websearch.New(s), Artifacts: artifacts.New(s, e, m.Exclusive, 8192),
 		Helpers: installer, HelperDownloads: library.New(installer, func() (int64, error) { return 1 << 40, nil }), Speech: speech.New(s, installer, filepath.Join(dir, "speech")), Voice: voice.New(s, installer), Paint: p, Tools: box, Sandbox: python, Jobs: background, Workspaces: projects, WorkspaceEnv: closed, Schedules: schedule.New(s, background), Connections: connections.New(s, filepath.Join(dir, "connections"))}, dir
 }
 

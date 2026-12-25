@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { Artifact, Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Person, Share, Download, Evals, Message, Remote, Resources, Session, Speech, Voice, Helpers, WebSearch, Picture, Model, Job, Schedule, WorkspaceEnv, WorkspaceState, Connection, ToolCall, ToolInfo } from '../api'
+import type { App as LocalApp, Artifact, Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Person, Share, Download, Evals, Message, Remote, Resources, Session, Speech, Voice, Helpers, WebSearch, Picture, Model, Job, Schedule, WorkspaceEnv, WorkspaceState, Connection, ToolCall, ToolInfo } from '../api'
 
 export class FakeEventSource extends EventTarget {
   static all: FakeEventSource[] = []
@@ -40,6 +40,7 @@ export class FakeServer {
   folders: Folder[] = []
   files: FileInfo[] = []
   collections: Collection[] = []
+  apps: LocalApp[] = []
   projects: Project[] = []
   memories: Memory[] = []
   artifact: Artifact | null = null
@@ -170,6 +171,15 @@ export class FakeServer {
     if (path.startsWith('/users/')) {
       if (method === 'DELETE') this.people = this.people.filter((p) => !path.endsWith(p.id))
       return [200, { users: this.people }]
+    }
+    if (path === '/apps' && method === 'POST') {
+      this.apps = [...this.apps.filter((a) => a.id !== body.id), { ...(body as unknown as LocalApp), id: body.id ?? 'a1', createdAt: 0, lastUsedAt: 0, today: 0, failed: 0, tokens: 0 }]
+      return [200, { apps: this.apps, port: 7410, ...(!body.id && { token: 'hub-GİZLİ' }) }]
+    }
+    if (path.endsWith('/calls')) return [200, { calls: [{ kind: 'chat', model: 'm', promptTokens: 10, outputTokens: 2, durationMs: 1500, createdAt: 0 }] }]
+    if (path.startsWith('/apps')) {
+      if (method === 'DELETE') this.apps = this.apps.filter((a) => !path.endsWith(a.id))
+      return [200, { apps: this.apps, port: 7410 }]
     }
     if (path === '/shares') return [200, { shares: this.shares }]
     if (path.startsWith('/shares/')) return (this.shares = []), [200, { ok: true }]

@@ -172,7 +172,7 @@ func TestNobodyReachesAnotherUsersData(t *testing.T) {
 	for _, who := range []struct{ name, cookie string }{{"Baran", b}, {"sahip", ""}} {
 		for _, r := range (&server{x.o}).routes() {
 			method, pattern, _ := strings.Cut(r.pattern, " ")
-			if strings.HasSuffix(pattern, "/events") || strings.Contains(pattern, "/users") || strings.Contains(pattern, "/pairing") || strings.Contains(pattern, "/remote") || strings.Contains(pattern, "/devices") || strings.Contains(pattern, "/backups") || r.level == owner || strings.HasSuffix(pattern, "-env") {
+			if strings.HasSuffix(pattern, "/events") || strings.Contains(pattern, "/users") || strings.Contains(pattern, "/pairing") || strings.Contains(pattern, "/remote") || strings.Contains(pattern, "/devices") || strings.Contains(pattern, "/backups") || r.level == owner || strings.HasSuffix(pattern, "-env") || pattern == "/api/v1/apps" {
 				continue
 			}
 			paths := []string{pattern}
@@ -297,7 +297,7 @@ func TestEveryRouteHasALevel(t *testing.T) {
 	if w := do(x.h, "POST", "/api/v1/x", `{}`, func(r *http.Request) { r.Host = "evil" }); w.Code != 403 {
 		t.Fatal(w.Code)
 	}
-	forgotten := guard(x.o.Access, x.o.Store, allow(0, func(http.ResponseWriter, *http.Request) { t.Error("düzeysiz uç açıldı") }))
+	forgotten := guard(x.o.Access, x.o.Store, nil, allow(0, func(http.ResponseWriter, *http.Request) { t.Error("düzeysiz uç açıldı") }))
 	do(forgotten, "GET", "/api/v1/x", "", fromRemote(m))
 	do(forgotten, "GET", "/api/v1/x", "", nil)
 }

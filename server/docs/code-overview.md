@@ -44,6 +44,7 @@ Tek Go programı. API'yi ve web arayüzünü sunar, veriyi SQLite'ta tutar.
 - **schedule:** Zamanı ya da dosyası gelen görevi başlatır; kaçanı açılışta bir kez çalıştırır (ADR-0032).
 - **workspace:** proje klasörünün kopyası, fark, onayla yazma ve kod araçları; `wsl_windows.go` testin çalıştığı kapalı WSL2 ortamı (ADR-0034).
 - **Kişiler (`store/users.go`, `api/users.go`, `api/guard.go`):** roller, günlük sınır, süre, paylaşım. Her uç `api.go` içindeki listede düzeyiyle yazılır; `userOf(r)` isteğin sahibidir (ADR-0035).
+- **Uygulamalara açık API (`apps/`, `store/apps.go`, `api/apps.go`):** `/v1` ve `/mcp`, `guard` içinde cihaz denetiminden önce ayrılır ve yalnızca uygulama anahtarıyla açılır (ADR-0036).
 - **engine, engine/ollama:** Motor arayüzü ve Ollama uygulaması (ADR-0003). Her çağrıdan önce sürüm denetlenir. `done` gelmeden biten akış hata sayılır.
 - **runs:** Üretimi yürütür (ADR-0005). Sıra önemlidir: önce sonuç kaydedilir, sonra `done` yayımlanır. `context.go` geçmişi bağlama sığdırır; parça sayısı tahminîdir ve bilerek yüksektir.
 - **Açılış sırası:** Kapı alınmadan eski üretimler `interrupted` yapılmaz, yoksa ikinci kopya çalışan servisi bozardı.
