@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"syscall"
 	"time"
 
@@ -26,6 +27,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/speech"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/voice"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/websearch"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/webui"
 )
@@ -77,12 +79,12 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	})
 
 	helperDir := filepath.Join(cfg.DataDir, "helpers")
-	installer := helpers.New(helperDir, speech.Catalog)
+	installer := helpers.New(helperDir, slices.Concat(speech.Catalog, voice.Catalog))
 	helperDownloads := library.New(installer, func() (int64, error) {
 		d, err := hardware.ReadDisk(helperDir)
 		return d.Free, err
 	})
-	voice := speech.New(st, installer, filepath.Join(cfg.DataDir, "speech"))
+	dictation := speech.New(st, installer, filepath.Join(cfg.DataDir, "speech"))
 
 	ctx, stop := context.WithCancel(parent)
 	defer stop()
@@ -90,7 +92,7 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	srv := &http.Server{
 		Handler: api.New(api.Options{Version: version, Port: port, Web: webui.FS(), Store: st, Engine: eng, Runs: manager,
 			ModelStore: eng, Downloads: downloads, Evals: exams, Knowledge: index, Search: search, Artifacts: editor, Access: access.New(st),
-			Speech: voice, Helpers: installer, HelperDownloads: helperDownloads, Restart: stop}),
+			Speech: dictation, Voice: voice.New(st, installer), Helpers: installer, HelperDownloads: helperDownloads, Restart: stop}),
 		// Kapanışta açık akışlar bu bağlamla biter; yoksa kapanış onları beklerdi.
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 		ReadHeaderTimeout: 10 * time.Second,
@@ -121,7 +123,7 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	<-indexing
 	downloads.Shutdown()
 	helperDownloads.Shutdown()
-	voice.Shutdown()
+	dictation.Shutdown()
 	exams.Shutdown()
 	editor.Shutdown()
 	manager.Shutdown() // akışlar da böylece kapanır

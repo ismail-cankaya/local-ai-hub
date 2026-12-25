@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: local-ai-hub API
-  version: 4.0.1
+  version: 4.1.0
   description: |
     Yalnızca 127.0.0.1 üzerinde sunulur. Gövdeli istekler application/json olmalıdır.
     Uzak cihaz eşleşmeden yalnızca /session ve /pairing/claim uçlarına ulaşır, ötekiler 401 döner.
@@ -307,6 +307,24 @@ paths:
       summary: Ölçüm cümlesinin kaydını saklar; boş gövde siler
       requestBody: { content: { audio/wav: { schema: { type: string, format: binary } } } }
       responses: { '200': { description: Güncel durum } }
+  /voice:
+    get:
+      summary: Seçili ses, hız ve hazır olup olmadığı
+      responses: { '200': { description: "voice, speed, ready" } }
+    post:
+      summary: Sesi ve hızı (0,5-2) seçer
+      responses: { '200': { description: Güncel ayar } }
+  /voice/sample:
+    get:
+      summary: Deneme cümlesini seslendirir
+      responses: { '200': { description: Ses, content: { audio/wav: {} } } }
+  /chats/{id}/messages/{message}/speech:
+    get:
+      summary: Cevabın n. cümlesi (0'dan); cevap sürüyorsa cümlenin tamamlanmasını bekler
+      responses:
+        '200': { description: Ses, content: { audio/wav: {} } }
+        '204': { description: Okunacak cümle kalmadı }
+        '409': { description: voice_missing }
   /evals:
     get:
       summary: Son deneme ve modellerin son sınama puanları

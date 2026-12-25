@@ -16,6 +16,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/speech"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/voice"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/websearch"
 )
 
@@ -35,6 +36,7 @@ type Options struct {
 	Search     *websearch.Searcher
 	Artifacts  *artifacts.Editor
 	Speech     *speech.Service
+	Voice      *voice.Service
 
 	Helpers         *helpers.Installer
 	HelperDownloads *library.Downloads
@@ -134,6 +136,10 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("POST /api/v1/speech/transcribe", s.transcribe)
 	mux.HandleFunc("POST /api/v1/speech/test", s.measureSpeech)
 	mux.HandleFunc("POST /api/v1/speech/test/{n}", s.recordSentence)
+	mux.HandleFunc("GET /api/v1/voice", s.getVoice)
+	mux.HandleFunc("POST /api/v1/voice", s.setVoice)
+	mux.HandleFunc("GET /api/v1/voice/sample", s.sampleVoice)
+	mux.HandleFunc("GET /api/v1/chats/{id}/messages/{message}/speech", s.speakMessage)
 	mux.HandleFunc("GET /api/v1/events", s.events)
 	mux.HandleFunc("GET /api/v1/notifications", s.notifications)
 	mux.HandleFunc("GET /api/v1/runs/{id}/stream", s.streamRun)

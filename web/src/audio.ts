@@ -58,3 +58,29 @@ export async function record(): Promise<Recording> {
     },
   }
 }
+
+export interface Player {
+  /** Ses bitince ya da kesilince tamamlanır. */
+  play: (sound: ArrayBuffer, signal: AbortSignal) => Promise<void>
+  close: () => void
+}
+
+export function openPlayer(): Player {
+  const context = new AudioContext()
+  void context.resume()
+  return {
+    play: async (sound, signal) => {
+      const buffer = await context.decodeAudioData(sound)
+      if (signal.aborted) return
+      const source = context.createBufferSource()
+      source.buffer = buffer
+      source.connect(context.destination)
+      await new Promise<void>((done) => {
+        source.onended = () => done()
+        signal.addEventListener('abort', () => { source.stop(); done() }, { once: true })
+        source.start()
+      })
+    },
+    close: () => void context.close(),
+  }
+}

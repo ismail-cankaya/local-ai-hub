@@ -16,6 +16,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/speech"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/voice"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/websearch"
 )
 
@@ -242,11 +243,15 @@ func fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, "not_found")
 	case errors.Is(err, speech.ErrNotInstalled):
 		writeError(w, http.StatusConflict, "speech_missing")
+	case errors.Is(err, voice.ErrNotInstalled):
+		writeError(w, http.StatusConflict, "voice_missing")
+	case errors.Is(err, voice.ErrSettings):
+		writeError(w, http.StatusBadRequest, "bad_voice_settings")
 	case errors.Is(err, speech.ErrNoRecordings):
 		writeError(w, http.StatusConflict, "no_recordings")
 	case errors.Is(err, speech.ErrAudio):
 		writeError(w, http.StatusBadRequest, "bad_audio")
-	case errors.Is(err, speech.ErrFailed), errors.Is(err, helpers.ErrStart):
+	case errors.Is(err, speech.ErrFailed), errors.Is(err, voice.ErrFailed), errors.Is(err, helpers.ErrStart):
 		slog.Error("yardımcı program işi yapamadı", "hata", err)
 		writeError(w, http.StatusBadGateway, "helper_failed")
 	case errors.Is(err, store.ErrStale):

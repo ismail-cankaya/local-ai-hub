@@ -2,8 +2,12 @@ package com.ismailcankaya.local_ai_hub
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRecord
+import android.media.AudioTrack
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -161,6 +165,45 @@ class Resampler(private val rate: Int, private val channels: Int, private val ou
             }
             sum = 0
             count = 0
+        }
+    }
+}
+
+/** WAV çalar. play bitene ya da stop çağrılana kadar bekler; kesildiyse false döner. */
+class Player(context: Context) {
+    private val manager = context.getSystemService(AudioManager::class.java)
+    private val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+    private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(attributes)
+        .setOnAudioFocusChangeListener { if (it == AudioManager.AUDIOFOCUS_LOSS || it == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) stop() }.build()
+
+    @Volatile private var turn = 0
+
+    fun stop() {
+        turn++
+    }
+
+    fun play(wav: ByteArray): Boolean {
+        val mine = turn
+        val head = ByteBuffer.wrap(wav).order(ByteOrder.LITTLE_ENDIAN)
+        if (wav.size < 46 || head.getShort(22).toInt() != 1 || head.getShort(34).toInt() != 16) throw IOException("beklenmeyen ses biçimi")
+        val rate = head.getInt(24)
+        val format = AudioFormat.Builder().setSampleRate(rate).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()
+        val size = maxOf(AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT), rate / 2 * 2)
+        val track = AudioTrack(attributes, format, size, AudioTrack.MODE_STREAM, AudioManager.AUDIO_SESSION_ID_GENERATE)
+        manager.requestAudioFocus(focus)
+        try {
+            track.play()
+            var at = 44
+            while (at < wav.size && mine == turn) at += track.write(wav, at, minOf(rate / 5 / 2 * 2, wav.size - at)).also { if (it < 0) throw IOException("ses yazılamadı") }
+            track.stop() // tampondaki son parça çalınır
+            val frames = (wav.size - 44) / 2
+            val limit = System.nanoTime() + 2_000_000_000
+            while (mine == turn && track.playbackHeadPosition < frames && System.nanoTime() < limit) Thread.sleep(20)
+            if (mine != turn) track.flush()
+            return mine == turn
+        } finally {
+            track.release()
+            manager.abandonAudioFocusRequest(focus)
         }
     }
 }

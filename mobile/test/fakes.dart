@@ -55,6 +55,20 @@ class FakeDevice extends Device {
   Future<List<PickedFile>> pickFiles() async => files;
   @override
   Future<List<PickedFile>> takePhoto() async => files;
+  final played = <String>[];
+  Completer<bool>? playing;
+  @override
+  Future<bool> play(Uint8List wav) {
+    played.add(utf8.decode(wav));
+    return (playing = Completer<bool>()).future;
+  }
+
+  @override
+  Future<void> silence() async {
+    if (playing?.isCompleted ?? true) return;
+    playing!.complete(false);
+  }
+
   bool microphone = true;
   int discarded = 0;
   @override
@@ -77,6 +91,7 @@ class _Bundle extends CachingAssetBundle {
 /// Servisin sözleşmesini bellekte uygular.
 class FakeServer extends http.BaseClient {
   bool canDictate = false;
+  List<String> sentences = [];
   String heard = '';
   bool down = false, loseReplies = false;
   String newest = ''; // son açılan sohbet
@@ -123,6 +138,10 @@ class FakeServer extends http.BaseClient {
     final body = request is http.Request && request.headers['Content-Type'] != 'audio/wav' && request.body.isNotEmpty ? jsonDecode(request.body) as Map<String, dynamic> : <String, dynamic>{};
     // Telefonun ürettiği kimlikler rastgeledir; beklenen gövdeyle karşılaştırılmaz.
     if (body.isNotEmpty) bodies.add({...body}..removeWhere((k, v) => k == 'id' && '$v'.length == 26));
+    if (path.contains('/messages/') && path.endsWith('/speech')) {
+      final n = int.parse(request.url.queryParameters['n']!);
+      return http.StreamedResponse(Stream.value(utf8.encode(n < sentences.length ? sentences[n] : '')), n < sentences.length ? 200 : 204);
+    }
     final (status, reply) = handle(request.method, path, body);
     if (loseReplies && path.endsWith('/messages')) throw const SocketException('cevap yolda kayboldu');
     return http.StreamedResponse(Stream.value(utf8.encode(jsonEncode(reply))), status, headers: {if (path == '/pairing/claim') 'set-cookie': 'hub_device=anahtar; Path=/'});
@@ -151,6 +170,8 @@ class FakeServer extends http.BaseClient {
         return (200, {'chats': chats});
       case '/speech':
         return (200, {'ready': canDictate});
+      case '/voice':
+        return (200, {'ready': sentences.isNotEmpty});
       case '/speech/transcribe':
         return (200, {'text': heard});
       case '/models':

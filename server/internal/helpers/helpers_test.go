@@ -82,6 +82,21 @@ func TestInstallVerifiesUnpacksAndRemoves(t *testing.T) {
 	}
 }
 
+func TestInstallOpensTarBz2(t *testing.T) {
+	packed, err := os.ReadFile("testdata/voice.tar.bz2") // ses/tokens.txt
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := source(t, map[string][]byte{"/v.tar.bz2": packed})
+	in := New(t.TempDir(), []Item{{ID: "ses", Files: []File{{URL: srv.URL + "/v.tar.bz2", SHA256: sum(packed), Archive: true}}}})
+	if err := in.Pull(context.Background(), "ses", func(engine.PullProgress) {}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := in.Find("ses", "tokens.txt"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestArchiveCannotEscapeItsFolder(t *testing.T) {
 	var packed bytes.Buffer
 	z := zip.NewWriter(&packed)

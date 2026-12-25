@@ -7,6 +7,7 @@ import '../api.dart';
 import '../device.dart';
 import '../models.dart';
 import '../outbox.dart';
+import '../speaker.dart';
 import '../state.dart';
 import '../strings.dart';
 import 'chat_list.dart';
@@ -68,6 +69,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       live.start();
       unawaited(_arrived());
     });
+    ref.listenManual(openChatProvider, (_, _) => unawaited(ref.read(speakerProvider.notifier).stop())); // başka sohbete geçince susar
     ref.listenManual(outboxProvider, (_, _) {}); // sıra, sohbete girilmese de gönderilir
     ref.listenManual(backgroundProvider, (_, _) {}); // denetim uygulama açılınca kurulur
   }
