@@ -1,0 +1,91 @@
+export type Status = 'running' | 'complete' | 'truncated' | 'cancelled' | 'interrupted' | 'failed'
+
+export interface Chat {
+  id: string
+  title: string
+  model: string
+  createdAt: number
+  updatedAt: number
+}
+
+export interface Message {
+  id: string
+  parentId?: string
+  role: 'user' | 'assistant'
+  content: string
+  status: Status
+  errorCode?: string
+  runId?: string
+  model?: string
+  createdAt: number
+}
+
+export interface Model {
+  name: string
+  sizeBytes: number
+}
+
+export interface Health {
+  version: string
+  engine: { name: string; ok: boolean; version: string; errorCode?: string }
+}
+
+export class ApiError extends Error {
+  constructor(public code: string) {
+    super(code)
+  }
+}
+
+export const codeOf = (e: unknown) => (e instanceof ApiError ? e.code : 'unknown')
+
+async function request<T>(path: string, body?: unknown): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(`/api/v1${path}`, body === undefined ? undefined : {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+  } catch {
+    throw new ApiError('network')
+  }
+  const data = await res.json().catch(() => null)
+  if (!res.ok || data === null) throw new ApiError(data?.error?.code ?? 'unknown')
+  return data as T
+}
+
+export const api = {
+  health: () => request<Health>('/health'),
+  models: () => request<{ models: Model[] }>('/models').then((r) => r.models),
+  chats: () => request<{ chats: Chat[] }>('/chats').then((r) => r.chats),
+  chat: (id: string) => request<{ chat: Chat; messages: Message[] }>(`/chats/${encodeURIComponent(id)}`),
+  createChat: (model: string) => request<{ chat: Chat }>('/chats', { model }).then((r) => r.chat),
+  send: (id: string, content: string, model: string) => request<{ runId: string }>(`/chats/${id}/messages`, { content, model }),
+  regenerate: (id: string, messageId: string, model: string) =>
+    request<{ runId: string }>(`/chats/${id}/messages/${messageId}/regenerate`, { model }),
+  cancel: (runId: string) => request(`/runs/${runId}/cancel`, {}),
+}
+
+export interface StreamHandlers {
+  onText: (text: string) => void
+  onDone: (status: Status, errorCode?: string) => void
+  onLost: () => void
+}
+
+/** Cevabı izler. Kopan bağlantıyı tarayıcı yeniler; her bağlantı metnin tamamıyla başlar. */
+export function followRun(runId: string, h: StreamHandlers): () => void {
+  const es = new EventSource(`/api/v1/runs/${runId}/stream`)
+  let text = ''
+  const on = <T,>(name: string, fn: (data: T) => void) =>
+    es.addEventListener(name, (e) => fn(JSON.parse((e as MessageEvent<string>).data) as T))
+  on<{ content: string }>('snapshot', (d) => h.onText((text = d.content)))
+  on<{ text: string }>('delta', (d) => h.onText((text += d.text)))
+  on<{ status: Status; errorCode?: string }>('done', (d) => {
+    es.close()
+    h.onDone(d.status, d.errorCode)
+  })
+  es.addEventListener('error', () => {
+    if (es.readyState === EventSource.CLOSED) h.onLost()
+  })
+  return () => es.close()
+}

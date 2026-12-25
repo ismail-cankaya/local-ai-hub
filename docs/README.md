@@ -2,8 +2,8 @@
 
 | Alan | Değer |
 |---|---|
-| Aktif sürüm | [1.0 İlk sohbet](releases/1.0-first-chat.md): 🚧 geliştiriliyor |
-| Aktif dal | `feature/1.0.1-ollama-chat` |
+| Aktif sürüm | [1.0 İlk sohbet](releases/1.0-first-chat.md): 👀 denemeye hazır |
+| Aktif dal | `release/1` |
 | Son güncelleme | 2026-12-25 |
 
 - [Karar kayıtları](adr/README.md)

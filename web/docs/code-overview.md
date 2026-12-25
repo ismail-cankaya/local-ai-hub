@@ -1,0 +1,13 @@
+# Web: Kod Açıklaması
+
+## Özet
+React 19 arayüzü. Derlemesi servisin içine gömülür (`server/internal/webui/dist`).
+- Geliştirme: servis açıkken `npm run dev` · Denetim ve test: `npm run check`
+- `src/api.ts`: uçlar ve akış · `src/hooks.ts`: durum · `src/App.tsx`: sayfa · `src/locales/tr.json`: bütün metinler
+
+## Detaylı
+- **Akış:** `followRun` her `snapshot` olayında metni baştan kurar, bu yüzden yeniden bağlanmada yineleme olmaz. Parçalar ekran yenilenme hızında çizilir.
+- **Yenileme:** `useConversation` son mesajı `running` görürse akışa kendiliğinden bağlanır.
+- **Güvenlik:** Model çıktısında ham HTML işlenmez, görsel yerine bağlantı gösterilir.
+- **Hata metni:** Servis yalnızca kod gönderir; `error.<kod>` anahtarı dil dosyasındadır.
+- **Tasarım:** İznik çinisi renkleri. Soru, cevabının başlığıdır; balon yoktur. Yazı tipi pakete dahildir, dışarıdan yüklenmez.

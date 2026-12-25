@@ -1,0 +1,110 @@
+import { useEffect, useState } from 'react'
+import { api, codeOf } from './api'
+import { Composer } from './Composer'
+import { Conversation } from './Conversation'
+import { navigate, useChatId, useChats, useConversation, useHealth, useModels } from './hooks'
+import { errorText, t } from './i18n'
+
+export function App() {
+  const chatId = useChatId()
+  const { health, problem } = useHealth()
+  const { models, model, choose } = useModels(health !== null && problem === null)
+  const { chats, refresh } = useChats()
+  const { messages, error, runId, reload } = useConversation(chatId, problem !== 'network')
+  const [failure, setFailure] = useState<string | null>(null)
+  const [menu, setMenu] = useState(false)
+
+  useEffect(() => {
+    if (problem !== 'network') void refresh()
+  }, [refresh, problem])
+  useEffect(() => setFailure(null), [chatId])
+
+  const title = chats.find((c) => c.id === chatId)?.title
+  useEffect(() => {
+    document.title = title ? `${title} | ${t('app.name')}` : t('app.name')
+  }, [title])
+
+  const attempt = async (action: () => Promise<unknown>) => {
+    setFailure(null)
+    try {
+      await action()
+      return true
+    } catch (e) {
+      setFailure(codeOf(e))
+      return false
+    }
+  }
+
+  const send = (text: string) =>
+    attempt(async () => {
+      const id = chatId ?? (await api.createChat(model)).id
+      await api.send(id, text, model)
+      if (id === chatId) await reload()
+      else navigate(`/chats/${id}`)
+      void refresh()
+    })
+
+  const go = (path: string) => (e: React.MouseEvent) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return
+    e.preventDefault()
+    navigate(path)
+    setMenu(false)
+  }
+
+  const warning = problem ?? failure ?? (models?.length === 0 ? 'no_models' : null)
+  const canSend = problem === null && model !== ''
+
+  return (
+    <div className="app">
+      <button type="button" className="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+        {t(menu ? 'nav.close' : 'nav.open')}
+      </button>
+      <nav className={menu ? 'side open' : 'side'} aria-label={t('nav.chats')}>
+        <a className="new" href="/" onClick={go('/')}>{t('nav.new')}</a>
+        {chats.length ? (
+          <ul>
+            {chats.map((c) => (
+              <li key={c.id}>
+                <a href={`/chats/${c.id}`} aria-current={c.id === chatId ? 'page' : undefined} onClick={go(`/chats/${c.id}`)}>{c.title}</a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="none">{t('nav.empty')}</p>
+        )}
+        <p className={problem ? 'engine down' : 'engine'}>
+          {problem === 'network' ? t('service.down') : problem ? t('engine.down') : health ? t('engine.ok', { version: health.engine.version }) : t('engine.checking')}
+        </p>
+      </nav>
+      <main className={chatId ? 'chat' : 'home'}>
+        {chatId === null ? (
+          <header className="welcome">
+            <h1>{t('home.title')}</h1>
+            <p>{t('home.body')}</p>
+          </header>
+        ) : messages ? (
+          <Conversation
+            key={chatId}
+            messages={messages}
+            onRegenerate={canSend && !runId ? (id) => void attempt(async () => { await api.regenerate(chatId, id, model); await reload() }) : undefined}
+          />
+        ) : (
+          <p className="state">{error === 'not_found' ? t('chat.missing') : error ? errorText(error) : t('chat.loading')}</p>
+        )}
+        {warning && <p className="warning" role="alert">{errorText(warning)}</p>}
+        {(chatId === null || messages) && (
+          <Composer
+            key={chatId ?? 'new'}
+            models={models}
+            model={model}
+            onModel={choose}
+            canSend={canSend}
+            running={runId !== undefined}
+            onSend={send}
+            onStop={() => runId && void attempt(() => api.cancel(runId))}
+          />
+        )}
+      </main>
+    </div>
+  )
+}
