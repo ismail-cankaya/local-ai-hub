@@ -174,6 +174,37 @@ void main() {
     await closeApp(tester);
   });
 
+  testWidgets('bildirime dokununca sohbet açılır, süren cevap arka planda beklenir', (tester) async {
+    server
+      ..addChat('x', [
+        message('u', 'user', 'soru'),
+        message('a', 'assistant', '', more: {'status': 'running', 'runId': 'r'}),
+      ])
+      ..addChat('y', [message('u2', 'user', 'öteki'), message('a2', 'assistant', 'öteki cevap')]);
+    device.waiting = {'chat': 'x'};
+    await openApp(tester, server, device);
+    expect(find.text('soru'), findsWidgets);
+    expect(device.watched, 1);
+    expect(device.seenChats, contains('x'));
+    device.arrive({'chat': 'y'});
+    await settle(tester);
+    expect(find.text('öteki cevap'), findsOneWidget);
+    await closeApp(tester);
+  });
+
+  testWidgets('arka plan denetimi kapatılınca kapalı kalır', (tester) async {
+    await openApp(tester, server, device);
+    expect(device.background, isTrue);
+    await tester.tap(find.byTooltip('Sohbet listesi'));
+    await settle(tester);
+    await tester.tap(find.text('Ayarlar'));
+    await settle(tester);
+    await tester.tap(find.byType(Switch));
+    await settle(tester);
+    expect((device.background, device.vault['background']), (false, 'off'));
+    await closeApp(tester);
+  });
+
   test('kaynak numaraları kod dışında bağlantı olur', () {
     expect(linkCitations('a [1] `x[1]` [1, 2] [9]', 2), 'a [[1]](source:1) `x[1]` [[1]](source:1)[[2]](source:2) [9]');
   });

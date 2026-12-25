@@ -18,11 +18,10 @@ import javax.crypto.spec.GCMParameterSpec
 class Vault(context: Context) {
     private val folder = File(context.noBackupFilesDir, "vault").apply { mkdirs() }
 
-    @Synchronized
-    fun read(key: String): String? {
+    fun read(key: String): String? = synchronized(LOCK) {
         val file = file(key)
         if (!file.exists()) return null
-        return try {
+        try {
             val raw = file.readBytes()
             val cipher = Cipher.getInstance(CIPHER)
             cipher.init(Cipher.DECRYPT_MODE, secret(), GCMParameterSpec(128, raw, 0, IV))
@@ -34,8 +33,7 @@ class Vault(context: Context) {
         }
     }
 
-    @Synchronized
-    fun write(key: String, value: String?) {
+    fun write(key: String, value: String?): Unit = synchronized(LOCK) {
         val file = file(key)
         if (value == null) {
             file.delete()
@@ -50,8 +48,7 @@ class Vault(context: Context) {
         check(temporary.renameTo(file)) { "kasaya yazılamadı" }
     }
 
-    @Synchronized
-    fun wipe() {
+    fun wipe() = synchronized(LOCK) {
         folder.listFiles()?.forEach { it.delete() }
         store().deleteEntry(ALIAS)
     }
@@ -68,6 +65,7 @@ class Vault(context: Context) {
     }
 
     private companion object {
+        val LOCK = Any() // uygulama ve hizmet ayrı nesneyle aynı dosyalara yazar
         const val ALIAS = "hub"
         const val CIPHER = "AES/GCM/NoPadding"
         const val IV = 12

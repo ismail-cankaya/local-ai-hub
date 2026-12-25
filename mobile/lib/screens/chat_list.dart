@@ -110,6 +110,15 @@ class _ChatListState extends ConsumerState<ChatList> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(t('settings.connected', {'host': host})),
+            Consumer(
+              builder: (_, ref, _) => SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(t('settings.background')),
+                subtitle: Text(t('settings.backgroundHelp')),
+                value: ref.watch(backgroundProvider).value ?? true,
+                onChanged: (on) => unawaited(ref.read(backgroundProvider.notifier).set(on)),
+              ),
+            ),
             const SizedBox(height: 12),
             Text(t('settings.forgetConfirm')),
           ],

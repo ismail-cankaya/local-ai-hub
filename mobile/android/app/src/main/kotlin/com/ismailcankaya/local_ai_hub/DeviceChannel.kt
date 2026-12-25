@@ -1,5 +1,6 @@
 package com.ismailcankaya.local_ai_hub
 
+import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -30,18 +31,43 @@ class DeviceChannel(private val activity: Activity, messenger: BinaryMessenger) 
     private var waiting: MethodChannel.Result? = null
     private val photo = File(activity.cacheDir, "camera/photo.jpg")
 
+    private val channel = MethodChannel(messenger, "hub/device")
+    private var incoming: Map<String, Any>? = null
+
     init {
-        MethodChannel(messenger, "hub/device").setMethodCallHandler { call, result ->
+        channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "read" -> run(result) { vault.read(call.argument("key")!!) }
                 "write" -> run(result) { vault.write(call.argument("key")!!, call.argument("value")); null }
-                "wipe" -> run(result) { vault.wipe(); null }
+                "wipe" -> run(result) {
+                    activity.stopService(Intent(activity, HubService::class.java))
+                    Notifier(activity).forget()
+                    null
+                }
                 "name" -> result.success("${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}")
                 "pick" -> start(result, PICK, Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true))
                 "photo" -> {
                     photo.parentFile!!.mkdirs()
                     val target = FileProvider.getUriForFile(activity, "${activity.packageName}.files", photo)
                     start(result, PHOTO, Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, target).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION))
+                }
+                "incoming" -> {
+                    result.success(incoming)
+                    incoming = null
+                }
+                "watch" -> {
+                    // Android arka plandayken hizmet açtırmaz; o durumda 15 dakikalık denetim yakalar.
+                    if (MainActivity.visible) HubService.start(activity)
+                    if (!Notifier.allowed(activity)) activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 43)
+                    result.success(null)
+                }
+                "seen" -> {
+                    Notifier(activity).seen(call.argument("chat")!!)
+                    result.success(null)
+                }
+                "background" -> {
+                    CheckJob.schedule(activity, call.argument<Boolean>("on")!!)
+                    result.success(null)
                 }
                 "open" -> {
                     val uri = Uri.parse(call.argument("url"))
@@ -51,6 +77,15 @@ class DeviceChannel(private val activity: Activity, messenger: BinaryMessenger) 
                 else -> result.notImplemented()
             }
         }
+    }
+
+    /** Bildirimden gelen istek; uygulama hazır olunca okur, açıksa hemen haber verilir. */
+    fun arrived(intent: Intent) {
+        incoming = when (intent.action) {
+            "chat" -> mapOf("chat" to (intent.getStringExtra("chat") ?: return))
+            else -> return
+        }
+        channel.invokeMethod("incoming", null)
     }
 
     private fun run(result: MethodChannel.Result, work: () -> Any?) = worker.execute {

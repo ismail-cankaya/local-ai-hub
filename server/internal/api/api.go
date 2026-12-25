@@ -119,6 +119,7 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("POST /api/v1/artifacts/{id}/edit/cancel", s.cancelEdit)
 	mux.HandleFunc("GET /api/v1/artifacts/{id}/preview", s.previewArtifact)
 	mux.HandleFunc("GET /api/v1/events", s.events)
+	mux.HandleFunc("GET /api/v1/notifications", s.notifications)
 	mux.HandleFunc("GET /api/v1/runs/{id}/stream", s.streamRun)
 	mux.HandleFunc("POST /api/v1/runs/{id}/cancel", s.cancelRun)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {

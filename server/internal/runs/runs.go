@@ -27,8 +27,9 @@ var (
 type Options struct {
 	ContextTokens int
 	FlushEvery    time.Duration
-	Search        Searcher // nil: bilgi havuzu yok
-	Web           Web      // nil: web araması yok
+	Search        Searcher      // nil: bilgi havuzu yok
+	Web           Web           // nil: web araması yok
+	NotifyAfter   time.Duration // bundan uzun süren iş bildirim bırakır; sıfır: hiçbiri
 }
 
 type Event struct {
@@ -87,7 +88,9 @@ func (m *Manager) SendWith(ctx context.Context, userID, chatID, content, model s
 		return store.Turn{}, websearch.ErrOff
 	}
 	return m.ask(ctx, userID, chatID, content, model, len(with.Images) > 0, func(content, model string) (store.Turn, error) {
-		return m.store.StartTurnWith(ctx, userID, chatID, content, model, with)
+		turn, err := m.store.StartTurnWith(ctx, userID, chatID, content, model, with)
+		turn.Notify = with.Notify
+		return turn, err
 	})
 }
 
@@ -179,6 +182,7 @@ func (m *Manager) begin(userID, chatID string, start func() (store.Turn, error))
 
 func (m *Manager) run(ctx context.Context, userID, chatID string, turn store.Turn) {
 	defer m.wg.Done()
+	started := time.Now()
 	result, err := m.generate(ctx, userID, chatID, turn)
 
 	out := store.RunResult{Status: store.StatusComplete, PromptTokens: result.PromptTokens, OutputTokens: result.OutputTokens}
@@ -202,6 +206,13 @@ func (m *Manager) run(ctx context.Context, userID, chatID string, turn store.Tur
 	if err := m.store.FinishRun(context.Background(), turn.RunID, out); err != nil {
 		slog.Error("sonuç kaydedilemedi", "çalışma", turn.RunID, "hata", err)
 	}
+	// İş süren işlerden çıkmadan önce: "süren iş yok" gören telefon haberi de almış olur.
+	silent := out.Status == store.StatusCancelled || out.Status == store.StatusInterrupted
+	if long := m.opts.NotifyAfter > 0 && time.Since(started) >= m.opts.NotifyAfter; !silent && (long || turn.Notify) {
+		if err := m.store.AddNotification(m.base, userID, chatID, out.Content, out.Status, turn.Assistant.Model); err != nil {
+			slog.Error("bildirim kaydedilemedi", "çalışma", turn.RunID, "hata", err)
+		}
+	}
 	m.mu.Lock()
 	l := m.active[turn.RunID]
 	delete(m.active, turn.RunID)
@@ -212,6 +223,7 @@ func (m *Manager) run(ctx context.Context, userID, chatID string, turn store.Tur
 	l.subs = nil
 	m.mu.Unlock()
 	l.cancel(nil)
+	m.store.Wake()
 	if out.Status == store.StatusComplete {
 		m.suggest(m.base, userID, chatID, turn)
 	}
@@ -347,6 +359,13 @@ func (m *Manager) acquire(ctx context.Context, runID string) (release func(), er
 
 func (m *Manager) setQueued(runID string, queued bool) {
 	m.setState(runID, func(l *live) { l.queued = queued })
+}
+
+// Active süren sohbet cevabı olup olmadığını söyler.
+func (m *Manager) Active() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return len(m.active) > 0
 }
 
 // Busy süren ya da sırada bekleyen üretim olup olmadığını söyler.

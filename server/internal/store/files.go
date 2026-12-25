@@ -26,6 +26,7 @@ type FilePart struct {
 type Attachments struct {
 	Images, Files []string
 	Web           bool // cevaptan önce internette aranır
+	Notify        bool // cevap kısa sürse de bildirim bırakır; kaydedilmez
 }
 
 const fileColumns = `f.id, f.name, f.size, (SELECT count(*) FROM file_parts WHERE file_id = f.id), f.created_at`

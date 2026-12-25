@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_results">Biten cevaplar</string>
+    <string name="channel_working">Süren iş</string>
+    <string name="answer_ready">Cevap hazır</string>
+    <string name="answer_failed">Cevap üretilemedi</string>
+    <string name="reply">Cevap yaz</string>
+    <string name="reply_sent">Sorun gönderildi</string>
+    <string name="reply_failed">Gönderilemedi, uygulamadan yeniden dene</string>
+    <string name="working">Bilgisayar cevabı hazırlıyor</string>
+</resources>

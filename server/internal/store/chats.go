@@ -65,6 +65,7 @@ type Turn struct {
 	User      *Message `json:"user,omitempty"`
 	Assistant Message  `json:"assistant"`
 	RunID     string   `json:"runId"`
+	Notify    bool     `json:"-"`
 }
 
 type Run struct {

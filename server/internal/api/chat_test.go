@@ -40,11 +40,16 @@ func (e echoEngine) Chat(_ context.Context, r engine.ChatRequest, on func(string
 
 func chatServer(t *testing.T, e engine.Engine) http.Handler {
 	t.Helper()
+	return chatServerWith(t, e, 0)
+}
+
+func chatServerWith(t *testing.T, e engine.Engine, notifyAfter time.Duration) http.Handler {
+	t.Helper()
 	s, err := store.Open(filepath.Join(t.TempDir(), "hub.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := runs.New(s, e, runs.Options{ContextTokens: 8192, FlushEvery: time.Second})
+	m := runs.New(s, e, runs.Options{ContextTokens: 8192, FlushEvery: time.Second, NotifyAfter: notifyAfter})
 	t.Cleanup(func() { m.Shutdown(); s.Close() })
 	return New(Options{Version: "t", Web: testWeb(), Store: s, Engine: e, Runs: m, Knowledge: knowledge.New(s, e, m.Exclusive), Search: websearch.New(s), Artifacts: artifacts.New(s, e, m.Exclusive, 8192)})
 }

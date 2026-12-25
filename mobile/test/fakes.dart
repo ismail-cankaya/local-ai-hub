@@ -16,6 +16,33 @@ class FakeDevice extends Device {
   final vault = <String, String>{};
   List<PickedFile> files = [];
   final opened = <String>[];
+  int watched = 0;
+  final seenChats = <String>[];
+  bool? background;
+  Map<Object?, Object?>? waiting;
+  void Function()? _handler;
+
+  /// Bildirime dokunulmuş gibi davranır.
+  void arrive(Map<Object?, Object?> request) {
+    waiting = request;
+    _handler?.call();
+  }
+
+  @override
+  Future<void> seen(String chatId) async => seenChats.add(chatId);
+  @override
+  Future<void> watch() async => watched++;
+  @override
+  Future<void> setBackground(bool on) async => background = on;
+  @override
+  Future<Map<Object?, Object?>?> incoming() async {
+    final request = waiting;
+    waiting = null;
+    return request;
+  }
+
+  @override
+  void onIncoming(void Function()? handler) => _handler = handler;
   @override
   Future<String?> read(String key) async => vault[key];
   @override

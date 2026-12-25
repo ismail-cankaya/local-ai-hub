@@ -228,6 +228,7 @@ class ConversationNotifier extends Notifier<Conversation> {
       if (last != null && old != null && last.running && last.id == old.id && old.content.length > last.content.length) last.content = old.content;
       state = Conversation(messages: messages, version: state.version + 1);
       _follow(last);
+      unawaited(ref.read(deviceProvider).seen(chatId));
     } on ApiException catch (e) {
       if (ref.mounted && state.messages == null) state = Conversation(error: e.code);
     }
@@ -250,6 +251,7 @@ class ConversationNotifier extends Notifier<Conversation> {
   }
 
   void _listen(String runId) {
+    unawaited(ref.read(deviceProvider).watch());
     void change(void Function(Message) edit) {
       final m = state.messages?.lastOrNull;
       if (!ref.mounted || m?.runId != runId) return;
@@ -310,6 +312,26 @@ class ConversationNotifier extends Notifier<Conversation> {
           onDone: lost,
           cancelOnError: true,
         );
+  }
+}
+
+/// İş yokken 15 dakikada bir bildirim denetimi; kapatılmadıkça açıktır.
+final backgroundProvider = AsyncNotifierProvider<BackgroundNotifier, bool>(BackgroundNotifier.new);
+
+class BackgroundNotifier extends AsyncNotifier<bool> {
+  @override
+  Future<bool> build() async {
+    final device = ref.read(deviceProvider);
+    final on = await device.read('background') != 'off';
+    await device.setBackground(on);
+    return on;
+  }
+
+  Future<void> set(bool on) async {
+    state = AsyncData(on);
+    final device = ref.read(deviceProvider);
+    await device.write('background', on ? null : 'off');
+    await device.setBackground(on);
   }
 }
 
