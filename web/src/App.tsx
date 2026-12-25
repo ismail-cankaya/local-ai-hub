@@ -121,6 +121,11 @@ function Hub({ local }: { local: boolean }) {
     setArtifactId(null)
     if (chatId) void loadArtifacts(chatId).catch(() => undefined)
   }, [chatId, loadArtifacts])
+  // Araştırma bitince raporu başlıkta da görünsün.
+  const reportId = job?.artifactId
+  useEffect(() => {
+    if (chatId && reportId) void loadArtifacts(chatId).catch(() => undefined)
+  }, [chatId, reportId, loadArtifacts])
   const opener = useRef<OpenArtifact>(() => undefined)
   useEffect(() => {
     opener.current = (content, language) =>
@@ -235,7 +240,7 @@ function Hub({ local }: { local: boolean }) {
             onBranch={runId ? undefined : (id) => void attempt(async () => { await api.selectBranch(chatId, id); await reload() })}
             key={chatId}
             messages={messages}
-            footer={job && <JobCard key={job.id} job={job} onChanged={() => void reload()} />}
+            footer={job && <JobCard key={job.id} job={job} onChanged={() => void reload()} onReport={setArtifactId} />}
             onRegenerate={canSend && !runId ? (id) => void attempt(async () => { await api.regenerate(chatId, id, model); await reload() }) : undefined}
           />
         ) : (
@@ -296,7 +301,7 @@ function Hub({ local }: { local: boolean }) {
         )}
       </main>
       )}
-      {artifactId && <ArtifactPanel key={artifactId} id={artifactId} model={model} onClose={() => setArtifactId(null)} onDeleted={() => { setArtifactId(null); void loadArtifacts(chatId!).catch(() => undefined) }} />}
+      {artifactId && <ArtifactPanel reading={artifactId === job?.artifactId} key={artifactId} id={artifactId} model={model} onClose={() => setArtifactId(null)} onDeleted={() => { setArtifactId(null); void loadArtifacts(chatId!).catch(() => undefined) }} />}
     </div>
   )
 }

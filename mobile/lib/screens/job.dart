@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models.dart';
 import '../state.dart';
 import '../strings.dart';
+import 'conversation.dart';
 import 'home.dart';
 
 /// Görevin planı, ilerlemesi ve kullanıcıdan beklediği karar.
@@ -28,6 +30,29 @@ class _JobCardState extends ConsumerState<JobCard> {
     });
     if (mounted) setState(() => _busy = false);
   }
+
+  Future<void> _report(String id) => attempt(context, () async {
+    final artifact = ((await ref.read(apiProvider).get('/artifacts/$id'))['artifact'] as Map).cast<String, dynamic>();
+    if (!mounted) return;
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (context) => Scaffold(
+            appBar: AppBar(title: Text(artifact['title'] as String)),
+            body: Markdown(
+              data: artifact['content'] as String,
+              selectable: true,
+              styleSheet: markdownStyle(Theme.of(context)),
+              imageBuilder: (uri, _, alt) => Text(alt ?? '$uri'),
+              onTapLink: (_, href, _) {
+                if (href != null && (href.startsWith('https://') || href.startsWith('http://'))) unawaited(ref.read(deviceProvider).openUrl(href));
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  });
 
   static String _at(int ms) {
     final d = DateTime.fromMillisecondsSinceEpoch(ms);
@@ -58,6 +83,7 @@ class _JobCardState extends ConsumerState<JobCard> {
             if (j.dueAt != null) Text(t('job.late', {'due': _at(j.dueAt!), 'started': _at(j.createdAt)})),
             if (j.status == 'failed') Text(errorText(j.reason)),
             if (j.status == 'paused') Text(t('job.reason.${j.reason}', {'minutes': '${j.limitMinutes}', 'calls': '${j.limitCalls}'})),
+            if (j.research && j.status == 'waiting_plan') Text(t('research.queries')),
             const SizedBox(height: 8),
             for (final (i, s) in j.steps.indexed)
               Padding(
@@ -74,13 +100,26 @@ class _JobCardState extends ConsumerState<JobCard> {
             if (j.steps.isNotEmpty && j.status != 'waiting_plan')
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(t('job.spent', {'minutes': '${(j.spentMs / 60000).round()}', 'limitMinutes': '${j.limitMinutes}', 'calls': '${j.calls}', 'limitCalls': '${j.limitCalls}'}), style: quiet),
+                child: Text(
+                  t(j.research ? 'research.spent' : 'job.spent', {
+                    'minutes': '${(j.spentMs / 60000).round()}',
+                    'limitMinutes': '${j.limitMinutes}',
+                    'calls': '${j.calls}',
+                    'limitCalls': '${j.limitCalls}',
+                  }),
+                  style: quiet,
+                ),
               ),
             if (j.checked != null) ...[
               const SizedBox(height: 8),
               Text(j.checked == 0 ? t('job.noSources') : t('job.review', {'checked': '${j.checked}', 'good': '${j.checked! - j.weak.length}'}), style: quiet),
               for (final w in j.weak) Text('• $w', style: quiet),
             ],
+            if (j.artifactId != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: FilledButton(onPressed: () => unawaited(_report(j.artifactId!)), child: Text(t('research.open'))),
+              ),
             if (!j.over) ...[
               const SizedBox(height: 8),
               Wrap(

@@ -2,6 +2,7 @@
 
 | Alan | Değer |
 |---|---|
+| 5.5 | [Derin araştırma](releases/5.5-deep-research.md): 👀 gerçek modelle deneme bekliyor |
 | 5.4 | [Zamanlanmış görevler](releases/5.4-schedules.md): 👀 gerçek modelle deneme bekliyor |
 | 5.3 | [Arka plan görevleri](releases/5.3-background-jobs.md): 👀 gerçek modelle deneme bekliyor |
 | 5.2 | [Kod çalıştırma](releases/5.2-code-execution.md): 👀 gerçek modelle deneme bekliyor |

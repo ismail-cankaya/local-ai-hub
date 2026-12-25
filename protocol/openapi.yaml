@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: local-ai-hub API
-  version: 5.4.0
+  version: 5.5.0
   description: |
     Yalnızca 127.0.0.1 üzerinde sunulur. Gövdeli istekler application/json olmalıdır.
     Uzak cihaz eşleşmeden yalnızca /session ve /pairing/claim uçlarına ulaşır, ötekiler 401 döner.
@@ -414,7 +414,7 @@ paths:
     get: { summary: Görevler, responses: { "200": { description: "jobs: Job[]" } } }
     post:
       summary: Görev başlatır; kendi sohbeti açılır
-      description: "Gövde: goal, model, askPlan, minutes (1-600), calls (1-500), isteğe bağlı projectId ve collectionId"
+      description: "Gövde: kind (task, research), goal, model, askPlan, minutes (1-600), calls (1-500), isteğe bağlı projectId ve collectionId"
       responses: { "200": { description: "job" }, "400": { description: bad_job } }
   /jobs/{id}:
     parameters: [{ $ref: '#/components/parameters/Id' }]

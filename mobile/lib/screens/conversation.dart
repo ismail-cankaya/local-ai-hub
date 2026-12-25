@@ -151,6 +151,30 @@ class QueuedView extends ConsumerWidget {
   }
 }
 
+MarkdownStyleSheet markdownStyle(ThemeData theme) {
+  final scheme = theme.colorScheme;
+  return MarkdownStyleSheet(
+    p: theme.textTheme.bodyLarge?.copyWith(height: 1.5),
+    h1: theme.textTheme.titleLarge,
+    h2: theme.textTheme.titleMedium,
+    h3: theme.textTheme.titleSmall,
+    strong: const TextStyle(fontWeight: FontWeight.w700),
+    em: const TextStyle(fontStyle: FontStyle.italic),
+    code: const TextStyle(fontFamily: 'monospace', fontSize: 14),
+    codeblockPadding: const EdgeInsets.all(12),
+    blockSpacing: 10,
+    listIndent: 22,
+    tableBorder: TableBorder.all(color: scheme.outlineVariant),
+    tableCellsPadding: const EdgeInsets.all(8),
+    blockquotePadding: const EdgeInsets.only(left: 12),
+    blockquoteDecoration: BoxDecoration(
+      border: Border(left: BorderSide(color: scheme.secondary, width: 3)),
+    ),
+    a: TextStyle(color: scheme.secondary, decoration: TextDecoration.underline),
+    codeblockDecoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(8)),
+  );
+}
+
 class MessageView extends ConsumerWidget {
   const MessageView({super.key, required this.message, required this.chatId, required this.busy, required this.last});
   final Message message;
@@ -262,26 +286,7 @@ class MessageView extends ConsumerWidget {
           MarkdownBody(
             data: linkCitations(m.content, m.sources.length),
             selectable: !m.running,
-            styleSheet: MarkdownStyleSheet(
-              p: theme.textTheme.bodyLarge?.copyWith(height: 1.5),
-              h1: theme.textTheme.titleLarge,
-              h2: theme.textTheme.titleMedium,
-              h3: theme.textTheme.titleSmall,
-              strong: const TextStyle(fontWeight: FontWeight.w700),
-              em: const TextStyle(fontStyle: FontStyle.italic),
-              code: const TextStyle(fontFamily: 'monospace', fontSize: 14),
-              codeblockPadding: const EdgeInsets.all(12),
-              blockSpacing: 10,
-              listIndent: 22,
-              tableBorder: TableBorder.all(color: scheme.outlineVariant),
-              tableCellsPadding: const EdgeInsets.all(8),
-              blockquotePadding: const EdgeInsets.only(left: 12),
-              blockquoteDecoration: BoxDecoration(
-                border: Border(left: BorderSide(color: scheme.secondary, width: 3)),
-              ),
-              a: TextStyle(color: scheme.secondary, decoration: TextDecoration.underline),
-              codeblockDecoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(8)),
-            ),
+            styleSheet: markdownStyle(theme),
             // Uzaktaki görsel kendiliğinden yüklenmez; yalnızca adı görünür.
             imageBuilder: (uri, _, alt) => Text(alt ?? '$uri'),
             onTapLink: (_, href, _) {

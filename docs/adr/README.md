@@ -34,5 +34,6 @@
 | [0030](0030-python-sandbox.md) | Kapalı Python |
 | [0031](0031-background-jobs.md) | Arka plan görevleri |
 | [0032](0032-schedules.md) | Zamanlanmış görevler |
+| [0033](0033-deep-research.md) | Derin araştırma |
 
 Kullanıcı 2026-12-25'te teknik seçimlerin sorulmadan yapılmasını istedi. Araç izinleri ve remote-control'den kod alma kararları ilgili sürüm başlarken yazılır.

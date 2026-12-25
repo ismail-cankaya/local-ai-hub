@@ -139,10 +139,10 @@ func (m *Manager) Regenerate(ctx context.Context, userID, chatID, messageID, mod
 }
 
 // Redo görevin yarım kalan adımını, bitince haber vermeden yeniden üretir.
-func (m *Manager) Redo(ctx context.Context, userID, chatID, messageID, model string) (store.Turn, error) {
+func (m *Manager) Redo(ctx context.Context, userID, chatID, messageID, model string, ready *store.Ready) (store.Turn, error) {
 	return m.begin(userID, chatID, func() (store.Turn, error) {
 		turn, err := m.store.StartRegenerate(ctx, userID, chatID, messageID, model)
-		turn.Quiet = true
+		turn.Quiet, turn.Ready = true, ready
 		return turn, err
 	})
 }
@@ -322,7 +322,7 @@ func (m *Manager) generate(ctx context.Context, userID, chatID string, turn stor
 
 // gather sorunun önüne konacak dosya ve kaynak metnini toplar. answered, modele gerek kalmadığını söyler.
 func (m *Manager) gather(ctx context.Context, userID, chatID string, turn store.Turn, path []store.Message, instructions string, limit int) (block string, answered bool, err error) {
-	if r := turn.Ready; r != nil {
+	if r := turn.Ready; r != nil && r.Query == "" {
 		if len(r.Sources) > 0 {
 			err = m.store.SaveSources(ctx, turn.Assistant.ID, r.Sources)
 			m.setState(turn.RunID, func(l *live) { l.sources = r.Sources })
@@ -336,7 +336,7 @@ func (m *Manager) gather(ctx context.Context, userID, chatID string, turn store.
 		return "", false, err
 	}
 	budget -= EstimateTokens(fromFiles)
-	web := path[len(path)-1].Web && m.opts.Web != nil
+	web := (path[len(path)-1].Web || turn.Ready != nil) && m.opts.Web != nil
 	poolBudget := budget
 	if web {
 		poolBudget = budget / 3 // sayfalara yer kalsın

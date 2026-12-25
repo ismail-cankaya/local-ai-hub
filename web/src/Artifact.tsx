@@ -52,13 +52,13 @@ function Preview({ id, version, language, content }: { id: string; version: numb
 }
 
 /** Sohbetin yanındaki çalışma. Model yalnızca seçili bölümü değiştirir (ADR-0020). */
-export function ArtifactPanel({ id, model, onClose, onDeleted }: { id: string; model: string; onClose: () => void; onDeleted: () => void }) {
+export function ArtifactPanel({ id, model, onClose, onDeleted, reading = false }: { reading?: boolean; id: string; model: string; onClose: () => void; onDeleted: () => void }) {
   const [state, setState] = useState<ArtifactState | null>(null)
   const [old, setOld] = useState<{ n: number; content: string } | null>(null)
   const [draft, setDraft] = useState('')
   const [span, setSpan] = useState<[number, number]>([0, 0])
   const [request, setRequest] = useState('')
-  const [preview, setPreview] = useState(false)
+  const [preview, setPreview] = useState(reading)
   const [asking, setAsking] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const shown = useRef(0) // taslağın dayandığı sürüm

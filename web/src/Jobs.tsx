@@ -9,7 +9,7 @@ const reasonText = (job: Job) =>
   job.status === 'failed' ? errorText(job.reason ?? 'unknown') : job.reason ? t(`job.reason.${job.reason as 'time' | 'calls' | 'stopped'}`, { minutes: job.limitMinutes, calls: job.limitCalls }) : ''
 
 /** Görevin planı, ilerlemesi ve kullanıcıdan beklediği karar. */
-export function JobCard({ job, onChanged }: { job: Job; onChanged: () => void }) {
+export function JobCard({ job, onChanged, onReport }: { job: Job; onChanged: () => void; onReport: (artifactId: string) => void }) {
   const [plan, setPlan] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
@@ -37,6 +37,7 @@ export function JobCard({ job, onChanged }: { job: Job; onChanged: () => void })
       <h3 role="status">{t(`job.${job.status}`)}</h3>
       {job.dueAt && <p>{t('job.late', { due: moment.format(job.dueAt), started: moment.format(job.createdAt) })}</p>}
       {(job.status === 'paused' || job.status === 'failed') && <p>{reasonText(job)}</p>}
+      {job.kind === 'research' && job.status === 'waiting_plan' && <p>{t('research.queries')}</p>}
       {plan !== null ? (
         <label>{t('job.planEdit')}<textarea rows={job.steps.length + 1} value={plan} onChange={(e) => setPlan(e.target.value)} /></label>
       ) : (
@@ -44,13 +45,14 @@ export function JobCard({ job, onChanged }: { job: Job; onChanged: () => void })
           {job.steps.map((s) => <li key={s.n} className={s.status}>{s.title} {s.status !== 'pending' && <em>{t(`job.step.${s.status}`)}</em>}</li>)}
         </ol>
       )}
-      {job.steps.length > 0 && job.status !== 'waiting_plan' && <p className="help">{t('job.spent', { minutes: minutes(job.spentMs), limitMinutes: job.limitMinutes, calls: job.calls, limitCalls: job.limitCalls })}</p>}
+      {job.steps.length > 0 && job.status !== 'waiting_plan' && <p className="help">{t(job.kind === 'research' ? 'research.spent' : 'job.spent', { minutes: minutes(job.spentMs), limitMinutes: job.limitMinutes, calls: job.calls, limitCalls: job.limitCalls })}</p>}
       {job.review && (job.review.checked === 0
         ? <p className="help">{t('job.noSources')}</p>
         : <>
             <p className="help">{t('job.review', { checked: job.review.checked, good: job.review.checked - job.review.weak.length })}</p>
             {job.review.weak.length > 0 && <ul className="weak">{job.review.weak.map((w) => <li key={w}>{w}</li>)}</ul>}
           </>)}
+      {job.artifactId && <div className="buttons"><button type="button" className="send" onClick={() => onReport(job.artifactId!)}>{t('research.open')}</button></div>}
       {failure && <p className="note failed" role="alert">{errorText(failure)}</p>}
       {!over && (
         <div className="buttons">
@@ -85,10 +87,13 @@ export function JobsPage({ local, models, model, onModel, version, onStarted }: 
   const [schedules, setSchedules] = useState<Schedule[]>([])
   const [failure, setFailure] = useState<string | null>(null)
   const [goal, setGoal] = useState('')
+  const [kind, setKind] = useState<'task' | 'research'>('task')
   const [askPlan, setAskPlan] = useState(true)
   const [allowWeb, setAllowWeb] = useState(false)
   const [limit, setLimit] = useState({ minutes: 30, calls: 30 })
-  const [when, setWhen] = useState<When>('now')
+  const [chosen, setWhen] = useState<When>('now')
+  const research = kind === 'research'
+  const when = research ? 'now' : chosen
   const [time, setTime] = useState('08:00')
   const [days, setDays] = useState(127)
   const [once, setOnce] = useState('')
@@ -107,7 +112,7 @@ export function JobsPage({ local, models, model, onModel, version, onStarted }: 
     e.preventDefault()
     void attempt(async () => {
       if (when === 'now') {
-        const job = await api.createJob({ goal, model, askPlan, allowWeb, ...limit })
+        const job = await api.createJob({ kind, goal, model, askPlan: askPlan || research, allowWeb: allowWeb && !research, ...limit })
         void onStarted()
         navigate(`/chats/${job.chatId}`)
         return
@@ -135,12 +140,19 @@ export function JobsPage({ local, models, model, onModel, version, onStarted }: 
         <p className="lead">{t('jobs.lead')}</p>
         {failure && <p className="warning" role="alert">{errorText(failure)}</p>}
         <form className="fields" onSubmit={start}>
-          <label>{t('job.goal')}<textarea rows={4} maxLength={4000} value={goal} onChange={(e) => setGoal(e.target.value)} /></label>
-          <label>{t('schedule.when')}
+          <label>{t('job.kind')}
+            <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+              <option value="task">{t('job.kind.task')}</option>
+              <option value="research">{t('job.kind.research')}</option>
+            </select>
+          </label>
+          {research && <p className="help">{t('research.help')}</p>}
+          <label>{t(research ? 'research.question' : 'job.goal')}<textarea rows={4} maxLength={4000} value={goal} onChange={(e) => setGoal(e.target.value)} /></label>
+          {!research && <label>{t('schedule.when')}
             <select value={when} onChange={(e) => setWhen(e.target.value as When)}>
               {(['now', 'once', 'weekly', 'folder'] as const).filter((w) => local || w !== 'folder').map((w) => <option key={w} value={w}>{t(`schedule.kind.${w}`)}</option>)}
             </select>
-          </label>
+          </label>}
           {when === 'once' && <label>{t('schedule.at')}<input type="datetime-local" value={once} onChange={(e) => setOnce(e.target.value)} /></label>}
           {when === 'weekly' && (
             <>
@@ -156,12 +168,12 @@ export function JobsPage({ local, models, model, onModel, version, onStarted }: 
           <label>{t('composer.model')}
             <select value={model} onChange={(e) => onModel(e.target.value)}>{models?.map((m) => <option key={m.name}>{m.name}</option>)}</select>
           </label>
-          {models && !tools && <p className="help">{t('job.noTools')}</p>}
+          {models && !tools && !research && <p className="help">{t('job.noTools')}</p>}
           {number('minutes', 600)}
-          {number('calls', 500)}
-          {when === 'now' && <label className="check"><input type="checkbox" checked={askPlan} onChange={(e) => setAskPlan(e.target.checked)} />{t('job.askPlan')}</label>}
-          {when !== 'folder' && <label className="check"><input type="checkbox" checked={allowWeb} onChange={(e) => setAllowWeb(e.target.checked)} />{t('job.allowWeb')}</label>}
-          <div className="buttons"><button type="submit" className="send" disabled={!goal.trim() || !model || !timed}>{t(when === 'now' ? 'job.start' : 'schedule.save')}</button></div>
+          {!research && number('calls', 500)}
+          {when === 'now' && !research && <label className="check"><input type="checkbox" checked={askPlan} onChange={(e) => setAskPlan(e.target.checked)} />{t('job.askPlan')}</label>}
+          {when !== 'folder' && !research && <label className="check"><input type="checkbox" checked={allowWeb} onChange={(e) => setAllowWeb(e.target.checked)} />{t('job.allowWeb')}</label>}
+          <div className="buttons"><button type="submit" className="send" disabled={!goal.trim() || !model || !timed}>{t(research ? 'research.start' : when === 'now' ? 'job.start' : 'schedule.save')}</button></div>
         </form>
         {schedules.length > 0 && (
           <>

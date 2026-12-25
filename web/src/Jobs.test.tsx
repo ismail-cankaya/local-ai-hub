@@ -83,3 +83,24 @@ test('geç başlayan görev bunu söyler', async () => {
   render(<App />)
   within(await card()).getByText(/için kurulmuştu/)
 })
+
+test('araştırma her zaman plan sorar, sorguların internete gideceğini söyler', async () => {
+  history.replaceState(null, '', '/jobs')
+  render(<App />)
+  await userEvent.selectOptions(await screen.findByLabelText('Ne tür bir iş?'), 'research')
+  expect(screen.queryByLabelText('Başlamadan planı bana göster')).toBeNull()
+  await userEvent.type(screen.getByLabelText('Araştırma sorusu'), 'Kahve')
+  await userEvent.click(screen.getByRole('button', { name: 'Araştırmayı planla' }))
+  expect(server.bodies).toContainEqual(expect.objectContaining({ kind: 'research', goal: 'Kahve', askPlan: true, allowWeb: false }))
+  within(await card()).getByText(/aynen internete gidecek/)
+})
+
+test('biten araştırmanın raporu panelde açılır', async () => {
+  server.artifact = { id: 'a1', chatId: 'c1', title: 'Kahve', language: 'markdown', version: 1, content: '# Kahve raporu' }
+  server.versions = [{ n: 1, note: '', createdAt: 1, content: '# Kahve raporu' }]
+  server.task = { ...fakeJob, kind: 'research', status: 'complete', artifactId: 'a1' }
+  history.replaceState(null, '', '/chats/c1')
+  render(<App />)
+  await userEvent.click(within(await card()).getByRole('button', { name: 'Raporu aç' }))
+  await screen.findByRole('heading', { name: 'Kahve raporu' })
+})

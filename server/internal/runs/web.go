@@ -80,7 +80,9 @@ func (m *Manager) withWeb(ctx context.Context, turn store.Turn, path []store.Mes
 	question := path[len(path)-1].Content
 	open := links(question) // bağlantı verilmişse arama yapılmaz, o sayfalar açılır
 	query := strings.Join(open, " ")
-	if len(open) == 0 {
+	if turn.Ready != nil {
+		open, query = nil, oneLine(turn.Ready.Query)
+	} else if len(open) == 0 {
 		if query, err = m.webQuery(ctx, turn.Assistant.Model, path); err != nil {
 			return "", nil, err
 		}
