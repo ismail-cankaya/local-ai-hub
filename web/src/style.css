@@ -85,6 +85,16 @@ main.home { justify-content: center; padding-bottom: 14vh; }
 .answer + .ask, .answer + .fields { margin-top: 3rem; }
 .ask { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; margin-bottom: 0.75rem; }
 .ask .question { flex: 1 1 100%; margin-bottom: 0.1rem; }
+.images { display: flex; flex-wrap: wrap; gap: 0.6rem; flex: 1 1 100%; margin-block: 0.4rem; }
+.images img { display: block; width: auto; max-width: 100%; height: auto; max-height: 14rem; border-radius: 8px; }
+.composer .images { margin: 0 0 0.6rem; }
+.composer .images img { height: 4.5rem; }
+.composer .images span { position: relative; }
+.composer .images button { position: absolute; top: 0.2rem; right: 0.2rem; width: 1.6rem; height: 1.6rem; padding: 0; border: 0; border-radius: 50%; background: #101a3ad9; color: #fff; line-height: 1; }
+.attach { position: relative; padding: 0.35rem 0.5rem; border-radius: 6px; font-size: 0.9rem; color: var(--turquoise); cursor: pointer; }
+.attach.off { color: var(--muted); cursor: default; }
+.attach input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: inherit; }
+.attach:focus-within { outline: 3px solid var(--turquoise); }
 .branches { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .branches .quiet { min-width: 1.6rem; font-size: 1.15rem; line-height: 1; }
 .quiet:disabled { color: var(--muted); opacity: 0.5; text-decoration: none; }
@@ -190,7 +200,8 @@ progress { display: block; width: 100%; height: 0.5rem; margin-block: 0.5rem; ac
 .composer:focus-within { border-color: var(--turquoise); }
 .composer textarea { display: block; width: 100%; max-height: 40vh; padding: 0.25rem 0.5rem; border: 0; outline: 0; resize: none; background: none; }
 .composer textarea::placeholder { color: var(--muted); }
-.tools { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 0.5rem; }
+.tools > :is(.send, .stop) { margin-left: auto; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; margin-top: 0.5rem; }
 .tools select { min-width: 0; padding: 0.35rem 0.5rem; border: 0; border-radius: 6px; background: var(--surface); color: var(--muted); font-size: 0.9rem; }
 .send, .stop { padding: 0.45rem 1.1rem; border: 0; border-radius: 8px; font-weight: 600; color: #fff; }
 .send { background: #1b2f7d; }

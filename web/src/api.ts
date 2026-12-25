@@ -37,6 +37,12 @@ export interface Prompt {
   content: string
 }
 
+export interface Image {
+  id: string
+  width: number
+  height: number
+}
+
 export interface Message {
   id: string
   parentId?: string
@@ -50,6 +56,7 @@ export interface Message {
   queued?: boolean
   /** Aynı yerdeki seçenekler (kendisi dahil), eskiden yeniye. */
   siblings?: string[]
+  images?: Image[]
 }
 
 export interface Model {
@@ -140,6 +147,8 @@ export class ApiError extends Error {
   }
 }
 
+export const imageUrl = (image: Image) => `/api/v1/images/${image.id}`
+
 /** Servis bu cihazı artık tanımadığında yayımlanır. */
 export const UNPAIRED = 'hub:unpaired'
 
@@ -168,7 +177,8 @@ export const api = {
   chats: () => request<{ chats: Chat[] }>('/chats').then((r) => r.chats),
   chat: (id: string) => request<{ chat: Chat; messages: Message[] }>(`/chats/${encodeURIComponent(id)}`),
   createChat: (model: string, assistantId?: string) => request<{ chat: Chat }>('/chats', { model, assistantId }).then((r) => r.chat),
-  send: (id: string, content: string, model: string, editOf?: string) => request<{ runId: string }>(`/chats/${id}/messages`, { content, model, editOf }),
+  send: (id: string, content: string, model: string, extra?: { editOf?: string; images?: string[] }) => request<{ runId: string }>(`/chats/${id}/messages`, { content, model, ...extra }),
+  addImage: (data: string) => request<{ image: Image }>('/images', { data }).then((r) => r.image),
   selectBranch: (id: string, messageId: string) => request(`/chats/${id}/branch`, { messageId }),
   updateChat: (id: string, patch: ChatPatch) => request(`/chats/${id}`, patch, 'PATCH'),
   trashChat: (id: string) => request(`/chats/${id}`, {}, 'DELETE'),

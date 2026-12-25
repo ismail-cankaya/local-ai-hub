@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import type { Message } from './api'
+import { imageUrl, type Message } from './api'
 import { errorText, t } from './i18n'
 import { CopyButton, Markdown } from './Markdown'
 
@@ -63,6 +63,13 @@ function Question({ message: m, onEdit, onBranch }: { message: Message; onEdit?:
   return (
     <div className="ask">
       <h2 className={m.content.length > 160 ? 'question long' : 'question'}>{m.content}</h2>
+      {m.images && (
+        <div className="images">
+          {m.images.map((i) => (
+            <a key={i.id} href={imageUrl(i)} target="_blank" rel="noreferrer"><img src={imageUrl(i)} width={i.width} height={i.height} alt={t('image.asked')} /></a>
+          ))}
+        </div>
+      )}
       <Branches message={m} onBranch={onBranch} />
       {onEdit && <button type="button" className="quiet" onClick={() => setDraft(m.content)}>{t('question.edit')}</button>}
     </div>

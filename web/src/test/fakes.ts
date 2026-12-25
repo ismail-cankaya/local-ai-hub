@@ -47,6 +47,7 @@ export class FakeServer {
   calls: string[] = []
   nextError: { status: number; code: string } | null = null
   private n = 0
+  private images = 0
 
   install() {
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
@@ -161,6 +162,7 @@ export class FakeServer {
       this.session = { local: false, paired: true }
       return [200, { ok: true }]
     }
+    if (path === '/images') return [200, { image: { id: `img${++this.images}`, width: 4, height: 3 } }]
     if (path === '/chats' && method === 'GET') return [200, { chats: this.chats }]
     if (path === '/chats') {
       const id = `c${++this.n}`

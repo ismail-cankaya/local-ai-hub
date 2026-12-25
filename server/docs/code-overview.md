@@ -16,6 +16,7 @@ Tek Go programı. API'yi ve web arayüzünü sunar, veriyi SQLite'ta tutar.
 - **Arama:** `search` tablosunu tetikleyiciler doldurur (ADR-0013). `foldRune` harfleri birebir çevirmeli, yoksa alıntının yeri kayar.
 - **Dallar:** `Siblings` aynı üst mesaja bağlı seçeneklerdir; `SelectBranch` seçilen dalın en yeni ucuna iner.
 - **Talimat:** `store.Instructions` genel ve asistan talimatını birleştirir, `runs/context.go` bağlamdan düşer.
+- **Görsel:** `store/images.go` ve `runs.route` (ADR-0014). Görsel baytları ancak bağlama sığan mesajlar için okunur.
 - **engine, engine/ollama:** Motor arayüzü ve Ollama uygulaması (ADR-0003). Her çağrıdan önce sürüm denetlenir. `done` gelmeden biten akış hata sayılır.
 - **runs:** Üretimi yürütür (ADR-0005). Sıra önemlidir: önce sonuç kaydedilir, sonra `done` yayımlanır. `context.go` geçmişi bağlama sığdırır; parça sayısı tahminîdir ve bilerek yüksektir.
 - **Açılış sırası:** Kapı alınmadan eski üretimler `interrupted` yapılmaz, yoksa ikinci kopya çalışan servisi bozardı.
