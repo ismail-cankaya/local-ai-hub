@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../models.dart';
+import '../outbox.dart';
 import '../state.dart';
 import '../strings.dart';
 import 'home.dart';
@@ -63,6 +64,7 @@ class _ChatListState extends ConsumerState<ChatList> {
     final known = {for (final f in library.folders) f.id};
     final pinned = library.chats.where((c) => c.pinned).toList();
     final rest = library.chats.where((c) => !c.pinned && !known.contains(c.folderId)).toList();
+    final waiting = ref.watch(outboxProvider).where((o) => o.create != null).toList(); // henüz açılmamış sohbetler
     final hits = _hits;
     return Column(
       children: [
@@ -81,6 +83,13 @@ class _ChatListState extends ConsumerState<ChatList> {
                 for (final (chat, excerpt) in hits) tile(chat, excerpt),
                 if (hits.isEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(t('search.none'))),
               ] else ...[
+                if (waiting.isNotEmpty) heading(t('outbox.title')),
+                for (final o in waiting)
+                  ListTile(
+                    dense: true,
+                    title: Text(o.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodyLarge),
+                    onTap: () => _open(o.chatId),
+                  ),
                 if (pinned.isNotEmpty) heading(t('nav.pinned')),
                 ...pinned.map(tile),
                 for (final f in library.folders) ...[heading(f.name), ...library.chats.where((c) => !c.pinned && c.folderId == f.id).map(tile)],

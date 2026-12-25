@@ -2,6 +2,7 @@
 
 | Alan | Değer |
 |---|---|
+| 3.3 | [Çevrimdışı okuma](releases/3.3-offline.md): 👀 telefonda deneme bekliyor |
 | 3.2 | [Telefona yerleşme](releases/3.2-phone-integration.md): 👀 telefonda deneme bekliyor |
 | 3.1 | [Bildirimler](releases/3.1-notifications.md): 👀 telefonda deneme bekliyor |
 | 3.0 | [Uygulamada sohbet](releases/3.0-android-chat.md): 👀 telefonda deneme bekliyor |

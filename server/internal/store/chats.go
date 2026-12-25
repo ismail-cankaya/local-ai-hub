@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"database/sql"
@@ -85,13 +86,22 @@ func (s *Store) CreateChat(ctx context.Context, userID, model string) (Chat, err
 
 // NewChat açılacak sohbetin seçimleridir; boş kimlik seçim yok demektir.
 type NewChat struct {
+	ID                                          string // istemcinin ürettiği kimlik; aynısı ikinci kez istenirse var olan sohbet döner
 	Model, AssistantID, CollectionID, ProjectID string
 	MemoryOff                                   bool
 }
 
+// ErrDuplicate mesajın daha önce kaydedildiğini söyler.
+var ErrDuplicate = errors.New("mesaj zaten kayıtlı")
+
 func (s *Store) CreateChatWith(ctx context.Context, userID string, n NewChat) (Chat, error) {
+	if n.ID != "" {
+		if c, err := s.GetChat(ctx, userID, n.ID); !errors.Is(err, ErrNotFound) {
+			return c, err
+		}
+	}
 	t := now()
-	c := Chat{ID: rand.Text(), Model: n.Model, CreatedAt: t, UpdatedAt: t, Tags: []string{}, AssistantID: n.AssistantID, CollectionID: n.CollectionID, ProjectID: n.ProjectID, MemoryOff: n.MemoryOff}
+	c := Chat{ID: cmp.Or(n.ID, rand.Text()), Model: n.Model, CreatedAt: t, UpdatedAt: t, Tags: []string{}, AssistantID: n.AssistantID, CollectionID: n.CollectionID, ProjectID: n.ProjectID, MemoryOff: n.MemoryOff}
 	return c, oneRow(s.db.ExecContext(ctx, `INSERT INTO chats (id, user_id, title, model, created_at, updated_at, assistant_id, collection_id, project_id, memory_off)
 		SELECT ?1, ?2, '', ?3, ?4, ?4, nullif(?5, ''), nullif(?6, ''), nullif(?7, ''), ?8
 		WHERE (?5 = '' OR EXISTS (SELECT 1 FROM assistants WHERE id = ?5 AND user_id = ?2))
@@ -210,11 +220,20 @@ func (s *Store) StartTurn(ctx context.Context, userID, chatID, content, model st
 func (s *Store) StartTurnWith(ctx context.Context, userID, chatID, content, model string, with Attachments) (Turn, error) {
 	var turn Turn
 	err := s.change(ctx, func(tx *sql.Tx) (string, error) {
+		if with.ID != "" {
+			var known bool
+			if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM messages m JOIN chats c ON c.id = m.chat_id WHERE m.id = ? AND c.id = ? AND c.user_id = ?)`, with.ID, chatID, userID).Scan(&known); err != nil {
+				return "", err
+			}
+			if known {
+				return "", ErrDuplicate
+			}
+		}
 		c, err := idleChat(ctx, tx, userID, chatID)
 		if err != nil {
 			return "", err
 		}
-		user := Message{ID: rand.Text(), ParentID: c.activeLeafID, Role: "user", Content: content, Status: StatusComplete, CreatedAt: now(), Web: with.Web}
+		user := Message{ID: cmp.Or(with.ID, rand.Text()), ParentID: c.activeLeafID, Role: "user", Content: content, Status: StatusComplete, CreatedAt: now(), Web: with.Web}
 		if err := insertMessage(ctx, tx, userID, chatID, user); err != nil {
 			return "", err
 		}

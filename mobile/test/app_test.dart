@@ -68,7 +68,7 @@ void main() {
     expect(find.textContaining('Bilgisayara ulaşılamıyor'), findsOneWidget);
     expect(find.text('Selam'), findsOneWidget, reason: 'eldeki metin kaybolmaz');
     server.down = false;
-    server.messages['yeni']!.last.addAll({'content': 'Selam, nasılsın?', 'status': 'complete'});
+    server.messages[server.newest]!.last.addAll({'content': 'Selam, nasılsın?', 'status': 'complete'});
     await tester.pump(const Duration(seconds: 4));
     await settle(tester);
     expect(find.text('Selam, nasılsın?'), findsOneWidget);
@@ -249,6 +249,87 @@ void main() {
       ..waiting = {'camera': true};
     await openApp(tester, server, device);
     expect(find.text('not.txt'), findsOneWidget);
+    await closeApp(tester);
+  });
+
+  testWidgets('uçak kipinde son sohbetler okunur, eşleşme kalkınca kopya silinir', (tester) async {
+    server.addChat('x', [message('u', 'user', 'soru'), message('a', 'assistant', 'cevap')]);
+    await openApp(tester, server, device);
+    await closeApp(tester);
+    server.down = true;
+    await openApp(tester, server, device);
+    expect(find.textContaining('Bilgisayara ulaşılamıyor'), findsOneWidget);
+    await tester.tap(find.byTooltip('Sohbet listesi'));
+    await settle(tester);
+    await tester.tap(find.text('soru'));
+    await settle(tester);
+    expect(find.text('cevap'), findsOneWidget);
+    await tester.tap(find.byTooltip('Sohbet listesi'));
+    await settle(tester);
+    await tester.tap(find.text('Ayarlar'));
+    await settle(tester);
+    await tester.tap(find.text('Bu telefonun eşleşmesini kaldır'));
+    await settle(tester);
+    expect(device.vault, isEmpty);
+    await closeApp(tester);
+  });
+
+  testWidgets('silinen sohbetin kopyası telefonda kalmaz', (tester) async {
+    server.addChat('x', [message('u', 'user', 'soru'), message('a', 'assistant', 'cevap')]);
+    await openApp(tester, server, device);
+    expect(device.vault.keys, contains('cache/chats/x'));
+    server.chats.clear();
+    server.emit('/events', 'change', {'seq': 1, 'kind': 'chat', 'id': 'x'}, id: 1);
+    await settle(tester);
+    expect(device.vault.keys, isNot(contains('cache/chats/x')));
+    await closeApp(tester);
+  });
+
+  testWidgets('bağlantı yokken yazılan sorular sırayla ve birer kez gider', (tester) async {
+    await openApp(tester, server, device);
+    server.cut();
+    await settle(tester);
+    await ask(tester, 'ilk');
+    await ask(tester, 'ikinci');
+    expect(find.text('Bağlantı gelince gönderilecek.'), findsNWidgets(2));
+    await closeApp(tester);
+
+    // Yeniden açılışta sıra durur. İlk isteğin cevabı yolda kaybolur, mesaj yine de bir kez kaydedilir.
+    server
+      ..down = false
+      ..loseReplies = true;
+    await openApp(tester, server, device);
+    expect(server.messages[server.newest]!.where((m) => m['content'] == 'ilk'), hasLength(1));
+    server.loseReplies = false;
+    server.cut();
+    server.down = false;
+    await tester.pump(const Duration(seconds: 4));
+    await settle(tester);
+    expect(
+      [
+        for (final m in server.messages[server.newest]!)
+          if (m['role'] == 'user') m['content'],
+      ],
+      ['ilk', 'ikinci'],
+    );
+    expect(device.vault.keys, isNot(contains('outbox')));
+    await closeApp(tester);
+  });
+
+  testWidgets('sıradaki soru silinebilir', (tester) async {
+    await openApp(tester, server, device);
+    server.cut();
+    await settle(tester);
+    await ask(tester, 'vazgeçilecek');
+    await tester.tap(find.byTooltip('Sohbet listesi'));
+    await settle(tester);
+    expect(find.text('Gönderilmeyi bekleyenler'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    await tester.tap(find.text('Vazgeç'));
+    await settle(tester);
+    expect(find.text('vazgeçilecek'), findsNothing);
+    expect(device.vault.keys, isNot(contains('outbox')));
     await closeApp(tester);
   });
 

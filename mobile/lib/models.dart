@@ -6,11 +6,13 @@ class Chat {
   Chat(Json j)
     : id = j['id'] as String,
       title = j['title'] as String? ?? '',
+      updatedAt = j['updatedAt'] as int? ?? 0,
       pinned = j['pinned'] as bool? ?? false,
       folderId = j['folderId'] as String?,
       projectId = j['projectId'] as String?,
       memoryOff = j['memoryOff'] as bool? ?? false;
   final String id, title;
+  final int updatedAt;
   final bool pinned, memoryOff;
   final String? folderId, projectId;
 }

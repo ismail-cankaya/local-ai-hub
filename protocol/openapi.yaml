@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: local-ai-hub API
-  version: 3.2.1
+  version: 3.3.1
   description: |
     Yalnızca 127.0.0.1 üzerinde sunulur. Gövdeli istekler application/json olmalıdır.
     Uzak cihaz eşleşmeden yalnızca /session ve /pairing/claim uçlarına ulaşır, ötekiler 401 döner.
@@ -276,7 +276,7 @@ paths:
       summary: Sohbetler, en yeniden eskiye
       responses: { '200': { description: "chats: Chat[]" } }
     post:
-      summary: Sohbet açar
+      summary: "Sohbet açar. İstemci 26 harfli kendi kimliğini (id) verebilir; yinelenen istek aynı sohbeti döner"
       requestBody: { $ref: '#/components/requestBodies/Model' }
       responses:
         '201': { description: "chat: Chat" }
@@ -306,8 +306,9 @@ paths:
             schema:
               type: object
               required: [content, model]
-              properties: { content: { type: string }, model: { type: string }, editOf: { type: string }, images: { type: array, maxItems: 4, items: { type: string } }, files: { type: array, maxItems: 5, items: { type: string } } }
+              properties: { id: { type: string, pattern: '^[A-Z2-7]{26}$' }, web: { type: boolean }, notify: { type: boolean }, content: { type: string }, model: { type: string }, editOf: { type: string }, images: { type: array, maxItems: 4, items: { type: string } }, files: { type: array, maxItems: 5, items: { type: string } } }
       responses:
+        '200': { description: "duplicate: true; bu kimlikli mesaj zaten kayıtlı" }
         '202': { $ref: '#/components/responses/Turn' }
         '400': { description: empty_message, message_too_long, model_required, too_many_images, no_vision_model }
         '409': { description: chat_busy }

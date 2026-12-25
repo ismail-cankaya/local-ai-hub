@@ -68,7 +68,8 @@ class _Bundle extends CachingAssetBundle {
 
 /// Servisin sözleşmesini bellekte uygular.
 class FakeServer extends http.BaseClient {
-  bool down = false;
+  bool down = false, loseReplies = false;
+  String newest = ''; // son açılan sohbet
   final calls = <String>[];
   final bodies = <Map<String, dynamic>>[];
   final chats = <Map<String, dynamic>>[];
@@ -110,8 +111,10 @@ class FakeServer extends http.BaseClient {
       return http.StreamedResponse(c.stream, 200);
     }
     final body = request is http.Request && request.body.isNotEmpty ? jsonDecode(request.body) as Map<String, dynamic> : <String, dynamic>{};
-    if (body.isNotEmpty) bodies.add(body);
+    // Telefonun ürettiği kimlikler rastgeledir; beklenen gövdeyle karşılaştırılmaz.
+    if (body.isNotEmpty) bodies.add({...body}..removeWhere((k, v) => k == 'id' && '$v'.length == 26));
     final (status, reply) = handle(request.method, path, body);
+    if (loseReplies && path.endsWith('/messages')) throw const SocketException('cevap yolda kayboldu');
     return http.StreamedResponse(Stream.value(utf8.encode(jsonEncode(reply))), status, headers: {if (path == '/pairing/claim') 'set-cookie': 'hub_device=anahtar; Path=/'});
   }
 
@@ -128,10 +131,11 @@ class FakeServer extends http.BaseClient {
                 },
               );
       case '/chats' when method == 'POST':
-        addChat('yeni', [
-          {'content': ''},
-        ]);
-        messages['yeni'] = [];
+        newest = body['id'] as String;
+        if (!messages.containsKey(newest)) {
+          chats.insert(0, {'id': newest, 'title': ''});
+          messages[newest] = [];
+        }
         return (201, {'chat': chats.first});
       case '/chats':
         return (200, {'chats': chats});
@@ -164,9 +168,10 @@ class FakeServer extends http.BaseClient {
     }
     if (part[1] == 'chats' && part.length == 4 && part[3] == 'messages') {
       final list = messages[part[2]]!, n = list.length;
+      if (list.any((m) => m['id'] == body['id'])) return (200, {'duplicate': true});
       chats.firstWhere((c) => c['id'] == part[2])['title'] = body['content'];
       list
-        ..add({'id': 'u$n', 'role': 'user', 'content': body['content']})
+        ..add({'id': body['id'], 'role': 'user', 'content': body['content']})
         ..add({'id': 'a$n', 'role': 'assistant', 'content': '', 'status': 'running', 'runId': 'r$n', 'model': body['model']});
       return (202, {'runId': 'r$n'});
     }
