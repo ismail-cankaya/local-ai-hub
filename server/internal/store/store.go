@@ -36,7 +36,7 @@ func Open(path string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := s.migrate(context.Background()); err != nil {
+	if err := s.migrate(context.Background(), migrationFiles()); err != nil {
 		s.Close()
 		return nil, err
 	}
@@ -61,8 +61,7 @@ func (s *Store) SchemaVersion(ctx context.Context) (v int, err error) {
 }
 
 // migrate dosyaları ad sırasıyla uygular; user_version uygulanan dosya sayısıdır.
-func (s *Store) migrate(ctx context.Context) error {
-	files := migrationFiles()
+func (s *Store) migrate(ctx context.Context, files []string) error {
 	current, err := s.SchemaVersion(ctx)
 	if err != nil {
 		return err

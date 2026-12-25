@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { Message } from './api'
 import { errorText, t } from './i18n'
 import { CopyButton, Markdown } from './Markdown'
@@ -29,7 +29,47 @@ function note(m: Message): string | null {
   }
 }
 
-function Answer({ message: m, onRegenerate }: { message: Message; onRegenerate?: () => void }) {
+/** Aynı yerdeki seçenekler arasında gezer (düzenlenmiş sorular, yeniden üretilmiş cevaplar). */
+function Branches({ message: m, onBranch }: { message: Message; onBranch?: (id: string) => void }) {
+  const all = m.siblings ?? []
+  const at = all.indexOf(m.id)
+  if (all.length < 2 || at < 0) return null
+  const step = (to: number, label: string, sign: string) => (
+    <button type="button" className="quiet" aria-label={label} disabled={!onBranch || !all[to]} onClick={() => all[to] && onBranch?.(all[to])}>{sign}</button>
+  )
+  return (
+    <span className="branches">
+      {step(at - 1, t('branch.previous'), '‹')}
+      <span>{`${at + 1} / ${all.length}`}</span>
+      {step(at + 1, t('branch.next'), '›')}
+    </span>
+  )
+}
+
+function Question({ message: m, onEdit, onBranch }: { message: Message; onEdit?: (id: string, text: string) => Promise<boolean>; onBranch?: (id: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  if (draft !== null) {
+    return (
+      <form className="fields" onSubmit={async (e) => { e.preventDefault(); if (await onEdit?.(m.id, draft.trim())) setDraft(null) }}>
+        <label>{t('question.draft')}<textarea rows={3} autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} /></label>
+        <p className="help">{t('question.help')}</p>
+        <div className="buttons">
+          <button type="submit" className="send" disabled={!onEdit || !draft.trim()}>{t('question.resend')}</button>
+          <button type="button" className="quiet" onClick={() => setDraft(null)}>{t('models.keep')}</button>
+        </div>
+      </form>
+    )
+  }
+  return (
+    <div className="ask">
+      <h2 className={m.content.length > 160 ? 'question long' : 'question'}>{m.content}</h2>
+      <Branches message={m} onBranch={onBranch} />
+      {onEdit && <button type="button" className="quiet" onClick={() => setDraft(m.content)}>{t('question.edit')}</button>}
+    </div>
+  )
+}
+
+function Answer({ message: m, onRegenerate, onBranch }: { message: Message; onRegenerate?: () => void; onBranch?: (id: string) => void }) {
   const text = note(m)
   return (
     <article className="answer" aria-busy={m.status === 'running'}>
@@ -37,6 +77,7 @@ function Answer({ message: m, onRegenerate }: { message: Message; onRegenerate?:
       {text && <p className={m.status === 'failed' ? 'note failed' : 'note'}>{text}</p>}
       {m.status !== 'running' && (
         <footer>
+          <Branches message={m} onBranch={onBranch} />
           {m.content && <CopyButton label={t('answer.copy')} text={() => m.content} />}
           {onRegenerate && <button type="button" className="quiet" onClick={onRegenerate}>{t('answer.regenerate')}</button>}
           {m.model && <span className="model">{m.model}</span>}
@@ -46,7 +87,15 @@ function Answer({ message: m, onRegenerate }: { message: Message; onRegenerate?:
   )
 }
 
-export function Conversation({ messages, onRegenerate }: { messages: Message[]; onRegenerate?: (id: string) => void }) {
+interface Props {
+  messages: Message[]
+  header?: ReactNode
+  onRegenerate?: (id: string) => void
+  onEdit?: (id: string, text: string) => Promise<boolean>
+  onBranch?: (id: string) => void
+}
+
+export function Conversation({ messages, header, onRegenerate, onEdit, onBranch }: Props) {
   const scroller = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
   // Kullanıcı yukarı kaydırdıysa akan cevap onu aşağı çekmez.
@@ -64,11 +113,12 @@ export function Conversation({ messages, onRegenerate }: { messages: Message[]; 
       }}
     >
       <div className="column">
+        {header}
         {messages.map((m, i) =>
           m.role === 'user' ? (
-            <h2 key={m.id} className={m.content.length > 160 ? 'question long' : 'question'}>{m.content}</h2>
+            <Question key={m.id} message={m} onEdit={onEdit} onBranch={onBranch} />
           ) : (
-            <Answer key={m.id} message={m} onRegenerate={onRegenerate && i === messages.length - 1 ? () => onRegenerate(m.id) : undefined} />
+            <Answer key={m.id} message={m} onBranch={onBranch} onRegenerate={onRegenerate && i === messages.length - 1 ? () => onRegenerate(m.id) : undefined} />
           ),
         )}
       </div>

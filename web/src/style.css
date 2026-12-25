@@ -49,11 +49,19 @@ button:disabled, select:disabled { cursor: default; }
 .side a { color: inherit; text-decoration: none; border-radius: 6px; }
 .side .new { padding: 0.55rem 0.75rem; font-weight: 600; background: #ffffff1f; }
 .side .new:hover { background: #ffffff33; }
-.side ul { flex: 1; min-height: 0; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.side .list { flex: 1; min-height: 0; overflow-y: auto; }
+.side ul { margin: 0; padding: 0; list-style: none; }
+.side .heading { margin: 0.9rem 0 0.2rem; padding: 0 0.75rem; font-size: 0.85rem; font-weight: 600; color: #b9c5f0; }
+.side .list > :first-child .heading { margin-top: 0; }
+.side small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 0.8rem; color: #b9c5f0; }
+.side [aria-current] small { color: #59627f; }
+.search { padding: 0.45rem 0.75rem; border: 1px solid #ffffff40; border-radius: 6px; background: transparent; color: #fff; font: inherit; font-size: 0.925rem; }
+.search::placeholder { color: #b9c5f0; }
+.pages { display: grid; }
 .side li a { display: block; padding: 0.4rem 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.925rem; }
 .side li a:hover { background: #ffffff14; }
 .side li a[aria-current] { background: #f5f8fb; color: #1b2f7d; font-weight: 600; }
-.side .none { flex: 1; margin: 0; padding: 0 0.75rem; font-size: 0.925rem; color: #b9c5f0; }
+.side .none { margin: 0; padding: 0 0.75rem; font-size: 0.925rem; color: #b9c5f0; }
 .side .page { padding: 0.4rem 0.75rem; }
 .side .page:hover { background: #ffffff14; }
 .side .page[aria-current] { background: #f5f8fb; color: #1b2f7d; font-weight: 600; }
@@ -74,7 +82,22 @@ main.home { justify-content: center; padding-bottom: 14vh; }
 /* Soru, cevabının başlığıdır: sohbet balonla değil belge gibi okunur. */
 .question { margin: 0 0 0.75rem; font-size: 1.45rem; line-height: 1.3; font-weight: 640; letter-spacing: -0.015em; color: var(--question); white-space: pre-wrap; overflow-wrap: anywhere; }
 .question.long { font-size: 1.05rem; line-height: 1.5; font-weight: 560; letter-spacing: 0; }
-.answer + .question { margin-top: 3rem; }
+.answer + .ask, .answer + .fields { margin-top: 3rem; }
+.ask { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; margin-bottom: 0.75rem; }
+.ask .question { flex: 1 1 100%; margin-bottom: 0.1rem; }
+.branches { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.branches .quiet { min-width: 1.6rem; font-size: 1.15rem; line-height: 1; }
+.quiet:disabled { color: var(--muted); opacity: 0.5; text-decoration: none; }
+.quiet.danger { color: var(--coral); }
+a.quiet { text-decoration: none; }
+.settings { margin-bottom: 1.5rem; }
+.fields { display: grid; gap: 1rem; margin-block: 0.75rem 1.25rem; }
+.fields label { display: grid; gap: 0.3rem; font-weight: 600; }
+.fields label.check { grid-template-columns: auto 1fr; align-items: center; gap: 0.6rem; font-weight: 400; }
+.fields :is(input:not([type='checkbox']), select, textarea) { width: 100%; padding: 0.55rem 0.8rem; border: 1.5px solid var(--line); border-radius: 8px; background: var(--surface); color: inherit; font: inherit; font-weight: 400; resize: vertical; }
+.fields .help { margin: 0; }
+.fields input[type='checkbox'] { width: 1.1rem; height: 1.1rem; accent-color: var(--turquoise); }
+.clamp { display: -webkit-box; margin: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 0.925rem; color: var(--muted); }
 .answer footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; margin-top: 0.5rem; font-size: 0.875rem; color: var(--muted); }
 .answer .model { margin-left: auto; }
 .quiet { padding: 0.2rem 0; border: 0; background: none; font-size: 0.875rem; color: var(--turquoise); }

@@ -34,11 +34,11 @@ func (s *server) listChats(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) createChat(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Model string }
+	var in struct{ Model, AssistantID string }
 	if !readJSON(w, r, &in) || !requireModel(w, in.Model) {
 		return
 	}
-	chat, err := s.Store.CreateChat(r.Context(), store.LocalUserID, in.Model)
+	chat, err := s.Store.CreateChatWith(r.Context(), store.LocalUserID, in.Model, in.AssistantID)
 	if err != nil {
 		fail(w, err)
 		return
@@ -62,11 +62,17 @@ func (s *server) getChat(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) sendMessage(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Content, Model string }
+	var in struct{ Content, Model, EditOf string }
 	if !readJSON(w, r, &in) || !requireModel(w, in.Model) {
 		return
 	}
-	turn, err := s.Runs.Send(r.Context(), store.LocalUserID, r.PathValue("id"), in.Content, in.Model)
+	var turn store.Turn
+	var err error
+	if id := r.PathValue("id"); in.EditOf != "" {
+		turn, err = s.Runs.Edit(r.Context(), store.LocalUserID, id, in.EditOf, in.Content, in.Model)
+	} else {
+		turn, err = s.Runs.Send(r.Context(), store.LocalUserID, id, in.Content, in.Model)
+	}
 	if err != nil {
 		fail(w, err)
 		return

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: local-ai-hub API
-  version: 1.3.3
+  version: 1.4.2
   description: |
     Yalnızca 127.0.0.1 üzerinde sunulur. Gövdeli istekler application/json olmalıdır.
     Uzak cihaz eşleşmeden yalnızca /session ve /pairing/claim uçlarına ulaşır, ötekiler 401 döner.
@@ -97,6 +97,81 @@ paths:
     post:
       summary: Yedeğe döner ve servisi yeniden açar (yalnızca bilgisayardan); gövde {name}
       responses: { '200': { description: "ok: true" }, '422': { description: bad_backup } }
+  /search:
+    get:
+      summary: q içindeki bütün kelimeleri geçen sohbetler
+      responses: { '200': { description: "hits: [{chat, excerpt}]" } }
+  /chats/{id}/branch:
+    post:
+      summary: Mesajın dalını ekrana getirir; gövde {messageId}
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '200': { description: "ok: true" }, '409': { description: chat_busy } }
+  /chats/{id}/export:
+    get:
+      summary: Görünen dalı Markdown dosyası olarak verir
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '200': { description: text/markdown } }
+  /trash:
+    get:
+      summary: Çöp kutusundaki sohbetler
+      responses: { '200': { description: "chats: Chat[]" } }
+  /trash/{id}:
+    delete:
+      summary: Kalıcı siler
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '200': { description: "ok: true" }, '404': { description: Çöp kutusunda değil } }
+  /trash/{id}/restore:
+    post:
+      summary: Geri alır
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '200': { description: "ok: true" } }
+  /folders:
+    get:
+      summary: Klasörler
+      responses: { '200': { description: "folders: [{id, name}]" } }
+    post:
+      summary: Klasör açar; gövde {name}
+      responses: { '200': { description: "folder" } }
+  /folders/{id}:
+    patch:
+      summary: Adını değiştirir; gövde {name}
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '200': { description: "ok: true" } }
+    delete:
+      summary: Klasörü siler, sohbetler klasörsüz kalır
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '200': { description: "ok: true" } }
+  /assistants:
+    get:
+      summary: Özel asistanlar
+      responses: { '200': { description: "assistants: [{id, name, instructions, model}]" } }
+    post:
+      summary: Ekler; id doluysa değiştirir
+      responses: { '200': { description: Güncel liste } }
+  /assistants/{id}:
+    delete:
+      summary: Siler, sohbetleri kalır
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '200': { description: Güncel liste } }
+  /instructions:
+    get:
+      summary: Genel talimat
+      responses: { '200': { description: "text" } }
+    post:
+      summary: Değiştirir; gövde {text}, en çok 4000 karakter
+      responses: { '200': { description: "text" } }
+  /prompts:
+    get:
+      summary: Hazır istemler
+      responses: { '200': { description: "prompts: [{id, title, content}]" } }
+    post:
+      summary: Ekler; id doluysa değiştirir
+      responses: { '200': { description: Güncel liste } }
+  /prompts/{id}:
+    delete:
+      summary: Siler
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '200': { description: Güncel liste } }
   /evals:
     get:
       summary: Son deneme ve modellerin son sınama puanları
@@ -125,6 +200,14 @@ paths:
       responses:
         '200': { description: "chat: Chat, messages: Message[]" }
         '404': { description: not_found }
+    patch:
+      summary: Yalnızca gönderilen alanları değiştirir; gövde {title, pinned, folderId, tags}
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '200': { description: "ok: true" } }
+    delete:
+      summary: Çöp kutusuna taşır
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses: { '200': { description: "ok: true" }, '409': { description: chat_busy } }
   /chats/{id}/messages:
     parameters: [{ $ref: '#/components/parameters/Id' }]
     post:

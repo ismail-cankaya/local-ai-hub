@@ -93,13 +93,23 @@ func TestDailyBackupRunsOncePerDayAndPrunesOnlyItsOwn(t *testing.T) {
 }
 
 func TestSchemaChangeKeepsACopyFirst(t *testing.T) {
-	s, path := open(t)
-	if _, err := s.db.Exec(`DROP TABLE changes; PRAGMA user_version = 4`); err != nil {
+	path := filepath.Join(t.TempDir(), "hub.db")
+	old := must(connect(path))
+	if err := old.migrate(ctx, migrationFiles()[:4]); err != nil {
 		t.Fatal(err)
 	}
-	s.Close()
-	s = must(Open(path))
+	if _, err := old.db.Exec(`INSERT INTO chats VALUES ('c', 'local', 'IŞIK', 'm', 'q', 1, 1);
+		INSERT INTO messages VALUES ('q', 'local', 'c', NULL, 'user', 'eski prizma sorusu', 1)`); err != nil {
+		t.Fatal(err)
+	}
+	old.Close()
+	s := must(Open(path))
 	defer s.Close()
+	for _, q := range []string{"prizma", "ışık"} {
+		if got := must(s.Search(ctx, LocalUserID, q)); len(got) != 1 {
+			t.Errorf("güncellemeden önceki sohbet %q ile bulunamadı", q)
+		}
+	}
 	if l := must(s.Backups()); len(l) != 1 || l[0].Kind != BackupSchema {
 		t.Fatalf("%+v", l)
 	}

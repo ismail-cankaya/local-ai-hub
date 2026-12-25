@@ -59,16 +59,31 @@ func New(s *store.Store, e engine.Engine, o Options) *Manager {
 }
 
 func (m *Manager) Send(ctx context.Context, userID, chatID, content, model string) (store.Turn, error) {
+	return m.ask(ctx, userID, chatID, content, func(content string) (store.Turn, error) {
+		return m.store.StartTurn(ctx, userID, chatID, content, model)
+	})
+}
+
+// Edit sorunun yeni yazımıyla ayrı bir dal açar.
+func (m *Manager) Edit(ctx context.Context, userID, chatID, messageID, content, model string) (store.Turn, error) {
+	return m.ask(ctx, userID, chatID, content, func(content string) (store.Turn, error) {
+		return m.store.StartEdit(ctx, userID, chatID, messageID, content, model)
+	})
+}
+
+func (m *Manager) ask(ctx context.Context, userID, chatID, content string, start func(content string) (store.Turn, error)) (store.Turn, error) {
 	content = strings.TrimSpace(content)
 	if content == "" {
 		return store.Turn{}, ErrEmpty
 	}
-	if !fits(content, m.opts.ContextTokens) {
+	instructions, err := m.store.Instructions(ctx, userID, chatID)
+	if err != nil {
+		return store.Turn{}, err
+	}
+	if !fits(content, instructions, m.opts.ContextTokens) {
 		return store.Turn{}, ErrTooLong
 	}
-	return m.begin(userID, chatID, func() (store.Turn, error) {
-		return m.store.StartTurn(ctx, userID, chatID, content, model)
-	})
+	return m.begin(userID, chatID, func() (store.Turn, error) { return start(content) })
 }
 
 func (m *Manager) Regenerate(ctx context.Context, userID, chatID, messageID, model string) (store.Turn, error) {
@@ -141,7 +156,11 @@ func (m *Manager) generate(ctx context.Context, userID, chatID string, turn stor
 	if err != nil {
 		return engine.Result{}, err
 	}
-	messages, maxTokens := buildContext(path, m.opts.ContextTokens)
+	instructions, err := m.store.Instructions(ctx, userID, chatID)
+	if err != nil {
+		return engine.Result{}, err
+	}
+	messages, maxTokens := buildContext(path, instructions, m.opts.ContextTokens)
 
 	stopFlush := m.flushLoop(turn.RunID)
 	defer stopFlush()
