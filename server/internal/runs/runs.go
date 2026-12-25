@@ -94,7 +94,14 @@ func (m *Manager) SendWith(ctx context.Context, userID, chatID, content, model s
 	if with.Web && (m.opts.Web == nil || len(links(content)) == 0 && !m.opts.Web.Ready(ctx)) {
 		return store.Turn{}, websearch.ErrOff
 	}
-	return m.ask(ctx, userID, chatID, content, model, len(with.Images) > 0, func(content, model string) (store.Turn, error) {
+	if with.Skill.ID != "" {
+		k, err := m.store.Skill(ctx, userID, with.Skill.ID)
+		if err != nil {
+			return store.Turn{}, err
+		}
+		with.Skill = k
+	}
+	return m.ask(ctx, userID, chatID, content, model, with.Skill.Steps, len(with.Images) > 0, func(content, model string) (store.Turn, error) {
 		turn, err := m.store.StartTurnWith(ctx, userID, chatID, content, model, with)
 		turn.Notify, turn.Spoken, turn.Quiet, turn.Ready = with.Notify, with.Spoken, with.Quiet, with.Ready
 		return turn, err
@@ -103,12 +110,12 @@ func (m *Manager) SendWith(ctx context.Context, userID, chatID, content, model s
 
 // Edit sorunun yeni yazımıyla ayrı bir dal açar.
 func (m *Manager) Edit(ctx context.Context, userID, chatID, messageID, content, model string) (store.Turn, error) {
-	return m.ask(ctx, userID, chatID, content, model, false, func(content, model string) (store.Turn, error) {
+	return m.ask(ctx, userID, chatID, content, model, "", false, func(content, model string) (store.Turn, error) {
 		return m.store.StartEdit(ctx, userID, chatID, messageID, content, model)
 	})
 }
 
-func (m *Manager) ask(ctx context.Context, userID, chatID, content, model string, withImage bool, start func(content, model string) (store.Turn, error)) (store.Turn, error) {
+func (m *Manager) ask(ctx context.Context, userID, chatID, content, model, steps string, withImage bool, start func(content, model string) (store.Turn, error)) (store.Turn, error) {
 	content = strings.TrimSpace(content)
 	if content == "" {
 		return store.Turn{}, ErrEmpty
@@ -117,7 +124,7 @@ func (m *Manager) ask(ctx context.Context, userID, chatID, content, model string
 	if err != nil {
 		return store.Turn{}, err
 	}
-	if !fits(content, instructions, m.opts.ContextTokens) {
+	if !fits(content, instructions+skillText("", steps), m.opts.ContextTokens) {
 		return store.Turn{}, ErrTooLong
 	}
 	if model, err = m.route(ctx, userID, chatID, model, withImage); err != nil {
@@ -275,6 +282,9 @@ func (m *Manager) generate(ctx context.Context, userID, chatID string, turn stor
 	instructions, err := m.store.Instructions(ctx, userID, chatID)
 	if err != nil {
 		return engine.Result{}, err
+	}
+	if last := path[len(path)-1]; last.SkillSteps != "" {
+		instructions = strings.TrimSpace(instructions + "\n\n" + skillText(last.Skill, last.SkillSteps))
 	}
 	if turn.Spoken {
 		instructions = strings.TrimSpace(instructions + "\n" + spokenStyle)

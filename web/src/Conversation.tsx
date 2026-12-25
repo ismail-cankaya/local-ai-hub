@@ -67,6 +67,7 @@ function Question({ message: m, onEdit, onBranch }: { message: Message; onEdit?:
   return (
     <div className="ask">
       <h2 className={m.content.length > 160 ? 'question long' : 'question'}>{m.content}</h2>
+      {m.skill && <p className="help">{t('question.skill', { name: m.skill })}</p>}
       {m.images && (
         <div className="images">
           {m.images.map((i) => (

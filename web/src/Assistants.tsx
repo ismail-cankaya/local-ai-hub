@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, codeOf, type Assistant, type Model, type Prompt } from './api'
 import { errorText, t } from './i18n'
+import { SkillList } from './Skills'
 
-const LIMIT = 4000
-type Attempt = (action: () => Promise<unknown>) => Promise<boolean>
+export const LIMIT = 4000
+export type Attempt = (action: () => Promise<unknown>) => Promise<boolean>
 
 export function AssistantsPage({ models }: { models: Model[] | null }) {
   const [failure, setFailure] = useState<string | null>(null)
@@ -26,6 +27,9 @@ export function AssistantsPage({ models }: { models: Model[] | null }) {
         <AssistantList models={models} attempt={attempt} />
         <h2>{t('instructions.title')}</h2>
         <Instructions attempt={attempt} />
+        <h2>{t('skills.title')}</h2>
+        <p className="help">{t('skills.lead')}</p>
+        <SkillList attempt={attempt} />
         <h2>{t('prompts.title')}</h2>
         <p className="help">{t('prompts.lead')}</p>
         <PromptList attempt={attempt} />
@@ -58,7 +62,7 @@ function AssistantList({ models, attempt }: { models: Model[] | null; attempt: A
   )
 }
 
-function Entry({ title, text, note, confirm, onEdit, onDelete }: { title: string; text: string; note?: string; confirm: string; onEdit: () => void; onDelete: () => void }) {
+export function Entry({ title, text, note, confirm, onEdit, onDelete }: { title: string; text: string; note?: string; confirm: string; onEdit: () => void; onDelete: () => void }) {
   const [asking, setAsking] = useState(false)
   return (
     <>

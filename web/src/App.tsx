@@ -92,7 +92,7 @@ function Hub({ local, role }: { local: boolean; role: Person['role'] }) {
   const [projectId, setProjectId] = useState('')
   const [memoryOff, setMemoryOff] = useState(false)
   const [collectionId, setCollectionId] = useState('')
-  const { assistants, prompts, collections, toolScores, canSearch, canDictate, canSpeak } = useLibrary(path, problem !== 'network')
+  const { assistants, prompts, skills, collections, toolScores, canSearch, canDictate, canSpeak } = useLibrary(path, problem !== 'network')
   const assistant = assistants.find((a) => a.id === assistantId)
 
   const ask = async (chat: string | null, text: string, extra?: { editOf?: string; images?: string[]; files?: string[]; web?: boolean; tools?: boolean; spoken?: boolean }) => {
@@ -115,7 +115,7 @@ function Hub({ local, role }: { local: boolean; role: Person['role'] }) {
 
   const { talk, startTalk, stopTalk } = useTalk({
     chatId,
-    ask: (id, text) => ask(id, text, { spoken: true }),
+    ask: (id, text) => ask(id, text, { spoken: true, ...(tools && toolWarning !== null && { tools }) }),
     onAsked: async (id) => {
       if (id === chatId) await reload()
       else navigate(`/chats/${id}`)
@@ -277,6 +277,7 @@ function Hub({ local, role }: { local: boolean; role: Person['role'] }) {
         {!talk && (chatId === null || messages) && (
           <Composer
             prompts={prompts}
+            skills={skills}
             assistants={chatId === null ? assistants : []}
             assistant={assistantId}
             onAssistant={setAssistantId}
@@ -303,7 +304,7 @@ function Hub({ local, role }: { local: boolean; role: Person['role'] }) {
             attempt={attempt}
             onTalk={canDictate && canSpeak && canSend && !runId ? () => void attempt(startTalk) : undefined}
             running={runId !== undefined}
-            onSend={(text, images, files, web) => send(text, { ...(images.length && { images }), ...(files.length && { files }), ...(web && { web }), ...(tools && toolWarning !== null && { tools }) })}
+            onSend={(text, images, files, web, skill) => send(text, { ...(skill && { skill }), ...(images.length && { images }), ...(files.length && { files }), ...(web && { web }), ...(tools && toolWarning !== null && { tools }) })}
             onAttach={async (file) => {
               let added: Added | null = null
               await attempt(async () => {

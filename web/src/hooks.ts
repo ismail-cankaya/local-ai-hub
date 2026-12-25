@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
 import { runJob } from './python'
-import { api, UNPAIRED, ApiError, codeOf, followRun, type Assistant, type Project, type Prompt, type Chat, type Collection, type Download, type Folder, type Health, type Memories, type Job, type Message, type Model, type Resources, type Score, type Session } from './api'
+import { api, UNPAIRED, ApiError, codeOf, followRun, type Assistant, type Project, type Prompt, type Skill, type Chat, type Collection, type Download, type Folder, type Health, type Memories, type Job, type Message, type Model, type Resources, type Score, type Session } from './api'
 
 const NAVIGATED = 'hub:navigate'
 
@@ -94,10 +94,10 @@ export function useChats() {
 
 /** Asistanlar, hazır istemler ve bilgi havuzları; sayfa değişince yeniden okunur. */
 export function useLibrary(path: string, connected: boolean) {
-  const [library, setLibrary] = useState<{ assistants: Assistant[]; prompts: Prompt[]; collections: Collection[]; toolScores: Score[]; canSearch: boolean; canDictate: boolean; canSpeak: boolean }>({ assistants: [], prompts: [], collections: [], toolScores: [], canSearch: false, canDictate: false, canSpeak: false })
+  const [library, setLibrary] = useState<{ assistants: Assistant[]; prompts: Prompt[]; skills: Skill[]; collections: Collection[]; toolScores: Score[]; canSearch: boolean; canDictate: boolean; canSpeak: boolean }>({ assistants: [], prompts: [], skills: [], collections: [], toolScores: [], canSearch: false, canDictate: false, canSpeak: false })
   useEffect(() => {
     if (!connected) return
-    Promise.all([allowed(api.assistants(), []), allowed(api.prompts(), []), allowed(api.collections(), []), allowed(api.webSearch().then((x) => x.ready), false), api.speech(), api.voice(), allowed(api.tools().then((x) => x.scores), [])]).then(([assistants, prompts, collections, canSearch, speech, voice, toolScores]) => setLibrary({ assistants, prompts, collections, toolScores, canSearch, canDictate: speech.ready, canSpeak: voice.ready }), () => undefined)
+    Promise.all([allowed(api.assistants(), []), allowed(api.prompts(), []), allowed(api.collections(), []), allowed(api.webSearch().then((x) => x.ready), false), api.speech(), api.voice(), allowed(api.tools().then((x) => x.scores), []), allowed(api.skills(), [])]).then(([assistants, prompts, collections, canSearch, speech, voice, toolScores, skills]) => setLibrary({ assistants, prompts, skills, collections, toolScores, canSearch, canDictate: speech.ready, canSpeak: voice.ready }), () => undefined)
   }, [path, connected])
   return library
 }

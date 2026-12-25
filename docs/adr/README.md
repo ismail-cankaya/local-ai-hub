@@ -38,5 +38,7 @@
 | [0034](0034-coding-workspace.md) | Proje klasöründe çalışma |
 | [0035](0035-users-and-guests.md) | Kullanıcılar, misafirler ve paylaşım |
 | [0036](0036-app-api.md) | Uygulamalara açık API |
+| [0037](0037-skills.md) | Beceriler |
+| [0038](0038-remote-control-bridge.md) | remote-control köprüsü |
 
-Kullanıcı 2026-12-25'te teknik seçimlerin sorulmadan yapılmasını istedi. Araç izinleri ve remote-control'den kod alma kararları ilgili sürüm başlarken yazılır.
+Kullanıcı 2026-12-25'te teknik seçimlerin sorulmadan yapılmasını istedi. 

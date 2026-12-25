@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, codeOf, type Connection, type ConnectionInput, type ConnectionTool } from './api'
+import { BridgeCard } from './Bridge'
 import { errorText, t } from './i18n'
 import { parseSecrets, recipes, splitCommand, type Recipe } from './recipes'
 
@@ -54,6 +55,7 @@ export function ConnectionsPage() {
         ) : (
           <RecipeForm recipe={adding} busy={busy} onSave={save} onCancel={() => setAdding(null)} />
         )}
+        <BridgeCard />
       </div>
     </main>
   )

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: local-ai-hub API
-  version: 6.1.0
+  version: 6.2.0
   description: |
     Yalnızca 127.0.0.1 üzerinde sunulur. Gövdeli istekler application/json olmalıdır.
     Uzak cihaz eşleşmeden yalnızca /session ve /pairing/claim uçlarına ulaşır, ötekiler 401 döner.
@@ -599,6 +599,49 @@ paths:
       responses:
         '200': { description: Tamam }
         '401': { description: Uygulama anahtarı geçersiz }
+  /skills:
+    get:
+      summary: Beceriler
+      responses:
+        '200': { description: Tamam }
+    post:
+      summary: Beceri ekler ya da değiştirir (name, description, steps, auto)
+      responses:
+        '200': { description: Tamam }
+        '409': { description: Kendiliğinden seçilenlerin tanımları çok uzun }
+  /skills/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    delete:
+      summary: Beceriyi siler
+      responses:
+        '200': { description: Tamam }
+        '404': { description: Bulunamadı }
+  /bridge:
+    get:
+      summary: remote-control eşleşmesinin durumu
+      responses:
+        '200': { description: Tamam }
+        '403': { description: Yalnızca bu bilgisayardan }
+    delete:
+      summary: Eşleşmeyi bu tarafta kaldırır
+      responses:
+        '200': { description: Tamam }
+        '403': { description: Yalnızca bu bilgisayardan }
+  /bridge/pair:
+    post:
+      summary: Kodu gönderir (code, port); karşılaştırılacak sayıyı döner (check)
+      responses:
+        '200': { description: Tamam }
+        '400': { description: Kod yanlış }
+        '403': { description: Yalnızca bu bilgisayardan }
+        '503': { description: remote-control kapalı }
+  /bridge/confirm:
+    post:
+      summary: Öteki ekrandaki onayı bekler ve eşleşmeyi kaydeder
+      responses:
+        '200': { description: Tamam }
+        '403': { description: Yalnızca bu bilgisayardan }
+        '409': { description: Onaylanmadı }
   /evals:
     get:
       summary: Son deneme ve modellerin son sınama puanları

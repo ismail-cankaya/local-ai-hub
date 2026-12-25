@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { App as LocalApp, Artifact, Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Person, Share, Download, Evals, Message, Remote, Resources, Session, Speech, Voice, Helpers, WebSearch, Picture, Model, Job, Schedule, WorkspaceEnv, WorkspaceState, Connection, ToolCall, ToolInfo } from '../api'
+import type { BridgeState, Skill, App as LocalApp, Artifact, Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Person, Share, Download, Evals, Message, Remote, Resources, Session, Speech, Voice, Helpers, WebSearch, Picture, Model, Job, Schedule, WorkspaceEnv, WorkspaceState, Connection, ToolCall, ToolInfo } from '../api'
 
 export class FakeEventSource extends EventTarget {
   static all: FakeEventSource[] = []
@@ -58,6 +58,8 @@ export class FakeServer {
   items: Item[] = []
   assistants: Assistant[] = []
   prompts: Prompt[] = []
+  skills: Skill[] = []
+  bridge: BridgeState = { paired: false }
   instructions = ''
   backups: Backup[] = []
   remote: Remote = { host: '', port: '7410', tailscale: { installed: true, running: true, host: 'pc.tail1.ts.net', https: true, serving: true, funnel: false } }
@@ -136,7 +138,7 @@ export class FakeServer {
       if (method === 'POST') this.instructions = body.text ?? ''
       return [200, { text: this.instructions }]
     }
-    for (const kind of ['assistants', 'prompts'] as const) {
+    for (const kind of ['assistants', 'prompts', 'skills'] as const) {
       if (path === `/${kind}` && method === 'POST') (this[kind] as unknown[]) = [...this[kind].filter((x) => x.id !== body.id), { ...body, id: body.id ?? `${kind}1` }]
       if (path.startsWith(`/${kind}/`)) (this[kind] as unknown[]) = this[kind].filter((x) => !path.endsWith(x.id))
       if (path.startsWith(`/${kind}`)) return [200, { [kind]: this[kind] }]
@@ -203,6 +205,10 @@ export class FakeServer {
     if (path === '/tools' && method === 'POST') this.tools = this.tools.map((x) => (x.name === body.name ? { ...x, enabled: (body as unknown as ToolInfo).enabled } : x))
     if (path === '/tools') return [200, { tools: this.tools, scores: this.toolScores }]
     if (path === '/tool-calls') return [200, { calls: this.toolCalls, more: false }]
+    if (path === '/bridge/pair') return [200, { check: '042684' }]
+    if (path === '/bridge/confirm') this.bridge = { paired: true, device: 'Masaüstü' }
+    if (path === '/bridge' && method === 'DELETE') this.bridge = { paired: false }
+    if (path.startsWith('/bridge')) return [200, this.bridge]
     if (path.startsWith('/connections')) {
       const [, , cid, action] = path.split('/')
       const b = body as unknown as Connection & { fingerprint?: string }

@@ -3,6 +3,7 @@ module github.com/ismail-cankaya/local-ai-hub/server
 go 1.27.5
 
 require (
+	github.com/coder/websocket v1.8.16
 	github.com/klippa-app/go-pdfium v1.22.0
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/xuri/excelize/v2 v2.11.1

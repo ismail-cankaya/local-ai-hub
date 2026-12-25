@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/artifacts"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/bridge"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/connections"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/documents"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
@@ -103,9 +104,9 @@ func (s *server) getChat(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) sendMessage(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		ID, Content, Model, EditOf string
-		Images, Files              []string
-		Web, Tools, Notify, Spoken bool
+		ID, Content, Model, EditOf, Skill string
+		Images, Files                     []string
+		Web, Tools, Notify, Spoken        bool
 	}
 	if !readJSON(w, r, &in) || !requireModel(w, in.Model) || !goodID(w, in.ID) {
 		return
@@ -127,7 +128,7 @@ func (s *server) sendMessage(w http.ResponseWriter, r *http.Request) {
 	if id := r.PathValue("id"); in.EditOf != "" {
 		turn, err = s.Runs.Edit(r.Context(), userOf(r).ID, id, in.EditOf, in.Content, in.Model)
 	} else {
-		turn, err = s.Runs.SendWith(r.Context(), userOf(r).ID, id, in.Content, in.Model, store.Attachments{ID: in.ID, Images: in.Images, Files: in.Files, Web: in.Web, Tools: in.Tools, Notify: in.Notify, Spoken: in.Spoken})
+		turn, err = s.Runs.SendWith(r.Context(), userOf(r).ID, id, in.Content, in.Model, store.Attachments{ID: in.ID, Images: in.Images, Files: in.Files, Web: in.Web, Tools: in.Tools, Skill: store.Skill{ID: in.Skill}, Notify: in.Notify, Spoken: in.Spoken})
 	}
 	if errors.Is(err, store.ErrDuplicate) {
 		writeJSON(w, http.StatusOK, map[string]any{"duplicate": true})
@@ -266,6 +267,14 @@ func fail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, store.ErrNotFound), errors.Is(err, tools.ErrUnknown):
 		writeError(w, http.StatusNotFound, "not_found")
+	case errors.Is(err, store.ErrSkillsFull):
+		writeError(w, http.StatusConflict, "skills_full")
+	case errors.Is(err, bridge.ErrOff):
+		writeError(w, http.StatusServiceUnavailable, "bridge_off")
+	case errors.Is(err, bridge.ErrCode):
+		writeError(w, http.StatusBadRequest, "bridge_code")
+	case errors.Is(err, bridge.ErrRefused):
+		writeError(w, http.StatusConflict, "bridge_refused")
 	case errors.Is(err, store.ErrExpired):
 		writeError(w, http.StatusForbidden, "access_expired")
 	case errors.Is(err, store.ErrModel):

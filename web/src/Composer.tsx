@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { imageUrl, type Assistant, type Collection, type FileInfo, type Image, type Model, type Project, type Prompt } from './api'
+import { imageUrl, type Assistant, type Collection, type FileInfo, type Image, type Model, type Project, type Prompt, type Skill } from './api'
 import { t } from './i18n'
 import { clock, useRecorder } from './useRecorder'
 
@@ -7,6 +7,7 @@ export type Added = { image: Image } | { file: FileInfo }
 
 interface Props {
   prompts: Prompt[]
+  skills: Skill[]
   assistants: Assistant[]
   assistant: string
   onAssistant: (id: string) => void
@@ -36,7 +37,7 @@ interface Props {
   onTalk?: () => void
   attempt: (action: () => Promise<unknown>) => Promise<boolean>
   running: boolean
-  onSend: (text: string, images: string[], files: string[], web: boolean) => Promise<boolean>
+  onSend: (text: string, images: string[], files: string[], web: boolean, skill: string) => Promise<boolean>
   onAttach: (file: File) => Promise<Added | null>
   onStop: () => void
 }
@@ -44,12 +45,13 @@ interface Props {
 const MAX_IMAGES = 4
 const MAX_FILES = 5
 
-export function Composer({ prompts, assistants, assistant, onAssistant, collections, collection, onCollection, memoryOff, onMemoryOff, projects, project, onProject, models, model, onModel, canSend, canSearch, limited = false, toolWarning, tools, onTools, canDictate, onDictate, onTalk, attempt, running, onSend, onAttach, onStop }: Props) {
+export function Composer({ prompts, skills, assistants, assistant, onAssistant, collections, collection, onCollection, memoryOff, onMemoryOff, projects, project, onProject, models, model, onModel, canSend, canSearch, limited = false, toolWarning, tools, onTools, canDictate, onDictate, onTalk, attempt, running, onSend, onAttach, onStop }: Props) {
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [images, setImages] = useState<Image[]>([])
   const [files, setFiles] = useState<FileInfo[]>([])
   const [web, setWeb] = useState(false)
+  const [skill, setSkill] = useState('')
   const [adding, setAdding] = useState(false)
   const [transcribing, setTranscribing] = useState(false)
   const recorder = useRecorder()
@@ -70,11 +72,12 @@ export function Composer({ prompts, assistants, assistant, onAssistant, collecti
   const submit = async () => {
     if (!ready) return
     setSending(true)
-    if (await onSend(text.trim(), images.map((i) => i.id), files.map((f) => f.id), web && canUseWeb)) {
+    if (await onSend(text.trim(), images.map((i) => i.id), files.map((f) => f.id), web && canUseWeb, skill)) {
       setText('')
       setImages([])
       setFiles([])
       setWeb(false)
+      setSkill('')
     }
     setSending(false)
     area.current?.focus()
@@ -189,6 +192,12 @@ export function Composer({ prompts, assistants, assistant, onAssistant, collecti
           <select aria-label={t('composer.collection')} value={collection} onChange={(e) => onCollection(e.target.value)}>
             <option value="">{t('composer.noCollection')}</option>
             {collections.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        )}
+        {skills.length > 0 && (
+          <select aria-label={t('composer.skill')} value={skill} onChange={(e) => setSkill(e.target.value)}>
+            <option value="">{t('composer.noSkill')}</option>
+            {skills.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         )}
         {prompts.length > 0 && (

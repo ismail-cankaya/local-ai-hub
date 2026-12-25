@@ -13,6 +13,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/access"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/apps"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/artifacts"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/bridge"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/connections"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/helpers"
@@ -81,14 +82,15 @@ func fullOptions(t *testing.T, e engine.Engine, notifyAfter time.Duration) (Opti
 	python := sandbox.New(s, installer)
 	closed := workspace.NewWSL(filepath.Join(dir, "linux"), false, installer)
 	projects := workspace.New(s, filepath.Join(dir, "workspaces"), closed)
-	box := tools.NewBox(s, slices.Concat(runs.Builtins(s, nil, nil), []tools.Tool{python.Tool()}, projects.Tools())...)
+	computer := bridge.New(s, "t")
+	box := tools.NewBox(s, slices.Concat(runs.Builtins(s, nil, nil), []tools.Tool{python.Tool()}, projects.Tools(), computer.Tools())...)
 	m := runs.New(s, e, runs.Options{ContextTokens: 8192, FlushEvery: time.Second, NotifyAfter: notifyAfter, Tools: box})
 	background := jobs.NewManager(s, m, e, jobs.Options{Tools: box, Web: websearch.New(s)})
 	p := paint.New(s, installer, m.Exclusive, func(context.Context) error { return nil })
 	t.Cleanup(func() { background.Shutdown(); p.Shutdown(); m.Shutdown(); s.Close() })
 	index := knowledge.New(s, e, m.Exclusive)
 	return Options{Version: "t", Web: testWeb(), Store: s, Access: access.New(s), Engine: e, Runs: m, Knowledge: index, Apps: apps.New(s, e, m, index), Search: websearch.New(s), Artifacts: artifacts.New(s, e, m.Exclusive, 8192),
-		Helpers: installer, HelperDownloads: library.New(installer, func() (int64, error) { return 1 << 40, nil }), Speech: speech.New(s, installer, filepath.Join(dir, "speech")), Voice: voice.New(s, installer), Paint: p, Tools: box, Sandbox: python, Jobs: background, Workspaces: projects, WorkspaceEnv: closed, Schedules: schedule.New(s, background), Connections: connections.New(s, filepath.Join(dir, "connections"))}, dir
+		Helpers: installer, HelperDownloads: library.New(installer, func() (int64, error) { return 1 << 40, nil }), Speech: speech.New(s, installer, filepath.Join(dir, "speech")), Voice: voice.New(s, installer), Paint: p, Tools: box, Bridge: computer, Sandbox: python, Jobs: background, Workspaces: projects, WorkspaceEnv: closed, Schedules: schedule.New(s, background), Connections: connections.New(s, filepath.Join(dir, "connections"))}, dir
 }
 
 func call(t *testing.T, h http.Handler, method, path, body string, wantCode int) map[string]any {
@@ -176,7 +178,7 @@ func TestToolEndpoints(t *testing.T) {
 			off++
 		}
 	}
-	if len(list) != 13 || off != 1 {
+	if len(list) != 19 || off != 1 {
 		t.Fatal(list)
 	}
 	call(t, h, "POST", "/api/v1/tools", `{"name":"yok"}`, 404)

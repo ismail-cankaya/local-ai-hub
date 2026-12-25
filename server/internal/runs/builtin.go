@@ -46,6 +46,7 @@ func Builtins(s *store.Store, search Searcher, web Web) []tools.Tool {
 		return out, nil
 	}
 	return []tools.Tool{
+		skillTool(s),
 		{Name: "current_time", Level: tools.Read, Parameters: schema(""),
 			Description: "Bugünün tarihini, haftanın gününü ve saati verir.",
 			Run: func(context.Context, tools.Call) (tools.Result, error) {
