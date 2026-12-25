@@ -1,13 +1,115 @@
 openapi: 3.1.0
 info:
   title: local-ai-hub API
-  version: 1.0.0
-  description: Yalnızca 127.0.0.1 üzerinde sunulur. Hatalar yalnızca kod taşır, metin arayüzdedir.
+  version: 1.0.1
+  description: |
+    Yalnızca 127.0.0.1 üzerinde sunulur. Gövdeli istekler application/json olmalıdır.
+    Hatalar {"error": {"code": "..."}} biçimindedir; kullanıcı metni arayüzün dil dosyasındadır.
 servers:
   - url: http://127.0.0.1:7410/api/v1
 paths:
   /health:
     get:
-      summary: Servis durumu
+      summary: Servis ve motor durumu
       responses:
-        '200': { description: Servis ayakta }
+        '200': { description: "status, version, engine {name, version, ok, errorCode}" }
+  /models:
+    get:
+      summary: Yerelde kurulu modeller (bulut modelleri hariç)
+      responses:
+        '200': { description: "models: Model[]" }
+        '503': { description: engine_unavailable, engine_outdated }
+  /chats:
+    get:
+      summary: Sohbetler, en yeniden eskiye
+      responses: { '200': { description: "chats: Chat[]" } }
+    post:
+      summary: Sohbet açar
+      requestBody: { $ref: '#/components/requestBodies/Model' }
+      responses:
+        '201': { description: "chat: Chat" }
+        '400': { description: model_required, invalid_json }
+  /chats/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      summary: Sohbet ve görünen dalın mesajları
+      responses:
+        '200': { description: "chat: Chat, messages: Message[]" }
+        '404': { description: not_found }
+  /chats/{id}/messages:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      summary: Mesaj ekler, üretimi başlatır
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content, model]
+              properties: { content: { type: string }, model: { type: string } }
+      responses:
+        '202': { $ref: '#/components/responses/Turn' }
+        '400': { description: empty_message, message_too_long, model_required }
+        '409': { description: chat_busy }
+  /chats/{id}/messages/{message}/regenerate:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - { name: message, in: path, required: true, schema: { type: string } }
+    post:
+      summary: Aynı soruya yeni cevap üretir; eski cevap saklanır
+      requestBody: { $ref: '#/components/requestBodies/Model' }
+      responses:
+        '202': { $ref: '#/components/responses/Turn' }
+        '409': { description: chat_busy }
+  /runs/{id}/stream:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      summary: Cevabı akıtır (SSE)
+      description: |
+        Her bağlantı önce snapshot {content}, sonra delta {text}, en sonda done {status, errorCode} alır.
+        status: complete, truncated, cancelled, interrupted, failed
+      responses:
+        '200': { description: Olay akışı, content: { text/event-stream: { schema: { type: string } } } }
+  /runs/{id}/cancel:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      summary: Üretimi durdurur; o ana kadarki metin kalır
+      responses: { '200': { description: "ok: true" } }
+components:
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string } }
+  requestBodies:
+    Model:
+      content:
+        application/json:
+          schema: { type: object, required: [model], properties: { model: { type: string } } }
+  responses:
+    Turn: { description: "user?: Message, assistant: Message, runId" }
+  schemas:
+    Chat:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+        model: { type: string }
+        createdAt: { type: integer, description: Unix milisaniye }
+        updatedAt: { type: integer }
+    Message:
+      type: object
+      properties:
+        id: { type: string }
+        parentId: { type: string }
+        role: { enum: [user, assistant] }
+        content: { type: string }
+        status: { enum: [running, complete, truncated, cancelled, interrupted, failed] }
+        errorCode: { type: string }
+        runId: { type: string }
+        model: { type: string }
+        createdAt: { type: integer }
+    Model:
+      type: object
+      properties:
+        name: { type: string }
+        sizeBytes: { type: integer }
+        parameters: { type: string }
+        quantization: { type: string }

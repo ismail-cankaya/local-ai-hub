@@ -1,0 +1,252 @@
+// Package runs üretimleri istemci bağlantısından bağımsız yürütür (ADR-0005).
+package runs
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
+)
+
+var (
+	ErrEmpty   = errors.New("mesaj boş")
+	ErrTooLong = errors.New("mesaj bağlama sığmıyor")
+	ErrClosed  = errors.New("servis kapanıyor")
+
+	errCancelled = errors.New("kullanıcı durdurdu")
+)
+
+type Options struct {
+	ContextTokens int
+	FlushEvery    time.Duration
+}
+
+type Event struct {
+	Text      string
+	Done      bool
+	Status    string
+	ErrorCode string
+}
+
+type Manager struct {
+	store  *store.Store
+	engine engine.Engine
+	opts   Options
+
+	mu     sync.Mutex
+	closed bool
+	active map[string]*live
+	wg     sync.WaitGroup
+}
+
+type live struct {
+	cancel context.CancelCauseFunc
+	text   strings.Builder
+	subs   map[chan Event]struct{}
+}
+
+func New(s *store.Store, e engine.Engine, o Options) *Manager {
+	return &Manager{store: s, engine: e, opts: o, active: map[string]*live{}}
+}
+
+func (m *Manager) Send(ctx context.Context, userID, chatID, content, model string) (store.Turn, error) {
+	content = strings.TrimSpace(content)
+	if content == "" {
+		return store.Turn{}, ErrEmpty
+	}
+	if !fits(content, m.opts.ContextTokens) {
+		return store.Turn{}, ErrTooLong
+	}
+	return m.begin(userID, chatID, func() (store.Turn, error) {
+		return m.store.StartTurn(ctx, userID, chatID, content, model)
+	})
+}
+
+func (m *Manager) Regenerate(ctx context.Context, userID, chatID, messageID, model string) (store.Turn, error) {
+	return m.begin(userID, chatID, func() (store.Turn, error) {
+		return m.store.StartRegenerate(ctx, userID, chatID, messageID, model)
+	})
+}
+
+func (m *Manager) begin(userID, chatID string, start func() (store.Turn, error)) (store.Turn, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed {
+		return store.Turn{}, ErrClosed
+	}
+	turn, err := start()
+	if err != nil {
+		return turn, err
+	}
+	ctx, cancel := context.WithCancelCause(context.Background())
+	m.active[turn.RunID] = &live{cancel: cancel, subs: map[chan Event]struct{}{}}
+	m.wg.Add(1)
+	go m.run(ctx, userID, chatID, turn)
+	return turn, nil
+}
+
+func (m *Manager) run(ctx context.Context, userID, chatID string, turn store.Turn) {
+	defer m.wg.Done()
+	result, err := m.generate(ctx, userID, chatID, turn)
+
+	out := store.RunResult{Status: store.StatusComplete, PromptTokens: result.PromptTokens, OutputTokens: result.OutputTokens}
+	switch cause := context.Cause(ctx); {
+	case err == nil && result.Truncated:
+		out.Status = store.StatusTruncated
+	case err == nil:
+	case errors.Is(cause, errCancelled):
+		out.Status = store.StatusCancelled
+	case errors.Is(cause, ErrClosed):
+		out.Status = store.StatusInterrupted
+	default:
+		out.Status, out.ErrorCode = store.StatusFailed, ErrorCode(err)
+		slog.Error("üretim başarısız", "çalışma", turn.RunID, "hata", err)
+	}
+
+	m.mu.Lock()
+	out.Content = m.active[turn.RunID].text.String()
+	m.mu.Unlock()
+	// Önce kayıt, sonra haber: "bitti" gören istemci sohbeti okuyunca tam metni bulur.
+	if err := m.store.FinishRun(context.Background(), turn.RunID, out); err != nil {
+		slog.Error("sonuç kaydedilemedi", "çalışma", turn.RunID, "hata", err)
+	}
+	m.mu.Lock()
+	l := m.active[turn.RunID]
+	delete(m.active, turn.RunID)
+	l.publish(Event{Done: true, Status: out.Status, ErrorCode: out.ErrorCode})
+	for ch := range l.subs {
+		close(ch)
+	}
+	l.subs = nil
+	m.mu.Unlock()
+	l.cancel(nil)
+}
+
+func (m *Manager) generate(ctx context.Context, userID, chatID string, turn store.Turn) (engine.Result, error) {
+	path, err := m.store.PathTo(ctx, userID, chatID, turn.Assistant.ParentID)
+	if err != nil {
+		return engine.Result{}, err
+	}
+	messages, maxTokens := buildContext(path, m.opts.ContextTokens)
+
+	stopFlush := m.flushLoop(turn.RunID)
+	defer stopFlush()
+	return m.engine.Chat(ctx, engine.ChatRequest{
+		Model: turn.Assistant.Model, Messages: messages, ContextTokens: m.opts.ContextTokens, MaxTokens: maxTokens,
+	}, func(text string) {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		l := m.active[turn.RunID]
+		l.text.WriteString(text)
+		l.publish(Event{Text: text})
+	})
+}
+
+// flushLoop yarım metni aralıklarla kaydeder; dönen fonksiyon son yazmanın bitmesini bekler.
+func (m *Manager) flushLoop(runID string) (stop func()) {
+	quit, finished := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(finished)
+		tick := time.NewTicker(m.opts.FlushEvery)
+		defer tick.Stop()
+		saved := 0
+		for {
+			select {
+			case <-quit:
+				return
+			case <-tick.C:
+				m.mu.Lock()
+				text := m.active[runID].text.String()
+				m.mu.Unlock()
+				if len(text) == saved {
+					continue
+				}
+				if err := m.store.SaveProgress(context.Background(), runID, text); err != nil {
+					slog.Error("ara kayıt yapılamadı", "çalışma", runID, "hata", err)
+					continue
+				}
+				saved = len(text)
+			}
+		}
+	}()
+	return func() { close(quit); <-finished }
+}
+
+// publish kilit altında çağrılır. Yetişemeyen istemcinin kanalı kapanır;
+// yeniden bağlanınca metnin tamamını alır.
+func (l *live) publish(ev Event) {
+	for ch := range l.subs {
+		select {
+		case ch <- ev:
+		default:
+			delete(l.subs, ch)
+			close(ch)
+		}
+	}
+}
+
+type Subscription struct {
+	Snapshot string
+	Events   <-chan Event
+	Close    func()
+}
+
+// Subscribe o ana kadarki metni ve sonrasını verir. Üretim bitmişse false döner.
+func (m *Manager) Subscribe(runID string) (*Subscription, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	l, ok := m.active[runID]
+	if !ok {
+		return nil, false
+	}
+	ch := make(chan Event, 256)
+	l.subs[ch] = struct{}{}
+	return &Subscription{Snapshot: l.text.String(), Events: ch, Close: func() {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		if _, ok := l.subs[ch]; ok {
+			delete(l.subs, ch)
+			close(ch)
+		}
+	}}, true
+}
+
+func (m *Manager) Cancel(runID string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	l, ok := m.active[runID]
+	if ok {
+		l.cancel(errCancelled)
+	}
+	return ok
+}
+
+// Shutdown süren üretimleri keser, yarım metinlerin kaydedilmesini bekler.
+func (m *Manager) Shutdown() {
+	m.mu.Lock()
+	m.closed = true
+	for _, l := range m.active {
+		l.cancel(ErrClosed)
+	}
+	m.mu.Unlock()
+	m.wg.Wait()
+}
+
+// ErrorCode motor hatasını arayüzün dil dosyasındaki koda çevirir.
+func ErrorCode(err error) string {
+	switch {
+	case errors.Is(err, engine.ErrUnavailable):
+		return "engine_unavailable"
+	case errors.Is(err, engine.ErrOutdated):
+		return "engine_outdated"
+	case errors.Is(err, engine.ErrModelNotFound):
+		return "model_not_found"
+	default:
+		return "engine_error"
+	}
+}

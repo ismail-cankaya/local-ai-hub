@@ -5,11 +5,18 @@ import (
 	"encoding/json"
 	"io/fs"
 	"net/http"
+
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
 )
 
 type Options struct {
 	Version string
 	Web     fs.FS
+	Store   *store.Store
+	Engine  engine.Engine
+	Runs    *runs.Manager
 }
 
 type server struct{ Options }
@@ -18,6 +25,14 @@ func New(o Options) http.Handler {
 	s := &server{o}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/health", s.health)
+	mux.HandleFunc("GET /api/v1/models", s.models)
+	mux.HandleFunc("GET /api/v1/chats", s.listChats)
+	mux.HandleFunc("POST /api/v1/chats", s.createChat)
+	mux.HandleFunc("GET /api/v1/chats/{id}", s.getChat)
+	mux.HandleFunc("POST /api/v1/chats/{id}/messages", s.sendMessage)
+	mux.HandleFunc("POST /api/v1/chats/{id}/messages/{message}/regenerate", s.regenerate)
+	mux.HandleFunc("GET /api/v1/runs/{id}/stream", s.streamRun)
+	mux.HandleFunc("POST /api/v1/runs/{id}/cancel", s.cancelRun)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found")
 	})
@@ -26,7 +41,16 @@ func New(o Options) http.Handler {
 }
 
 func (s *server) health(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "version": s.Version})
+	out := map[string]any{"status": "ok", "version": s.Version}
+	if s.Engine != nil {
+		version, err := s.Engine.Version(r.Context())
+		state := map[string]any{"name": s.Engine.Name(), "version": version, "ok": err == nil}
+		if err != nil {
+			state["errorCode"] = runs.ErrorCode(err)
+		}
+		out["engine"] = state
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {

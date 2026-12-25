@@ -1,0 +1,267 @@
+package store
+
+import (
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"errors"
+	"strings"
+	"time"
+)
+
+var (
+	ErrNotFound = errors.New("kayıt bulunamadı")
+	ErrBusy     = errors.New("sohbette süren bir üretim var")
+)
+
+const (
+	StatusRunning     = "running"
+	StatusComplete    = "complete"
+	StatusTruncated   = "truncated"   // uzunluk sınırında kesildi
+	StatusCancelled   = "cancelled"   // kullanıcı durdurdu
+	StatusInterrupted = "interrupted" // servis kapandı
+	StatusFailed      = "failed"
+)
+
+type Chat struct {
+	ID           string `json:"id"`
+	Title        string `json:"title"`
+	Model        string `json:"model"`
+	CreatedAt    int64  `json:"createdAt"`
+	UpdatedAt    int64  `json:"updatedAt"`
+	activeLeafID string
+}
+
+type Message struct {
+	ID        string `json:"id"`
+	ParentID  string `json:"parentId,omitempty"`
+	Role      string `json:"role"`
+	Content   string `json:"content"`
+	Status    string `json:"status"`
+	ErrorCode string `json:"errorCode,omitempty"`
+	RunID     string `json:"runId,omitempty"`
+	Model     string `json:"model,omitempty"`
+	CreatedAt int64  `json:"createdAt"`
+}
+
+type Turn struct {
+	User      *Message `json:"user,omitempty"`
+	Assistant Message  `json:"assistant"`
+	RunID     string   `json:"runId"`
+}
+
+type Run struct {
+	ID, ChatID, Status, ErrorCode, Content string
+}
+
+type RunResult struct {
+	Content, Status, ErrorCode string
+	PromptTokens, OutputTokens int
+}
+
+func now() int64 { return time.Now().UnixMilli() }
+
+func (s *Store) CreateChat(ctx context.Context, userID, model string) (Chat, error) {
+	t := now()
+	c := Chat{ID: rand.Text(), Model: model, CreatedAt: t, UpdatedAt: t}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO chats (id, user_id, title, model, created_at, updated_at) VALUES (?, ?, '', ?, ?, ?)`,
+		c.ID, userID, model, t, t)
+	return c, err
+}
+
+const chatColumns = `id, title, model, created_at, updated_at, coalesce(active_leaf_id, '')`
+
+func scanChat(row interface{ Scan(...any) error }) (c Chat, err error) {
+	err = row.Scan(&c.ID, &c.Title, &c.Model, &c.CreatedAt, &c.UpdatedAt, &c.activeLeafID)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = ErrNotFound
+	}
+	return c, err
+}
+
+// ListChats içinde mesaj olan sohbetleri en yeniden eskiye döner.
+func (s *Store) ListChats(ctx context.Context, userID string) ([]Chat, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+chatColumns+` FROM chats
+		WHERE user_id = ? AND active_leaf_id IS NOT NULL ORDER BY updated_at DESC, rowid DESC`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Chat{}
+	for rows.Next() {
+		c, err := scanChat(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+type queryer interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+func getChat(ctx context.Context, q queryer, userID, id string) (Chat, error) {
+	return scanChat(q.QueryRowContext(ctx, `SELECT `+chatColumns+` FROM chats WHERE id = ? AND user_id = ?`, id, userID))
+}
+
+func (s *Store) GetChat(ctx context.Context, userID, id string) (Chat, error) {
+	return getChat(ctx, s.db, userID, id)
+}
+
+// ActivePath ekranda görünen dalı, ilk mesajdan sona doğru döner.
+func (s *Store) ActivePath(ctx context.Context, userID, chatID string) ([]Message, error) {
+	c, err := s.GetChat(ctx, userID, chatID)
+	if err != nil {
+		return nil, err
+	}
+	return s.PathTo(ctx, userID, chatID, c.activeLeafID)
+}
+
+func (s *Store) PathTo(ctx context.Context, userID, chatID, leafID string) ([]Message, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		WITH RECURSIVE path (id, parent_id, depth) AS (
+			SELECT id, parent_id, 0 FROM messages WHERE id = ? AND chat_id = ? AND user_id = ?
+			UNION ALL
+			SELECT m.id, m.parent_id, depth + 1 FROM messages m JOIN path ON m.id = path.parent_id
+		)
+		SELECT m.id, coalesce(m.parent_id, ''), m.role, m.content, coalesce(r.status, 'complete'),
+		       coalesce(r.error_code, ''), coalesce(r.id, ''), coalesce(r.model, ''), m.created_at
+		FROM path JOIN messages m ON m.id = path.id LEFT JOIN runs r ON r.message_id = m.id
+		ORDER BY depth DESC`, leafID, chatID, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Message{}
+	for rows.Next() {
+		var m Message
+		if err := rows.Scan(&m.ID, &m.ParentID, &m.Role, &m.Content, &m.Status, &m.ErrorCode, &m.RunID, &m.Model, &m.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+// StartTurn kullanıcı mesajını ve boş cevabı birlikte kaydeder.
+func (s *Store) StartTurn(ctx context.Context, userID, chatID, content, model string) (Turn, error) {
+	var turn Turn
+	err := s.tx(ctx, func(tx *sql.Tx) error {
+		c, err := idleChat(ctx, tx, userID, chatID)
+		if err != nil {
+			return err
+		}
+		user := Message{ID: rand.Text(), ParentID: c.activeLeafID, Role: "user", Content: content, Status: StatusComplete, CreatedAt: now()}
+		if err := insertMessage(ctx, tx, userID, chatID, user); err != nil {
+			return err
+		}
+		if c.Title == "" {
+			if _, err := tx.ExecContext(ctx, `UPDATE chats SET title = ? WHERE id = ?`, makeTitle(content), chatID); err != nil {
+				return err
+			}
+		}
+		turn, err = startRun(ctx, tx, userID, chatID, user.ID, model)
+		turn.User = &user
+		return err
+	})
+	return turn, err
+}
+
+// StartRegenerate aynı soruya yeni bir cevap açar; eski cevap ağaçta kalır.
+func (s *Store) StartRegenerate(ctx context.Context, userID, chatID, messageID, model string) (Turn, error) {
+	var turn Turn
+	err := s.tx(ctx, func(tx *sql.Tx) error {
+		if _, err := idleChat(ctx, tx, userID, chatID); err != nil {
+			return err
+		}
+		var parent string
+		err := tx.QueryRowContext(ctx, `SELECT parent_id FROM messages WHERE id = ? AND chat_id = ? AND role = 'assistant'`, messageID, chatID).Scan(&parent)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		turn, err = startRun(ctx, tx, userID, chatID, parent, model)
+		return err
+	})
+	return turn, err
+}
+
+func idleChat(ctx context.Context, tx *sql.Tx, userID, chatID string) (Chat, error) {
+	c, err := getChat(ctx, tx, userID, chatID)
+	if err != nil {
+		return c, err
+	}
+	var running int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM runs WHERE chat_id = ? AND status = 'running'`, chatID).Scan(&running); err != nil {
+		return c, err
+	}
+	if running > 0 {
+		return c, ErrBusy
+	}
+	return c, nil
+}
+
+func startRun(ctx context.Context, tx *sql.Tx, userID, chatID, parentID, model string) (Turn, error) {
+	runID := rand.Text()
+	m := Message{ID: rand.Text(), ParentID: parentID, Role: "assistant", Status: StatusRunning, RunID: runID, Model: model, CreatedAt: now()}
+	if err := insertMessage(ctx, tx, userID, chatID, m); err != nil {
+		return Turn{}, err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO runs (id, user_id, chat_id, message_id, model, status, started_at) VALUES (?, ?, ?, ?, ?, 'running', ?)`,
+		runID, userID, chatID, m.ID, model, m.CreatedAt); err != nil {
+		return Turn{}, err
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE chats SET active_leaf_id = ?, model = ?, updated_at = ? WHERE id = ?`, m.ID, model, m.CreatedAt, chatID)
+	return Turn{Assistant: m, RunID: runID}, err
+}
+
+func insertMessage(ctx context.Context, tx *sql.Tx, userID, chatID string, m Message) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO messages (id, user_id, chat_id, parent_id, role, content, created_at) VALUES (?, ?, ?, nullif(?, ''), ?, ?, ?)`,
+		m.ID, userID, chatID, m.ParentID, m.Role, m.Content, m.CreatedAt)
+	return err
+}
+
+func (s *Store) GetRun(ctx context.Context, userID, id string) (r Run, err error) {
+	err = s.db.QueryRowContext(ctx, `SELECT r.id, r.chat_id, r.status, r.error_code, m.content
+		FROM runs r JOIN messages m ON m.id = r.message_id WHERE r.id = ? AND r.user_id = ?`, id, userID).
+		Scan(&r.ID, &r.ChatID, &r.Status, &r.ErrorCode, &r.Content)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = ErrNotFound
+	}
+	return r, err
+}
+
+func (s *Store) SaveProgress(ctx context.Context, runID, content string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE messages SET content = ? WHERE id = (SELECT message_id FROM runs WHERE id = ?)`, content, runID)
+	return err
+}
+
+func (s *Store) FinishRun(ctx context.Context, runID string, r RunResult) error {
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `UPDATE messages SET content = ? WHERE id = (SELECT message_id FROM runs WHERE id = ?)`, r.Content, runID); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE runs SET status = ?, error_code = ?, prompt_tokens = ?, output_tokens = ?, finished_at = ? WHERE id = ?`,
+			r.Status, r.ErrorCode, r.PromptTokens, r.OutputTokens, now(), runID)
+		return err
+	})
+}
+
+// InterruptRunning açılışta çağrılır: önceki süreçten kalan üretimler artık sürmüyordur.
+func (s *Store) InterruptRunning(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE runs SET status = 'interrupted', finished_at = ? WHERE status = 'running'`, now())
+	return err
+}
+
+func makeTitle(content string) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(content), "\n")
+	r := []rune(strings.TrimSpace(line))
+	if len(r) > 60 {
+		return string(r[:59]) + "…"
+	}
+	return string(r)
+}
