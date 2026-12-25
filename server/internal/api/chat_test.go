@@ -13,6 +13,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/knowledge"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/websearch"
 )
 
 type echoEngine struct{ err error }
@@ -44,7 +45,7 @@ func chatServer(t *testing.T, e engine.Engine) http.Handler {
 	}
 	m := runs.New(s, e, runs.Options{ContextTokens: 8192, FlushEvery: time.Second})
 	t.Cleanup(func() { m.Shutdown(); s.Close() })
-	return New(Options{Version: "t", Web: testWeb(), Store: s, Engine: e, Runs: m, Knowledge: knowledge.New(s, e, m.Exclusive)})
+	return New(Options{Version: "t", Web: testWeb(), Store: s, Engine: e, Runs: m, Knowledge: knowledge.New(s, e, m.Exclusive), Search: websearch.New(s)})
 }
 
 func call(t *testing.T, h http.Handler, method, path, body string, wantCode int) map[string]any {

@@ -49,6 +49,7 @@ type Source struct {
 	Name   string `json:"name"`
 	Label  string `json:"label"`
 	Text   string `json:"text"`
+	URL    string `json:"url,omitempty"` // yalnızca web sayfasında
 }
 
 func (s *Store) AddCollection(ctx context.Context, userID, name, folder string) (Collection, error) {
@@ -308,8 +309,8 @@ func (s *Store) EachVector(ctx context.Context, userID string, collections []str
 func (s *Store) SaveSources(ctx context.Context, messageID string, sources []Source) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
 		for _, x := range sources {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO message_sources (message_id, n, file_id, name, label, content) VALUES (?, ?, ?, ?, ?, ?)`,
-				messageID, x.N, x.FileID, x.Name, x.Label, x.Text); err != nil {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO message_sources (message_id, n, file_id, name, label, content, url) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+				messageID, x.N, x.FileID, x.Name, x.Label, x.Text, x.URL); err != nil {
 				return err
 			}
 		}
@@ -317,5 +318,11 @@ func (s *Store) SaveSources(ctx context.Context, messageID string, sources []Sou
 	})
 }
 
-const sourcesOf = `(SELECT coalesce(json_group_array(json_object('n', n, 'fileId', file_id, 'name', name, 'label', label, 'text', content) ORDER BY n), '[]')
+// SaveSearchQuery cevap için dışarı çıkacak sorguyu kaydeder.
+func (s *Store) SaveSearchQuery(ctx context.Context, messageID, query string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE messages SET search_query = ? WHERE id = ?`, query, messageID)
+	return err
+}
+
+const sourcesOf = `(SELECT coalesce(json_group_array(json_object('n', n, 'fileId', file_id, 'name', name, 'label', label, 'text', content, 'url', url) ORDER BY n), '[]')
 	FROM message_sources WHERE message_id = m.id)`

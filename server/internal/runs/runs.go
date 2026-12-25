@@ -12,6 +12,7 @@ import (
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/websearch"
 )
 
 var (
@@ -27,6 +28,7 @@ type Options struct {
 	ContextTokens int
 	FlushEvery    time.Duration
 	Search        Searcher // nil: bilgi havuzu yok
+	Web           Web      // nil: web araması yok
 }
 
 type Event struct {
@@ -34,6 +36,7 @@ type Event struct {
 	Queued    bool // yalnızca Text boş ve Done değilken anlamlı
 	Reading   Reading
 	Sources   []store.Source
+	Query     string // internete giden sorgu
 	Done      bool
 	Status    string
 	ErrorCode string
@@ -66,6 +69,7 @@ type live struct {
 	queued  bool
 	reading Reading
 	sources []store.Source
+	query   string
 	subs    map[chan Event]struct{}
 }
 
@@ -79,6 +83,9 @@ func (m *Manager) Send(ctx context.Context, userID, chatID, content, model strin
 }
 
 func (m *Manager) SendWith(ctx context.Context, userID, chatID, content, model string, with store.Attachments) (store.Turn, error) {
+	if with.Web && (m.opts.Web == nil || !m.opts.Web.Ready(ctx)) {
+		return store.Turn{}, websearch.ErrOff
+	}
 	return m.ask(ctx, userID, chatID, content, model, len(with.Images) > 0, func(content, model string) (store.Turn, error) {
 		return m.store.StartTurnWith(ctx, userID, chatID, content, model, with)
 	})
@@ -261,9 +268,27 @@ func (m *Manager) gather(ctx context.Context, userID, chatID string, turn store.
 	if err != nil {
 		return "", false, err
 	}
-	fromPool, sources, strict, err := m.withSources(ctx, userID, chatID, path, budget-estimateTokens(fromFiles))
+	budget -= estimateTokens(fromFiles)
+	web := path[len(path)-1].Web && m.opts.Web != nil
+	poolBudget := budget
+	if web {
+		poolBudget = budget / 3 // sayfalara yer kalsın
+	}
+	fromPool, sources, strict, err := m.withSources(ctx, userID, chatID, path, poolBudget)
 	if err != nil {
 		return "", false, err
+	}
+	if web {
+		fromWeb, pages, err := m.withWeb(ctx, turn, path, len(sources)+1, budget-estimateTokens(fromPool))
+		if err != nil {
+			return "", false, err
+		}
+		if len(pages) == 0 && len(sources) == 0 && fromFiles == "" {
+			m.write(turn.RunID, noPages)
+			return "", true, nil
+		}
+		fromPool += fromWeb
+		sources = append(sources, pages...)
 	}
 	if strict && len(sources) == 0 && fromFiles == "" {
 		m.write(turn.RunID, nothingFound)
@@ -273,7 +298,7 @@ func (m *Manager) gather(ctx context.Context, userID, chatID string, turn store.
 		if err := m.store.SaveSources(ctx, turn.Assistant.ID, sources); err != nil {
 			return "", false, err
 		}
-		m.setSources(turn.RunID, sources)
+		m.setState(turn.RunID, func(l *live) { l.sources = sources })
 	}
 	if note != "" {
 		m.write(turn.RunID, note)
@@ -281,12 +306,13 @@ func (m *Manager) gather(ctx context.Context, userID, chatID string, turn store.
 	return fromFiles + fromPool, false, nil
 }
 
-func (m *Manager) setSources(runID string, sources []store.Source) {
+// setState metin dışındaki durumu değiştirir ve izleyenlere tamamını bildirir.
+func (m *Manager) setState(runID string, change func(*live)) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	l := m.active[runID]
-	l.sources = sources
-	l.publish(Event{Reading: l.reading, Sources: sources})
+	change(l)
+	l.publish(Event{Queued: l.queued, Reading: l.reading, Sources: l.sources, Query: l.query})
 }
 
 func (m *Manager) write(runID, text string) {
@@ -298,11 +324,7 @@ func (m *Manager) write(runID, text string) {
 }
 
 func (m *Manager) setReading(runID string, done, total int) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	l := m.active[runID]
-	l.reading = Reading{done, total}
-	l.publish(Event{Reading: l.reading, Sources: l.sources})
+	m.setState(runID, func(l *live) { l.reading = Reading{done, total} })
 }
 
 // acquire ekran kartı sırasını bekler; beklemek gerekirse izleyenlere bildirir.
@@ -324,11 +346,7 @@ func (m *Manager) acquire(ctx context.Context, runID string) (release func(), er
 }
 
 func (m *Manager) setQueued(runID string, queued bool) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	l := m.active[runID]
-	l.queued = queued
-	l.publish(Event{Queued: queued, Sources: l.sources})
+	m.setState(runID, func(l *live) { l.queued = queued })
 }
 
 // Busy süren ya da sırada bekleyen üretim olup olmadığını söyler.
@@ -407,6 +425,7 @@ type Subscription struct {
 	Queued   bool
 	Reading  Reading
 	Sources  []store.Source
+	Query    string
 	Events   <-chan Event
 	Close    func()
 }
@@ -421,7 +440,7 @@ func (m *Manager) Subscribe(runID string) (*Subscription, bool) {
 	}
 	ch := make(chan Event, 256)
 	l.subs[ch] = struct{}{}
-	return &Subscription{Snapshot: l.text.String(), Queued: l.queued, Reading: l.reading, Sources: l.sources, Events: ch, Close: func() {
+	return &Subscription{Snapshot: l.text.String(), Queued: l.queued, Reading: l.reading, Sources: l.sources, Query: l.query, Events: ch, Close: func() {
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		if _, ok := l.subs[ch]; ok {
@@ -462,6 +481,12 @@ func ErrorCode(err error) string {
 		return "engine_outdated"
 	case errors.Is(err, engine.ErrModelNotFound):
 		return "model_not_found"
+	case errors.Is(err, websearch.ErrOff):
+		return "web_search_off"
+	case errors.Is(err, websearch.ErrKey):
+		return "web_search_key"
+	case errors.Is(err, websearch.ErrFailed):
+		return "web_search_failed"
 	default:
 		return "engine_error"
 	}

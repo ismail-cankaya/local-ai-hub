@@ -20,5 +20,6 @@
 | [0016](0016-knowledge.md) | Bilgi havuzu araması |
 | [0017](0017-projects.md) | Projelerin bilgi sınırı |
 | [0018](0018-memory.md) | Hafıza |
+| [0019](0019-web-search.md) | Web araması ve sayfa okuma |
 
 Kullanıcı 2026-12-25'te teknik seçimlerin sorulmadan yapılmasını istedi. Araç izinleri ve remote-control'den kod alma kararları ilgili sürüm başlarken yazılır.

@@ -23,6 +23,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/library"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/websearch"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/webui"
 )
 
@@ -62,7 +63,8 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	eng := ollama.New(cfg.OllamaURL)
 	var manager *runs.Manager
 	index := knowledge.New(st, eng, func(ctx context.Context, fn func() error) error { return manager.Exclusive(ctx, fn) })
-	manager = runs.New(st, eng, runs.Options{ContextTokens: 8192, FlushEvery: 500 * time.Millisecond, Search: index})
+	search := websearch.New(st)
+	manager = runs.New(st, eng, runs.Options{ContextTokens: 8192, FlushEvery: 500 * time.Millisecond, Search: index, Web: search})
 	exams := evals.New(eng, manager, st)
 	downloads := library.New(eng, func() (int64, error) {
 		d, err := hardware.ReadDisk(hardware.ModelsDir())
@@ -74,7 +76,7 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 
 	srv := &http.Server{
 		Handler: api.New(api.Options{Version: version, Port: port, Web: webui.FS(), Store: st, Engine: eng, Runs: manager,
-			ModelStore: eng, Downloads: downloads, Evals: exams, Knowledge: index, Access: access.New(st), Restart: stop}),
+			ModelStore: eng, Downloads: downloads, Evals: exams, Knowledge: index, Search: search, Access: access.New(st), Restart: stop}),
 		// Kapanışta açık akışlar bu bağlamla biter; yoksa kapanış onları beklerdi.
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 		ReadHeaderTimeout: 10 * time.Second,

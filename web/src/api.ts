@@ -65,6 +65,15 @@ export interface Source {
   name: string
   label: string
   text: string
+  /** Yalnızca web sayfasında dolu. */
+  url?: string
+}
+
+export interface WebSearch {
+  provider: string
+  url?: string
+  hasKey: boolean
+  ready: boolean
 }
 
 export interface Collection {
@@ -131,6 +140,10 @@ export interface Message {
   images?: Image[]
   files?: FileInfo[]
   sources?: Source[]
+  /** Soruda web araması istendi. */
+  web?: boolean
+  /** Cevap için internete giden metin. */
+  searchQuery?: string
   /** Uzun belgenin okunan parçaları; total sıfırsa okuma yok. */
   reading?: Reading
 }
@@ -255,7 +268,7 @@ export const api = {
   chats: () => request<{ chats: Chat[] }>('/chats').then((r) => r.chats),
   chat: (id: string) => request<{ chat: Chat; messages: Message[] }>(`/chats/${encodeURIComponent(id)}`),
   createChat: (model: string, choice?: { assistantId?: string; collectionId?: string; projectId?: string; memoryOff?: boolean }) => request<{ chat: Chat }>('/chats', { model, ...choice }).then((r) => r.chat),
-  send: (id: string, content: string, model: string, extra?: { editOf?: string; images?: string[]; files?: string[] }) => request<{ runId: string }>(`/chats/${id}/messages`, { content, model, ...extra }),
+  send: (id: string, content: string, model: string, extra?: { editOf?: string; images?: string[]; files?: string[]; web?: boolean }) => request<{ runId: string }>(`/chats/${id}/messages`, { content, model, ...extra }),
   addImage: (data: string) => request<{ image: Image }>('/images', { data }).then((r) => r.image),
   addFile: (name: string, data: string) => request<{ file: FileInfo }>('/files', { name, data }).then((r) => r.file),
   file: (id: string) => request<{ file: FileInfo; parts: FilePart[] }>(`/files/${encodeURIComponent(id)}`),
@@ -263,6 +276,8 @@ export const api = {
   addCollection: (name: string, folder: string) => request<{ collection: Collection }>('/collections', folder ? { name, folder } : { name }).then((r) => r.collection),
   deleteCollection: (id: string) => request(`/collections/${id}`, {}, 'DELETE'),
   collection: (id: string) => request<{ collection: Collection; items: Item[] }>(`/collections/${id}`),
+  webSearch: () => request<WebSearch>('/web-search'),
+  saveWebSearch: (s: { provider: string; url?: string; key?: string }) => request<WebSearch>('/web-search', s),
   memories: () => request<Memories>('/memories'),
   saveMemory: (text: string, id?: string) => request<Memories>('/memories', { id, text }),
   deleteMemory: (id: string) => request<Memories>(`/memories/${id}`, {}, 'DELETE'),
@@ -319,7 +334,7 @@ export const api = {
 
 export interface StreamHandlers {
   onText: (text: string) => void
-  onState: (state: { queued: boolean; reading?: Reading; sources?: Source[] }) => void
+  onState: (state: { queued: boolean; reading?: Reading; sources?: Source[]; searchQuery?: string }) => void
   onDone: (status: Status, errorCode?: string) => void
   onLost: () => void
 }
@@ -330,11 +345,11 @@ export function followRun(runId: string, h: StreamHandlers): () => void {
   let text = ''
   const on = <T,>(name: string, fn: (data: T) => void) =>
     es.addEventListener(name, (e) => fn(JSON.parse((e as MessageEvent<string>).data) as T))
-  on<{ content: string; queued?: boolean; reading?: Reading; sources?: Source[] }>('snapshot', (d) => {
-    h.onState({ queued: d.queued ?? false, reading: d.reading, sources: d.sources ?? undefined })
+  on<{ content: string; queued?: boolean; reading?: Reading; sources?: Source[]; searchQuery?: string }>('snapshot', (d) => {
+    h.onState({ queued: d.queued ?? false, reading: d.reading, sources: d.sources ?? undefined, searchQuery: d.searchQuery })
     h.onText((text = d.content))
   })
-  on<{ queued: boolean; reading?: Reading; sources?: Source[] }>('state', (d) => h.onState({ ...d, sources: d.sources ?? undefined }))
+  on<{ queued: boolean; reading?: Reading; sources?: Source[]; searchQuery?: string }>('state', (d) => h.onState({ ...d, sources: d.sources ?? undefined }))
   on<{ text: string }>('delta', (d) => h.onText((text += d.text)))
   on<{ status: Status; errorCode?: string }>('done', (d) => {
     es.close()

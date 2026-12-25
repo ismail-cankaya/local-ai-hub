@@ -95,6 +95,7 @@ function Sources({ message: m, open, onToggle }: { message: Message; open: numbe
           <li key={s.n} value={s.n}>
             <button type="button" className="quiet" aria-expanded={open === s.n} onClick={() => onToggle(open === s.n ? null : s.n)}>{`${s.name}, ${s.label}`}</button>
             {open === s.n && <blockquote>{s.text}</blockquote>}
+            {open === s.n && s.url && <a href={s.url} target="_blank" rel="noreferrer noopener">{t('web.open')}</a>}
           </li>
         ))}
       </ol>
@@ -107,8 +108,9 @@ function Answer({ message: m, onRegenerate, onBranch }: { message: Message; onRe
   const [source, setSource] = useState<number | null>(null)
   return (
     <article className="answer" aria-busy={m.status === 'running'}>
-      {m.content ? <Markdown text={m.content} sources={m.sources?.length} onSource={setSource} /> : m.status === 'running' && (m.reading?.total ? <p className="waiting" role="status">{t('answer.reading', { at: String(m.reading.done + 1), total: String(m.reading.total) })}</p> : m.queued ? <p className="waiting" role="status">{t('answer.queued')}</p> : <Waiting />)}
+      {m.content ? <Markdown text={m.content} sources={m.sources?.length} onSource={setSource} /> : m.status === 'running' && (m.reading?.total ? <p className="waiting" role="status">{t('answer.reading', { at: String(m.reading.done + 1), total: String(m.reading.total) })}</p> : m.searchQuery ? <p className="waiting" role="status">{t('web.running', { query: m.searchQuery })}</p> : m.queued ? <p className="waiting" role="status">{t('answer.queued')}</p> : <Waiting />)}
       {text && <p className={m.status === 'failed' ? 'note failed' : 'note'}>{text}</p>}
+      {m.searchQuery && m.status !== 'running' && <p className="note">{t('web.sent', { query: m.searchQuery })}</p>}
       <Sources message={m} open={source} onToggle={setSource} />
       {m.status !== 'running' && (
         <footer>
