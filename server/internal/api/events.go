@@ -20,12 +20,14 @@ func (s *server) events(w http.ResponseWriter, r *http.Request) {
 	if from == "" {
 		from = r.URL.Query().Get("after")
 	}
-	after, err := strconv.ParseInt(from, 10, 64)
+	last, err := s.Store.LastChange(r.Context())
 	if err != nil {
-		if after, err = s.Store.LastChange(r.Context()); err != nil {
-			fail(w, err)
-			return
-		}
+		fail(w, err)
+		return
+	}
+	after, err := strconv.ParseInt(from, 10, 64)
+	if err != nil || after > last { // yedekten dönülünce numaralar geri gider
+		after = last
 	}
 	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")

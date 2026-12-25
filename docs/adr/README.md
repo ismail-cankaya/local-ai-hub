@@ -13,5 +13,6 @@
 | [0009](0009-turkish-eval-set.md) | Türkçe sınama seti |
 | [0010](0010-remote-access-and-pairing.md) | Uzaktan erişim ve eşleşme |
 | [0011](0011-live-sync.md) | Canlı eşitleme |
+| [0012](0012-backups.md) | Yedekleme ve geri yükleme |
 
 Kullanıcı 2026-12-25'te teknik seçimlerin sorulmadan yapılmasını istedi. Araç izinleri ve remote-control'den kod alma kararları ilgili sürüm başlarken yazılır.

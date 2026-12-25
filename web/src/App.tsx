@@ -3,6 +3,7 @@ import { api, codeOf } from './api'
 import { Composer } from './Composer'
 import { Conversation } from './Conversation'
 import { navigate, useChats, useConversation, useHealth, useLiveSync, useModels, usePath, useSession } from './hooks'
+import { BackupsPage } from './Backups'
 import { ComparePage } from './Compare'
 import { DevicesPage, PairPage } from './Devices'
 import { errorText, t } from './i18n'
@@ -91,6 +92,7 @@ function Hub({ local }: { local: boolean }) {
         <a className="page" href="/models" aria-current={onModels ? 'page' : undefined} onClick={go('/models')}>{t('nav.models')}</a>
         <a className="page" href="/compare" aria-current={path === '/compare' ? 'page' : undefined} onClick={go('/compare')}>{t('nav.compare')}</a>
         {local && <a className="page" href="/devices" aria-current={path === '/devices' ? 'page' : undefined} onClick={go('/devices')}>{t('nav.devices')}</a>}
+        {local && <a className="page" href="/backups" aria-current={path === '/backups' ? 'page' : undefined} onClick={go('/backups')}>{t('nav.backups')}</a>}
         <p className={problem ? 'engine down' : 'engine'}>
           {problem === 'network' ? t('service.down') : problem ? t('engine.down') : health ? t('engine.ok', { version: health.engine.version }) : t('engine.checking')}
         </p>
@@ -101,6 +103,8 @@ function Hub({ local }: { local: boolean }) {
         <ComparePage models={models} problem={problem} />
       ) : path === '/devices' ? (
         <DevicesPage />
+      ) : path === '/backups' ? (
+        <BackupsPage />
       ) : (
       <main className={chatId ? 'chat' : 'home'}>
         {chatId === null ? (

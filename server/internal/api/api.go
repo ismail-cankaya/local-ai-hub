@@ -26,6 +26,7 @@ type Options struct {
 	Downloads  *library.Downloads
 	Evals      *evals.Runner
 	Access     *access.Access
+	Restart    func() // servisi süreç içinde yeniden açar
 }
 
 type server struct{ Options }
@@ -45,6 +46,9 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("GET /api/v1/remote", localOnly(s.getRemote))
 	mux.HandleFunc("POST /api/v1/remote", localOnly(s.setRemote))
 	mux.HandleFunc("POST /api/v1/remote/test", localOnly(s.testRemote))
+	mux.HandleFunc("GET /api/v1/backups", localOnly(s.listBackups))
+	mux.HandleFunc("POST /api/v1/backups", localOnly(s.createBackup))
+	mux.HandleFunc("POST /api/v1/backups/restore", localOnly(s.restoreBackup))
 	mux.HandleFunc("GET /api/v1/evals", s.getEvals)
 	mux.HandleFunc("POST /api/v1/evals", s.startEval)
 	mux.HandleFunc("POST /api/v1/evals/cancel", s.cancelEval)

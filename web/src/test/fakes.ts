@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { Chat, Device, Download, Evals, Message, Remote, Resources, Session } from '../api'
+import type { Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session } from '../api'
 
 export class FakeEventSource extends EventTarget {
   static all: FakeEventSource[] = []
@@ -34,6 +34,7 @@ export class FakeServer {
   }
   session: Session = { local: true, paired: true }
   devices: Device[] = []
+  backups: Backup[] = []
   remote: Remote = { host: '', port: '7410', tailscale: { installed: true, running: true, host: 'pc.tail1.ts.net', https: true, serving: true, funnel: false } }
   job: Evals['job'] = null
   scores: Evals['scores'] = []
@@ -61,6 +62,11 @@ export class FakeServer {
   private handle(method: string, path: string, body: { content?: string; model?: string; name?: string; host?: string; id?: string }): [number, unknown] {
     if (path === '/health') return [200, { status: 'ok', version: 't', engine: this.engine }]
     if (path === '/session') return [200, this.session]
+    if (path === '/backups') {
+      if (method === 'POST') this.backups = [{ name: 'elle-1.db', kind: 'elle', sizeBytes: 5 * 2 ** 20, createdAt: 1 }, ...this.backups]
+      return [200, { folder: 'C:\\veri\\backups', backups: this.backups }]
+    }
+    if (path === '/backups/restore') return [200, { ok: true }]
     if (path === '/devices') return [200, { devices: this.devices }]
     if (path === '/devices/revoke') {
       this.devices = this.devices.filter((d) => d.id !== body.id)
