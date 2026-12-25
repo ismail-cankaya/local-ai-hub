@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: local-ai-hub API
-  version: 1.2.3
+  version: 1.3.3
   description: |
     Yalnızca 127.0.0.1 üzerinde sunulur. Gövdeli istekler application/json olmalıdır.
     Uzak cihaz eşleşmeden yalnızca /session ve /pairing/claim uçlarına ulaşır, ötekiler 401 döner.
@@ -86,6 +86,17 @@ paths:
     get:
       summary: Sohbet değişiklikleri (SSE); after ya da Last-Event-ID ile kaçırılanlar da gelir
       responses: { '200': { description: "change {seq, kind, id}" } }
+  /backups:
+    get:
+      summary: Yedekler ve klasörü (yalnızca bilgisayardan)
+      responses: { '200': { description: "folder, backups: [{name, kind, sizeBytes, createdAt}]" } }
+    post:
+      summary: Şimdi yedek alır (yalnızca bilgisayardan)
+      responses: { '200': { description: Güncel liste } }
+  /backups/restore:
+    post:
+      summary: Yedeğe döner ve servisi yeniden açar (yalnızca bilgisayardan); gövde {name}
+      responses: { '200': { description: "ok: true" }, '422': { description: bad_backup } }
   /evals:
     get:
       summary: Son deneme ve modellerin son sınama puanları

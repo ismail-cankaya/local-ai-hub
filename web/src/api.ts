@@ -78,6 +78,13 @@ export interface Device {
   lastSeenAt: number
 }
 
+export interface Backup {
+  name: string
+  kind: 'gunluk' | 'elle' | 'guncelleme-oncesi' | 'geri-yukleme-oncesi'
+  sizeBytes: number
+  createdAt: number
+}
+
 export interface Remote {
   host: string
   port: string
@@ -144,6 +151,9 @@ export const api = {
   setRemote: (host: string) => request<Remote>('/remote', { host }),
   testRemote: () => request('/remote/test', {}),
   startPairing: () => request<Pairing>('/pairing', {}),
+  backups: () => request<{ folder: string; backups: Backup[] }>('/backups'),
+  createBackup: () => request<{ folder: string; backups: Backup[] }>('/backups', {}),
+  restoreBackup: (name: string) => request('/backups/restore', { name }),
   evals: () => request<Evals>('/evals'),
   startEval: (models: string[], prompt?: string) => request<Evals>('/evals', prompt ? { prompt, models } : { models }),
   cancelEval: () => request<Evals>('/evals/cancel', {}),

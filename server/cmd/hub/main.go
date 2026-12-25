@@ -28,20 +28,33 @@ import (
 var version = "dev"
 
 func main() {
-	if err := run(); err != nil && !errors.Is(err, flag.ErrHelp) {
+	if err := start(); err != nil && !errors.Is(err, flag.ErrHelp) {
 		slog.Error("servis durdu", "hata", err)
 		os.Exit(1)
 	}
 }
 
-func run() error {
+func start() error {
 	cfg, err := config.Parse(os.Args[1:])
 	if err != nil {
 		return err
 	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	for {
+		restart, err := run(ctx, cfg)
+		if err != nil || !restart {
+			return err
+		}
+		slog.Info("servis yeniden açılıyor")
+	}
+}
+
+// run servisi kapanana kadar çalıştırır; restart geri yükleme gibi bir iş yeniden açılış istediğinde doğrudur.
+func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	st, err := store.Open(filepath.Join(cfg.DataDir, "hub.db"))
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer st.Close()
 	_, port, _ := net.SplitHostPort(cfg.Addr) // config denetledi
@@ -53,12 +66,12 @@ func run() error {
 		return d.Free, err
 	})
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, stop := context.WithCancel(parent)
 	defer stop()
 
 	srv := &http.Server{
 		Handler: api.New(api.Options{Version: version, Port: port, Web: webui.FS(), Store: st, Engine: eng, Runs: manager,
-			ModelStore: eng, Downloads: downloads, Evals: exams, Access: access.New(st)}),
+			ModelStore: eng, Downloads: downloads, Evals: exams, Access: access.New(st), Restart: stop}),
 		// Kapanışta açık akışlar bu bağlamla biter; yoksa kapanış onları beklerdi.
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 		ReadHeaderTimeout: 10 * time.Second,
@@ -66,18 +79,19 @@ func run() error {
 	// Kapı önce alınır: ikinci kopya, çalışan servisin üretimlerini "yarıda kaldı" yapamaz.
 	ln, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if err := st.InterruptRunning(ctx); err != nil {
-		return err
+		return false, err
 	}
+	go dailyBackups(ctx, st)
 	failed := make(chan error, 1)
 	go func() { failed <- srv.Serve(ln) }()
 	slog.Info("servis açıldı", "adres", "http://"+cfg.Addr, "sürüm", version, "veri", cfg.DataDir)
 
 	select {
 	case err := <-failed:
-		return err
+		return false, err
 	case <-ctx.Done():
 	}
 	downloads.Shutdown()
@@ -85,5 +99,25 @@ func run() error {
 	manager.Shutdown() // akışlar da böylece kapanır
 	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	return srv.Shutdown(shutdown)
+	if err := srv.Shutdown(shutdown); err != nil {
+		slog.Warn("bağlantılar beklenmeden kapatıldı", "hata", err)
+		srv.Close()
+	}
+	return parent.Err() == nil, nil
+}
+
+// dailyBackups saat başı bakar; bilgisayar uykudan kalkınca da o günün yedeği alınır.
+func dailyBackups(ctx context.Context, st *store.Store) {
+	tick := time.NewTicker(time.Hour)
+	defer tick.Stop()
+	for {
+		if err := st.DailyBackup(ctx, time.Now()); err != nil && ctx.Err() == nil {
+			slog.Error("günlük yedek alınamadı", "hata", err)
+		}
+		select {
+		case <-tick.C:
+		case <-ctx.Done():
+			return
+		}
+	}
 }

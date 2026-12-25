@@ -5,7 +5,7 @@
 | Son sürüm | [1.2 Telefondan güvenli erişim](releases/1.2-secure-remote-access.md): 👀 denemeye hazır |
 | Önceki | [1.1 Model yönetimi](releases/1.1-model-management.md): 👀 denemeye hazır |
 | Daha önce | [1.0 İlk sohbet](releases/1.0-first-chat.md): 👀 denemeye hazır |
-| Sıradaki | 1.3 Windows entegrasyonu: ⏳ başlamadı |
+| Sıradaki | [1.3 Kurulum ve arka plan servisi](releases/1.3-background-service.md): 🚧 sürüyor (yedekleme bitti) |
 | Aktif dal | `release/1` (`test` ve `main`'e henüz alınmadı) |
 | Son güncelleme | 2026-12-25 |
 

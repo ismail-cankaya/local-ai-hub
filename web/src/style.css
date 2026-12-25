@@ -102,7 +102,8 @@ main.home { justify-content: center; padding-bottom: 14vh; }
 .hljs-string, .hljs-attr, .hljs-symbol, .hljs-addition { color: var(--turquoise); }
 .hljs-number, .hljs-variable, .hljs-template-variable, .hljs-deletion { color: var(--coral); }
 
-.page .column { flex: 1; min-height: 0; overflow-y: auto; }
+main.page { overflow-y: auto; }
+.page .column { flex: none; }
 main.page h1 { margin: 0; font-size: 2.1rem; line-height: 1.15; font-weight: 650; letter-spacing: -0.02em; color: var(--question); }
 main.page h2 { margin: 2.75rem 0 0.75rem; font-size: 1.25rem; font-weight: 640; color: var(--question); }
 main.page h3 { margin: 0; font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; }
@@ -115,6 +116,7 @@ main.page h3 { margin: 0; font-size: 1rem; font-weight: 600; overflow-wrap: anyw
 .caution { margin: 0 0 1.5rem; padding: 0.65rem 1rem; border-radius: 8px; background: var(--code); }
 .devices { margin: 0; padding: 0; list-style: none; }
 .devices li { padding-block: 0.9rem; border-top: 1px solid var(--line); }
+.backups { margin-top: 1.5rem; }
 .pairing { display: flex; flex-wrap: wrap; align-items: center; gap: 1.5rem; margin-block: 1.25rem; }
 .pairing svg { width: 11rem; padding: 0.75rem; border-radius: 8px; background: #fff; }
 .pairing div { flex: 1 1 14rem; }
