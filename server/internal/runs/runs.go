@@ -263,12 +263,12 @@ func (m *Manager) generate(ctx context.Context, userID, chatID string, turn stor
 
 // gather sorunun önüne konacak dosya ve kaynak metnini toplar. answered, modele gerek kalmadığını söyler.
 func (m *Manager) gather(ctx context.Context, userID, chatID string, turn store.Turn, path []store.Message, instructions string) (block string, answered bool, err error) {
-	budget := m.opts.ContextTokens - replyReserve - estimateTokens(systemText(instructions)) - messageTokens(path[len(path)-1]) - 16
+	budget := m.opts.ContextTokens - replyReserve - EstimateTokens(systemText(instructions)) - messageTokens(path[len(path)-1]) - 16
 	fromFiles, note, err := m.withFiles(ctx, userID, turn.RunID, turn.Assistant.Model, path, budget*2/3)
 	if err != nil {
 		return "", false, err
 	}
-	budget -= estimateTokens(fromFiles)
+	budget -= EstimateTokens(fromFiles)
 	web := path[len(path)-1].Web && m.opts.Web != nil
 	poolBudget := budget
 	if web {
@@ -279,7 +279,7 @@ func (m *Manager) gather(ctx context.Context, userID, chatID string, turn store.
 		return "", false, err
 	}
 	if web {
-		fromWeb, pages, err := m.withWeb(ctx, turn, path, len(sources)+1, budget-estimateTokens(fromPool))
+		fromWeb, pages, err := m.withWeb(ctx, turn, path, len(sources)+1, budget-EstimateTokens(fromPool))
 		if err != nil {
 			return "", false, err
 		}

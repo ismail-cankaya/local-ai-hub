@@ -69,8 +69,8 @@ func TestWebAnswerKeepsPagesAndQuery(t *testing.T) {
 	if len(web.queries) != 1 || web.queries[0] != "dolar kaç lira" {
 		t.Fatalf("%v", web.queries)
 	}
-	if got := lastText(e.asked[0]); !strings.Contains(got, "[1] Banka") || !strings.Contains(got, "Dolar 41 lira") || !strings.Contains(got, "[2] Haber") || estimateTokens(got) > m.opts.ContextTokens-replyReserve {
-		t.Fatalf("%d parça: %.300s", estimateTokens(got), got)
+	if got := lastText(e.asked[0]); !strings.Contains(got, "[1] Banka") || !strings.Contains(got, "Dolar 41 lira") || !strings.Contains(got, "[2] Haber") || EstimateTokens(got) > m.opts.ContextTokens-replyReserve {
+		t.Fatalf("%d parça: %.300s", EstimateTokens(got), got)
 	}
 	path, _ := s.ActivePath(ctx, store.LocalUserID, chat)
 	if !path[0].Web || path[1].SearchQuery != "dolar kaç lira" || len(path[1].Sources) != 2 || path[1].Sources[0].URL != "https://www.banka.example/kur" || path[1].Sources[0].Label != "banka.example" {

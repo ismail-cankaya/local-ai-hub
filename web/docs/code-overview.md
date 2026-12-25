@@ -17,6 +17,7 @@ React 19 arayüzü. Derlemesi servisin içine gömülür (`server/internal/webui
 - **Proje:** `Projects.tsx`, kalıplar `templates.ts`.
 - **Hafıza:** `Memory.tsx`; öneri kartı sohbetin altında çıkar.
 - **Web araması:** ayar `WebSearch.tsx`, mesaj başına işaret `Composer.tsx`; giden sorgu cevabın altında.
+- **Çalışma paneli:** `Artifact.tsx`; cevaptan ve kod bloğundan açılır. Mermaid `vite.config.ts` ile `vendor/` altına konur.
 - **Güvenlik:** Model çıktısında ham HTML işlenmez, görsel yerine bağlantı gösterilir.
 - **Hata metni:** Servis yalnızca kod gönderir; `error.<kod>` anahtarı dil dosyasındadır.
 - **Tasarım:** İznik çinisi renkleri. Soru, cevabının başlığıdır; balon yoktur. Yazı tipi pakete dahildir, dışarıdan yüklenmez.

@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/access"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/artifacts"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/evals"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/knowledge"
@@ -30,6 +31,7 @@ type Options struct {
 	Access     *access.Access
 	Knowledge  *knowledge.Index
 	Search     *websearch.Searcher
+	Artifacts  *artifacts.Editor
 	Restart    func() // servisi süreç içinde yeniden açar
 }
 
@@ -107,6 +109,15 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("DELETE /api/v1/memories/{id}", s.deleteMemory)
 	mux.HandleFunc("GET /api/v1/web-search", s.getWebSearch)
 	mux.HandleFunc("POST /api/v1/web-search", localOnly(s.setWebSearch))
+	mux.HandleFunc("GET /api/v1/chats/{id}/artifacts", s.listArtifacts)
+	mux.HandleFunc("POST /api/v1/artifacts", s.addArtifact)
+	mux.HandleFunc("GET /api/v1/artifacts/{id}", s.getArtifact)
+	mux.HandleFunc("DELETE /api/v1/artifacts/{id}", s.deleteArtifact)
+	mux.HandleFunc("POST /api/v1/artifacts/{id}/versions", s.addVersion)
+	mux.HandleFunc("GET /api/v1/artifacts/{id}/versions/{n}", s.getVersion)
+	mux.HandleFunc("POST /api/v1/artifacts/{id}/edit", s.editArtifact)
+	mux.HandleFunc("POST /api/v1/artifacts/{id}/edit/cancel", s.cancelEdit)
+	mux.HandleFunc("GET /api/v1/artifacts/{id}/preview", s.previewArtifact)
 	mux.HandleFunc("GET /api/v1/events", s.events)
 	mux.HandleFunc("GET /api/v1/runs/{id}/stream", s.streamRun)
 	mux.HandleFunc("POST /api/v1/runs/{id}/cancel", s.cancelRun)

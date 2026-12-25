@@ -3,7 +3,7 @@ import { imageUrl, type Message } from './api'
 import { cited } from './citations'
 import { follow } from './hooks'
 import { errorText, t } from './i18n'
-import { CopyButton, Markdown } from './Markdown'
+import { CopyButton, Markdown, type OpenArtifact } from './Markdown'
 
 const LOADING_AFTER = 4000
 
@@ -103,12 +103,12 @@ function Sources({ message: m, open, onToggle }: { message: Message; open: numbe
   )
 }
 
-function Answer({ message: m, onRegenerate, onBranch }: { message: Message; onRegenerate?: () => void; onBranch?: (id: string) => void }) {
+function Answer({ message: m, onRegenerate, onBranch, onOpen }: { message: Message; onOpen?: OpenArtifact; onRegenerate?: () => void; onBranch?: (id: string) => void }) {
   const text = note(m)
   const [source, setSource] = useState<number | null>(null)
   return (
     <article className="answer" aria-busy={m.status === 'running'}>
-      {m.content ? <Markdown text={m.content} sources={m.sources?.length} onSource={setSource} /> : m.status === 'running' && (m.reading?.total ? <p className="waiting" role="status">{t('answer.reading', { at: String(m.reading.done + 1), total: String(m.reading.total) })}</p> : m.searchQuery ? <p className="waiting" role="status">{t('web.running', { query: m.searchQuery })}</p> : m.queued ? <p className="waiting" role="status">{t('answer.queued')}</p> : <Waiting />)}
+      {m.content ? <Markdown text={m.content} sources={m.sources?.length} onSource={setSource} onOpen={m.status === 'running' ? undefined : onOpen} /> : m.status === 'running' && (m.reading?.total ? <p className="waiting" role="status">{t('answer.reading', { at: String(m.reading.done + 1), total: String(m.reading.total) })}</p> : m.searchQuery ? <p className="waiting" role="status">{t('web.running', { query: m.searchQuery })}</p> : m.queued ? <p className="waiting" role="status">{t('answer.queued')}</p> : <Waiting />)}
       {text && <p className={m.status === 'failed' ? 'note failed' : 'note'}>{text}</p>}
       {m.searchQuery && m.status !== 'running' && <p className="note">{t('web.sent', { query: m.searchQuery })}</p>}
       <Sources message={m} open={source} onToggle={setSource} />
@@ -116,6 +116,7 @@ function Answer({ message: m, onRegenerate, onBranch }: { message: Message; onRe
         <footer>
           <Branches message={m} onBranch={onBranch} />
           {m.content && <CopyButton label={t('answer.copy')} text={() => m.content} />}
+          {onOpen && m.content && <button type="button" className="quiet" onClick={() => onOpen(m.content, 'markdown')}>{t('artifact.open')}</button>}
           {onRegenerate && <button type="button" className="quiet" onClick={onRegenerate}>{t('answer.regenerate')}</button>}
           {m.model && <span className="model">{m.model}</span>}
         </footer>
@@ -125,6 +126,7 @@ function Answer({ message: m, onRegenerate, onBranch }: { message: Message; onRe
 }
 
 interface Props {
+  onOpen?: OpenArtifact
   messages: Message[]
   header?: ReactNode
   onRegenerate?: (id: string) => void
@@ -132,7 +134,7 @@ interface Props {
   onBranch?: (id: string) => void
 }
 
-export function Conversation({ messages, header, onRegenerate, onEdit, onBranch }: Props) {
+export function Conversation({ onOpen, messages, header, onRegenerate, onEdit, onBranch }: Props) {
   const scroller = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
   // Kullanıcı yukarı kaydırdıysa akan cevap onu aşağı çekmez.
@@ -155,7 +157,7 @@ export function Conversation({ messages, header, onRegenerate, onEdit, onBranch 
           m.role === 'user' ? (
             <Question key={m.id} message={m} onEdit={onEdit} onBranch={onBranch} />
           ) : (
-            <Answer key={m.id} message={m} onBranch={onBranch} onRegenerate={onRegenerate && i === messages.length - 1 ? () => onRegenerate(m.id) : undefined} />
+            <Answer onOpen={onOpen} key={m.id} message={m} onBranch={onBranch} onRegenerate={onRegenerate && i === messages.length - 1 ? () => onRegenerate(m.id) : undefined} />
           ),
         )}
       </div>

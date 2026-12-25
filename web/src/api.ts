@@ -69,6 +69,22 @@ export interface Source {
   url?: string
 }
 
+export interface Artifact {
+  id: string
+  chatId: string
+  title: string
+  /** markdown, html, svg, mermaid, csv ya da bir programlama dili. */
+  language: string
+  version: number
+  content: string
+}
+
+export interface ArtifactState {
+  artifact: Artifact
+  versions: { n: number; note: string; createdAt: number }[]
+  edit: { running: boolean; errorCode?: string }
+}
+
 export interface WebSearch {
   provider: string
   url?: string
@@ -276,6 +292,14 @@ export const api = {
   addCollection: (name: string, folder: string) => request<{ collection: Collection }>('/collections', folder ? { name, folder } : { name }).then((r) => r.collection),
   deleteCollection: (id: string) => request(`/collections/${id}`, {}, 'DELETE'),
   collection: (id: string) => request<{ collection: Collection; items: Item[] }>(`/collections/${id}`),
+  artifacts: (chatId: string) => request<{ artifacts: Artifact[] }>(`/chats/${chatId}/artifacts`).then((r) => r.artifacts),
+  addArtifact: (a: { chatId: string; title: string; language: string; content: string }) => request<{ artifact: Artifact }>('/artifacts', a).then((r) => r.artifact),
+  artifact: (id: string) => request<ArtifactState>(`/artifacts/${id}`),
+  version: (id: string, n: number) => request<{ version: { content: string } }>(`/artifacts/${id}/versions/${n}`).then((r) => r.version),
+  addVersion: (id: string, base: number, content: string, note?: string) => request<ArtifactState>(`/artifacts/${id}/versions`, { base, content, note }),
+  editArtifact: (id: string, edit: { base: number; from: number; to: number; request: string; model: string }) => request<ArtifactState>(`/artifacts/${id}/edit`, edit),
+  cancelEdit: (id: string) => request(`/artifacts/${id}/edit/cancel`, {}),
+  deleteArtifact: (id: string) => request(`/artifacts/${id}`, {}, 'DELETE'),
   webSearch: () => request<WebSearch>('/web-search'),
   saveWebSearch: (s: { provider: string; url?: string; key?: string }) => request<WebSearch>('/web-search', s),
   memories: () => request<Memories>('/memories'),
