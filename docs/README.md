@@ -2,6 +2,7 @@
 
 | Alan | Değer |
 |---|---|
+| 5.6 | [Kodlama çalışma alanı](releases/5.6-coding-workspace.md): 👀 gerçek modelle deneme bekliyor |
 | 5.5 | [Derin araştırma](releases/5.5-deep-research.md): 👀 gerçek modelle deneme bekliyor |
 | 5.4 | [Zamanlanmış görevler](releases/5.4-schedules.md): 👀 gerçek modelle deneme bekliyor |
 | 5.3 | [Arka plan görevleri](releases/5.3-background-jobs.md): 👀 gerçek modelle deneme bekliyor |
@@ -29,7 +30,7 @@
 | 1.2 | [Telefondan güvenli erişim](releases/1.2-secure-remote-access.md): 👀 denemeye hazır |
 | 1.1 | [Model yönetimi](releases/1.1-model-management.md): 👀 denemeye hazır |
 | 1.0 | [İlk sohbet](releases/1.0-first-chat.md): 👀 denemeye hazır |
-| Aktif dal | `release/2` (`test` ve `main`'e henüz alınmadı) |
+| Aktif dal | `release/5` (`test` ve `main`'e henüz alınmadı) |
 | Son güncelleme | 2026-12-25 |
 
 - [Karar kayıtları](adr/README.md)

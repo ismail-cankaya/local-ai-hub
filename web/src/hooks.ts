@@ -101,15 +101,15 @@ export function useLibrary(path: string, connected: boolean) {
 
 /** Bir sohbetin mesajları ve süren cevabı. */
 export function useConversation(id: string | null, connected: boolean) {
-  const [state, setState] = useState<{ id: string | null; messages: Message[] | null; job?: Job | null; error: string | null }>({ id, messages: null, error: null })
+  const [state, setState] = useState<{ id: string | null; messages: Message[] | null; job?: Job | null; workspaceId?: string; error: string | null }>({ id, messages: null, error: null })
   const current = useRef(id)
   current.current = id
 
   const reload = useCallback(async () => {
     if (!id) return
     try {
-      const { messages, job } = await api.chat(id)
-      if (current.current === id) setState({ id, messages, job, error: null })
+      const { messages, job, workspaceId } = await api.chat(id)
+      if (current.current === id) setState({ id, messages, job, workspaceId, error: null })
     } catch (e) {
       // Bağlantı kesildiyse eldeki sohbet ekranda kalır, bağlantı gelince yenilenir.
       if (current.current === id && !(e instanceof ApiError && e.code === 'network')) setState({ id, messages: null, error: codeOf(e) })
@@ -157,7 +157,7 @@ export function useConversation(id: string | null, connected: boolean) {
     }
   }, [runId, reload])
 
-  return { messages, job: state.id === id ? state.job : null, error: state.id === id ? state.error : null, runId, reload }
+  return { messages, workspaceId: state.id === id ? state.workspaceId : undefined, job: state.id === id ? state.job : null, error: state.id === id ? state.error : null, runId, reload }
 }
 
 /** İndirmeleri izler; süren indirme varken saniyede bir bakar. */

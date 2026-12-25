@@ -47,6 +47,10 @@ type Tool struct {
 	Ready       func(ctx context.Context, c Call) bool   // nil: her zaman
 	Describe    func(ctx context.Context, c Call) string // sohbete göre değişen açıklama
 	Timeout     time.Duration                            // 0: genel sınır
+	Alone       bool                                     // hazırsa bu türden olmayan araçlar kapanır
+	Repeat      bool                                     // aynı girdiyle yeniden çağrılabilir
+	Steps       int                                      // 0: genel adım sınırı
+	Rules       string                                   // modele araçlarla birlikte verilen yönerge
 }
 
 // Info arayüzün gördüğü araçtır.
@@ -131,6 +135,9 @@ func (b *Box) Available(ctx context.Context, c Call) ([]Tool, error) {
 			}
 			out = append(out, t)
 		}
+	}
+	if slices.ContainsFunc(out, func(t Tool) bool { return t.Alone }) {
+		return slices.DeleteFunc(out, func(t Tool) bool { return !t.Alone }), nil
 	}
 	if b.more != nil {
 		connected, err := b.more(ctx, c.UserID)

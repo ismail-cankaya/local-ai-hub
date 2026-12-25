@@ -24,6 +24,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/tools"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/voice"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/websearch"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/workspace"
 )
 
 type Options struct {
@@ -34,21 +35,23 @@ type Options struct {
 	Engine  engine.Engine
 	Runs    *runs.Manager
 
-	ModelStore  engine.ModelStore
-	Downloads   *library.Downloads
-	Evals       *evals.Runner
-	Access      *access.Access
-	Knowledge   *knowledge.Index
-	Search      *websearch.Searcher
-	Artifacts   *artifacts.Editor
-	Speech      *speech.Service
-	Voice       *voice.Service
-	Paint       *paint.Service
-	Tools       *tools.Box
-	Connections *connections.Service
-	Sandbox     *sandbox.Service
-	Jobs        *jobs.Manager
-	Schedules   *schedule.Service
+	ModelStore   engine.ModelStore
+	Downloads    *library.Downloads
+	Evals        *evals.Runner
+	Access       *access.Access
+	Knowledge    *knowledge.Index
+	Search       *websearch.Searcher
+	Artifacts    *artifacts.Editor
+	Speech       *speech.Service
+	Voice        *voice.Service
+	Paint        *paint.Service
+	Tools        *tools.Box
+	Connections  *connections.Service
+	Sandbox      *sandbox.Service
+	Jobs         *jobs.Manager
+	Schedules    *schedule.Service
+	Workspaces   *workspace.Service
+	WorkspaceEnv *workspace.WSL
 
 	Helpers         *helpers.Installer
 	HelperDownloads *library.Downloads
@@ -177,6 +180,14 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("POST /api/v1/schedules", s.addSchedule)
 	mux.HandleFunc("PATCH /api/v1/schedules/{id}", s.enableSchedule)
 	mux.HandleFunc("DELETE /api/v1/schedules/{id}", s.deleteSchedule)
+	mux.HandleFunc("GET /api/v1/workspaces", localOnly(s.listWorkspaces))
+	mux.HandleFunc("POST /api/v1/workspaces", localOnly(s.createWorkspace))
+	mux.HandleFunc("GET /api/v1/workspaces/{id}", localOnly(s.getWorkspace))
+	mux.HandleFunc("PATCH /api/v1/workspaces/{id}", localOnly(s.setWorkspaceCommands))
+	mux.HandleFunc("POST /api/v1/workspaces/{id}/apply", localOnly(s.applyWorkspace))
+	mux.HandleFunc("POST /api/v1/workspaces/{id}/discard", localOnly(s.discardWorkspace))
+	mux.HandleFunc("POST /api/v1/workspaces/{id}/setup", localOnly(s.prepareWorkspace))
+	mux.HandleFunc("POST /api/v1/workspace-env", localOnly(s.installWorkspaceEnv))
 	mux.HandleFunc("GET /api/v1/tool-calls", s.toolCalls)
 	mux.HandleFunc("POST /api/v1/runs/{id}/calls/{call}", s.decideCall)
 	mux.HandleFunc("GET /api/v1/events", s.events)

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: local-ai-hub API
-  version: 5.5.0
+  version: 5.6.0
   description: |
     Yalnızca 127.0.0.1 üzerinde sunulur. Gövdeli istekler application/json olmalıdır.
     Uzak cihaz eşleşmeden yalnızca /session ve /pairing/claim uçlarına ulaşır, ötekiler 401 döner.
@@ -430,6 +430,60 @@ paths:
     parameters: [{ $ref: '#/components/parameters/Id' }]
     patch: { summary: "Açar ya da kapatır: enabled", responses: { "200": { description: "ok: true" } } }
     delete: { summary: Kurulu görevi siler; başlattığı görevler kalır, responses: { "200": { description: "ok: true" } } }
+  /workspaces:
+    get:
+      summary: Çalışma alanları ve kapalı ortamın durumu
+      responses:
+        '200': { description: Tamam }
+        '403': { description: Yalnızca bu bilgisayardan }
+    post:
+      summary: Klasörü kopyalayıp sohbet açar (folder, model, title, setup, test)
+      responses:
+        '200': { description: Tamam }
+        '400': { description: Klasör geçersiz ya da çok büyük }
+        '403': { description: Yalnızca bu bilgisayardan }
+  /workspaces/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get:
+      summary: Bekleyen değişiklikler ve hazırlık durumu
+      responses:
+        '200': { description: Tamam }
+        '403': { description: Yalnızca bu bilgisayardan }
+    patch:
+      summary: Test ve hazırlık komutunu değiştirir
+      responses:
+        '200': { description: Tamam }
+        '403': { description: Yalnızca bu bilgisayardan }
+  /workspaces/{id}/apply:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      summary: Görülen önerileri (path, hash) asıl klasöre yazar
+      responses:
+        '200': { description: Tamam }
+        '403': { description: Yalnızca bu bilgisayardan }
+        '409': { description: Dosya ya da öneri değişti; hiçbir şey yazılmadı }
+  /workspaces/{id}/discard:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      summary: Önerilerden vazgeçer (paths; boşsa hepsi)
+      responses:
+        '200': { description: Tamam }
+        '403': { description: Yalnızca bu bilgisayardan }
+  /workspaces/{id}/setup:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      summary: Hazırlık komutunu başlatır
+      responses:
+        '200': { description: Tamam }
+        '403': { description: Yalnızca bu bilgisayardan }
+        '409': { description: Ortam yok ya da başka komut sürüyor }
+  /workspace-env:
+    post:
+      summary: Kapalı Linux ortamını kurar ya da dil ekler (languages)
+      responses:
+        '200': { description: Tamam }
+        '403': { description: Yalnızca bu bilgisayardan }
+        '409': { description: Kurulum sürüyor ya da WSL yok }
   /evals:
     get:
       summary: Son deneme ve modellerin son sınama puanları

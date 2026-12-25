@@ -97,11 +97,17 @@ type toolLoop struct {
 // converse model araç istedikçe çalıştırıp sonucu geri verir. used, mesajların ve araç tanımlarının tuttuğu yerdir.
 func (l *toolLoop) converse(ctx context.Context, req engine.ChatRequest, used int) (total engine.Result, err error) {
 	l.asked = map[string]bool{}
-	specs := req.Tools
+	specs, steps := req.Tools, maxSteps
+	for _, t := range l.list {
+		steps = max(steps, t.Steps)
+	}
 	for step := 1; ; step++ {
+		if steps > maxSteps {
+			used -= forget(req.Messages, used-l.opts.ContextTokens*2/3)
+		}
 		req.MaxTokens = max(512, l.opts.ContextTokens-used)
 		req.Tools = specs
-		if step > maxSteps || l.opts.ContextTokens-used < replyReserve {
+		if step > steps || l.opts.ContextTokens-used < replyReserve {
 			req.Tools = nil // elindekiyle cevaplasın
 		}
 		var said strings.Builder
@@ -131,6 +137,28 @@ func (l *toolLoop) converse(ctx context.Context, req engine.ChatRequest, used in
 	}
 }
 
+const forgotten = "(Eski sonuç çıkarıldı; gerekiyorsa yeniden çağır.)"
+
+// forget uzun işlerde en eski araç sonuçlarını en az need jeton açılana kadar boşaltır; son ikisi kalır.
+func forget(messages []engine.Message, need int) (freed int) {
+	var results []int
+	for i, m := range messages {
+		if m.Role == "tool" {
+			results = append(results, i)
+		}
+	}
+	for _, i := range results[:max(0, len(results)-2)] {
+		if freed >= need {
+			break
+		}
+		if gain := EstimateTokens(messages[i].Content) - EstimateTokens(forgotten); gain > 0 {
+			messages[i].Content = forgotten
+			freed += gain
+		}
+	}
+	return freed
+}
+
 // call tek çağrıyı izinden geçirip çalıştırır; modele dönecek metni verir. Yalnızca üretim kesilince hata döner.
 func (l *toolLoop) call(ctx context.Context, c engine.ToolCall, room int) (string, error) {
 	rec := store.ToolCall{Name: c.Name, Level: string(tools.Danger), Arguments: c.Arguments, Status: store.CallRunning}
@@ -139,7 +167,7 @@ func (l *toolLoop) call(ctx context.Context, c engine.ToolCall, room int) (strin
 	key := c.Name + " " + compact(c.Arguments)
 	if at < 0 {
 		refusal = "Böyle bir araç yok. Yalnızca sana verilen araçları kullan."
-	} else if rec.Level, rec.Private = string(l.list[at].Level), l.list[at].Private; l.asked[key] {
+	} else if rec.Level, rec.Private = string(l.list[at].Level), l.list[at].Private; l.asked[key] && !l.list[at].Repeat {
 		refusal = "Bu aracı aynı girdiyle zaten çağırdın; önceki sonucu kullan."
 	}
 	l.asked[key] = true
