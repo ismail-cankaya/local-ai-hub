@@ -44,6 +44,7 @@ func run() error {
 		return err
 	}
 	defer st.Close()
+	_, port, _ := net.SplitHostPort(cfg.Addr) // config denetledi
 	eng := ollama.New(cfg.OllamaURL)
 	manager := runs.New(st, eng, runs.Options{ContextTokens: 8192, FlushEvery: 500 * time.Millisecond})
 	exams := evals.New(eng, manager, st)
@@ -56,7 +57,7 @@ func run() error {
 	defer stop()
 
 	srv := &http.Server{
-		Handler: api.New(api.Options{Version: version, Web: webui.FS(), Store: st, Engine: eng, Runs: manager,
+		Handler: api.New(api.Options{Version: version, Port: port, Web: webui.FS(), Store: st, Engine: eng, Runs: manager,
 			ModelStore: eng, Downloads: downloads, Evals: exams, Access: access.New(st)}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}

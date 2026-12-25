@@ -66,6 +66,31 @@ export interface Evals {
   scores: { model: string; passed: number; total: number; outputTokens: number; durationMs: number; createdAt: number }[]
 }
 
+export interface Session {
+  local: boolean
+  paired: boolean
+}
+
+export interface Device {
+  id: string
+  name: string
+  createdAt: number
+  lastSeenAt: number
+}
+
+export interface Remote {
+  host: string
+  port: string
+  tailscale: { installed: boolean; running: boolean; host: string; https: boolean; serving: boolean; funnel: boolean }
+}
+
+export interface Pairing {
+  code: string
+  expiresAt: number
+  url: string
+  qr: { size: number; path: string }
+}
+
 export interface Health {
   version: string
   engine: { name: string; ok: boolean; version: string; errorCode?: string }
@@ -76,6 +101,9 @@ export class ApiError extends Error {
     super(code)
   }
 }
+
+/** Servis bu cihazı artık tanımadığında yayımlanır. */
+export const UNPAIRED = 'hub:unpaired'
 
 export const codeOf = (e: unknown) => (e instanceof ApiError ? e.code : 'unknown')
 
@@ -91,6 +119,7 @@ async function request<T>(path: string, body?: unknown, method = 'POST'): Promis
     throw new ApiError('network')
   }
   const data = await res.json().catch(() => null)
+  if (res.status === 401) dispatchEvent(new Event(UNPAIRED))
   if (!res.ok || data === null) throw new ApiError(data?.error?.code ?? 'unknown')
   return data as T
 }
@@ -107,6 +136,14 @@ export const api = {
   resources: () => request<Resources>('/system/resources'),
   releaseGpu: () => request('/system/release-gpu', {}),
   loadModel: (model: string) => request('/models/load', { model }),
+  session: () => request<Session>('/session'),
+  claim: (code: string, name: string) => request('/pairing/claim', { code, name }),
+  devices: () => request<{ devices: Device[] }>('/devices').then((r) => r.devices),
+  revoke: (id: string) => request<{ devices: Device[] }>('/devices/revoke', { id }).then((r) => r.devices),
+  remote: () => request<Remote>('/remote'),
+  setRemote: (host: string) => request<Remote>('/remote', { host }),
+  testRemote: () => request('/remote/test', {}),
+  startPairing: () => request<Pairing>('/pairing', {}),
   evals: () => request<Evals>('/evals'),
   startEval: (models: string[], prompt?: string) => request<Evals>('/evals', prompt ? { prompt, models } : { models }),
   cancelEval: () => request<Evals>('/evals/cancel', {}),

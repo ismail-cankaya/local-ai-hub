@@ -16,6 +16,7 @@ import (
 
 type Options struct {
 	Version string
+	Port    string
 	Web     fs.FS
 	Store   *store.Store
 	Engine  engine.Engine
@@ -43,6 +44,7 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("POST /api/v1/devices/revoke", localOnly(s.revokeDevice))
 	mux.HandleFunc("GET /api/v1/remote", localOnly(s.getRemote))
 	mux.HandleFunc("POST /api/v1/remote", localOnly(s.setRemote))
+	mux.HandleFunc("POST /api/v1/remote/test", localOnly(s.testRemote))
 	mux.HandleFunc("GET /api/v1/evals", s.getEvals)
 	mux.HandleFunc("POST /api/v1/evals", s.startEval)
 	mux.HandleFunc("POST /api/v1/evals/cancel", s.cancelEval)

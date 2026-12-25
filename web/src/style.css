@@ -113,6 +113,21 @@ main.page h3 { margin: 0; font-size: 1rem; font-weight: 600; overflow-wrap: anyw
 .hardware dt { color: var(--muted); }
 .hardware dd { margin: 0; font-variant-numeric: tabular-nums; }
 .caution { margin: 0 0 1.5rem; padding: 0.65rem 1rem; border-radius: 8px; background: var(--code); }
+.devices { margin: 0; padding: 0; list-style: none; }
+.devices li { padding-block: 0.9rem; border-top: 1px solid var(--line); }
+.pairing { display: flex; flex-wrap: wrap; align-items: center; gap: 1.5rem; margin-block: 1.25rem; }
+.pairing svg { width: 11rem; padding: 0.75rem; border-radius: 8px; background: #fff; }
+.pairing div { flex: 1 1 14rem; }
+.pairing .pin { margin: 0; font-size: 2.4rem; font-weight: 650; letter-spacing: 0.04em; color: var(--question); font-variant-numeric: tabular-nums; }
+.command { padding: 0.6rem 0.9rem; border-radius: 8px; background: var(--code); font-family: 'Cascadia Code', Consolas, monospace; font-size: 0.9rem; overflow-x: auto; }
+.buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; }
+.buttons .release { margin: 0; }
+.pair { max-width: 26rem; margin: 0 auto; padding: 12vh 1.25rem 2rem; }
+.pair h1 { margin: 0; font-size: 2rem; line-height: 1.15; font-weight: 650; letter-spacing: -0.02em; color: var(--question); }
+.pair label { display: block; margin-top: 1.25rem; font-weight: 600; }
+.pair input { display: block; width: 100%; margin-top: 0.3rem; padding: 0.6rem 0.8rem; border: 1.5px solid var(--line); border-radius: 8px; background: var(--surface); color: inherit; font: inherit; }
+.pair .send { margin-top: 1.5rem; }
+.pair .warning { margin-top: 1.25rem; }
 .page .column.wide { max-width: 62rem; }
 .ask { margin-top: 1.25rem; }
 .ask textarea { display: block; width: 100%; padding: 0.65rem 0.8rem; border: 1.5px solid var(--line); border-radius: 8px; background: var(--surface); resize: vertical; }

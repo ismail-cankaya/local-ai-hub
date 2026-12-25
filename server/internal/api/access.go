@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -82,7 +83,17 @@ func (s *server) revokeDevice(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) getRemote(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"host": s.Access.RemoteHost()})
+	writeJSON(w, http.StatusOK, map[string]any{"host": s.Access.RemoteHost(), "port": s.Port,
+		"tailscale": access.ReadTailscale(r.Context(), s.Port)})
+}
+
+func (s *server) testRemote(w http.ResponseWriter, r *http.Request) {
+	if err := s.Access.TestRemote(r.Context()); err != nil {
+		slog.Warn("uzak bağlantı denemesi başarısız", "hata", err)
+		writeError(w, http.StatusBadGateway, "remote_unreachable")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
 func (s *server) setRemote(w http.ResponseWriter, r *http.Request) {
