@@ -71,6 +71,13 @@ void main() {
     expect(server.calls, contains('POST /jobs/j1'));
     expect(server.bodies.last, {'action': 'continue'});
     expect(find.text('Görev sürüyor'), findsOneWidget);
+    server.job = {...server.job!, 'kind': 'research', 'status': 'complete', 'artifactId': 'a1'};
+    server.emit('/events', 'change', {'id': 'g'});
+    await settle(tester);
+    await tester.tap(find.text('Raporu aç'));
+    await settle(tester);
+    expect(find.text('Fiyat'), findsOneWidget);
+    expect(find.textContaining('Ucuzdur [1]', findRichText: true), findsOneWidget);
     await closeApp(tester);
   });
 

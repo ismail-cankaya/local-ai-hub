@@ -72,7 +72,7 @@ func chatServerIn(t *testing.T, e engine.Engine, notifyAfter time.Duration) (htt
 	python := sandbox.New(s, installer)
 	box := tools.NewBox(s, append(runs.Builtins(s, nil, nil), python.Tool())...)
 	m := runs.New(s, e, runs.Options{ContextTokens: 8192, FlushEvery: time.Second, NotifyAfter: notifyAfter, Tools: box})
-	background := jobs.NewManager(s, m, e, jobs.Options{Tools: box})
+	background := jobs.NewManager(s, m, e, jobs.Options{Tools: box, Web: websearch.New(s)})
 	p := paint.New(s, installer, m.Exclusive, func(context.Context) error { return nil })
 	t.Cleanup(func() { background.Shutdown(); p.Shutdown(); m.Shutdown(); s.Close() })
 	return New(Options{Version: "t", Web: testWeb(), Store: s, Engine: e, Runs: m, Knowledge: knowledge.New(s, e, m.Exclusive), Search: websearch.New(s), Artifacts: artifacts.New(s, e, m.Exclusive, 8192),

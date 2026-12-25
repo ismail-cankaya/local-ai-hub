@@ -274,7 +274,7 @@ export class FakeServer {
     if (path === '/schedules') return [200, { schedule: {} }]
     if (path.startsWith('/schedules/')) return [200, { ok: true }]
     if (path === '/jobs' && method === 'GET') return [200, { jobs: this.task ? [this.task] : [] }]
-    if (path === '/jobs') return [200, { job: (this.task = { ...fakeJob, goal: (body as unknown as Job).goal }) }]
+    if (path === '/jobs') return [200, { job: (this.task = { ...fakeJob, goal: (body as unknown as Job).goal, kind: (body as unknown as Job).kind }) }]
     if (path.startsWith('/jobs/')) return [200, { job: this.task }]
     if (path === '/chats' && method === 'GET') return [200, { chats: this.chats }]
     if (path === '/chats') {

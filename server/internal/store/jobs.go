@@ -43,6 +43,7 @@ type Job struct {
 	ScheduleID   string          `json:"-"`
 	DueAt        int64           `json:"dueAt,omitempty"` // okunurken yalnızca geç başladıysa dolu
 	FileID       string          `json:"-"`
+	ArtifactID   string          `json:"artifactId,omitempty"` // araştırma raporu
 }
 
 // Late görevin zamanından belirgin biçimde sonra başladığını söyler.
@@ -65,7 +66,7 @@ func (s *Store) AddJob(ctx context.Context, j Job) (Job, error) {
 }
 
 func (s *Store) jobs(ctx context.Context, where string, args ...any) ([]Job, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.user_id, j.chat_id, j.kind, j.goal, j.model, j.ask_plan, j.status, j.reason, j.limit_minutes * (j.extended + 1), j.limit_calls * (j.extended + 1), j.extended, j.spent_ms, j.report_id, j.review, j.created_at, coalesce(j.finished_at, 0), j.schedule_id, j.due_at, j.file_id,
+	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.user_id, j.chat_id, j.kind, j.goal, j.model, j.ask_plan, j.status, j.reason, j.limit_minutes * (j.extended + 1), j.limit_calls * (j.extended + 1), j.extended, j.spent_ms, j.report_id, j.review, j.created_at, coalesce(j.finished_at, 0), j.schedule_id, j.due_at, j.file_id, coalesce((SELECT id FROM artifacts WHERE id = j.artifact_id), ''),
 		(SELECT count(*) FROM tool_calls t JOIN messages m ON m.id = t.message_id WHERE m.chat_id = j.chat_id AND t.created_at >= j.created_at),
 		(SELECT coalesce(json_group_array(json_object('n', n, 'title', title, 'status', status, 'messageId', message_id) ORDER BY n), '[]') FROM job_steps WHERE job_id = j.id)
 		FROM jobs j JOIN chats c ON c.id = j.chat_id WHERE `+where, args...)
@@ -77,7 +78,7 @@ func (s *Store) jobs(ctx context.Context, where string, args ...any) ([]Job, err
 	for rows.Next() {
 		var j Job
 		var review, steps string
-		if err := rows.Scan(&j.ID, &j.UserID, &j.ChatID, &j.Kind, &j.Goal, &j.Model, &j.AskPlan, &j.Status, &j.Reason, &j.LimitMinutes, &j.LimitCalls, &j.Extended, &j.SpentMs, &j.ReportID, &review, &j.CreatedAt, &j.FinishedAt, &j.ScheduleID, &j.DueAt, &j.FileID, &j.Calls, &steps); err != nil {
+		if err := rows.Scan(&j.ID, &j.UserID, &j.ChatID, &j.Kind, &j.Goal, &j.Model, &j.AskPlan, &j.Status, &j.Reason, &j.LimitMinutes, &j.LimitCalls, &j.Extended, &j.SpentMs, &j.ReportID, &review, &j.CreatedAt, &j.FinishedAt, &j.ScheduleID, &j.DueAt, &j.FileID, &j.ArtifactID, &j.Calls, &steps); err != nil {
 			return nil, err
 		}
 		if !j.Late() {
@@ -141,6 +142,10 @@ func (s *Store) SetJobReport(ctx context.Context, id, messageID string) error {
 
 func (s *Store) SetJobReview(ctx context.Context, id string, review []byte) error {
 	return s.changeJob(ctx, id, `review = ?2`, string(review))
+}
+
+func (s *Store) SetJobArtifact(ctx context.Context, id, artifactID string) error {
+	return s.changeJob(ctx, id, `artifact_id = ?2`, artifactID)
 }
 
 func (s *Store) changeJob(ctx context.Context, id, set string, args ...any) error {

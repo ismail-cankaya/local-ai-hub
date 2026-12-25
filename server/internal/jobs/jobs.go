@@ -16,10 +16,12 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/tools"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/websearch"
 )
 
 const (
-	Task = "task"
+	Task     = "task"
+	Research = "research"
 
 	maxPlan  = 8
 	maxTitle = 300 // karakter
@@ -44,6 +46,7 @@ var (
 
 type Options struct {
 	Tools   runs.Toolbox
+	Web     interface{ Ready(context.Context) bool }
 	RetryIn time.Duration // motor kapalıyken denemeler arası
 }
 
@@ -102,8 +105,14 @@ func (m *Manager) Create(ctx context.Context, userID string, in New) (store.Job,
 	if in.Kind == "" {
 		in.Kind = Task
 	}
-	if err := Check(in.Goal, in.Minutes, in.Calls); err != nil || in.Kind != Task {
+	if err := Check(in.Goal, in.Minutes, in.Calls); err != nil || in.Kind != Task && in.Kind != Research {
 		return store.Job{}, ErrInput
+	}
+	if in.Kind == Research {
+		if m.opts.Web == nil || !m.opts.Web.Ready(ctx) {
+			return store.Job{}, websearch.ErrOff
+		}
+		in.AskPlan = true // sorgular onaysız internete çıkmaz
 	}
 	chat, err := m.store.CreateChatWith(ctx, userID, store.NewChat{Model: in.Model, ProjectID: in.ProjectID, CollectionID: in.CollectionID, Title: in.Goal})
 	if err != nil {
@@ -308,7 +317,9 @@ var planFormat = json.RawMessage(`{"type":"object","properties":{"steps":{"type"
 
 func (m *Manager) plan(ctx context.Context, j store.Job) error {
 	system := planPrompt
-	if m.canUseTools(ctx, j.Model) {
+	if j.Kind == Research {
+		system = researchPlan
+	} else if m.canUseTools(ctx, j.Model) {
 		list, err := m.opts.Tools.Available(ctx, tools.Call{UserID: j.UserID, ChatID: j.ChatID})
 		if err != nil {
 			return err
@@ -401,6 +412,10 @@ func (m *Manager) next(ctx context.Context, j store.Job) error {
 	step := j.Steps[at]
 	question := fmt.Sprintf("Görev: %s\n\nPlan:\n%s\nŞimdi yalnızca %d. adımı yap: %s\nBulduğunu kısaca yaz, sonraki adımlara geçme.", j.Goal, plan.String(), step.N, step.Title)
 	with := store.Attachments{Tools: m.canUseTools(ctx, j.Model), Quiet: true}
+	if j.Kind == Research {
+		with = store.Attachments{Quiet: true, Ready: &store.Ready{Query: step.Title}}
+		question = step.Title + "\n\nBu, şu araştırmanın bir parçası: " + j.Goal
+	}
 	if j.FileID != "" {
 		with.Files = []string{j.FileID}
 	}
@@ -429,8 +444,8 @@ func (m *Manager) answer(ctx context.Context, j store.Job, before, question stri
 	}
 	for {
 		var err error
-		if before != "" && with.Ready == nil {
-			turn, err = m.runs.Redo(ctx, j.UserID, j.ChatID, before, j.Model)
+		if before != "" {
+			turn, err = m.runs.Redo(ctx, j.UserID, j.ChatID, before, j.Model, with.Ready)
 		} else {
 			turn, err = m.runs.SendWith(ctx, j.UserID, j.ChatID, question, j.Model, with)
 		}

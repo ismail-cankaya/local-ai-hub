@@ -66,6 +66,8 @@ class Job {
       spentMs = j['spentMs'] as int? ?? 0,
       calls = j['calls'] as int? ?? 0,
       dueAt = j['dueAt'] as int?,
+      research = j['kind'] == 'research',
+      artifactId = j['artifactId'] as String?,
       createdAt = j['createdAt'] as int? ?? 0,
       checked = (j['review'] as Map?)?['checked'] as int?,
       weak = ((j['review'] as Map?)?['weak'] as List? ?? const []).cast<String>(),
@@ -73,6 +75,8 @@ class Job {
   final String id, status, reason;
   final int limitMinutes, limitCalls, spentMs, calls, createdAt;
   final int? checked, dueAt;
+  final bool research;
+  final String? artifactId;
   final List<String> weak;
   final List<({String title, String status})> steps;
 

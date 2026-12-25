@@ -239,6 +239,14 @@ class FakeServer extends http.BaseClient {
         ..add({'id': 'a$n', 'role': 'assistant', 'content': '', 'status': 'running', 'runId': 'r$n', 'model': body['model']});
       return (202, {'runId': 'r$n'});
     }
+    if (part[1] == 'artifacts') {
+      return (
+        200,
+        {
+          'artifact': {'title': 'Kahve', 'content': '## Fiyat\n\nUcuzdur [\\[1\\]](https://site.org).'},
+        },
+      );
+    }
     if (part[1] == 'chats' && part.length == 3) return (200, {'chat': <String, dynamic>{}, 'messages': messages[part[2]], 'job': job});
     return (200, {'ok': true});
   }

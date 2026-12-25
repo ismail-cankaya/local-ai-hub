@@ -24,6 +24,7 @@ type FilePart struct {
 
 // Ready önceden hazırlanmış bağlamdır; sohbetin geçmişi modele gitmez.
 type Ready struct {
+	Query   string // doluysa bu sorgu aranır, Block ve Sources açılan sayfalardan gelir
 	Block   string
 	Sources []Source
 }

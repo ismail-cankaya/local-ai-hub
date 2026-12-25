@@ -84,7 +84,7 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	toolbox.Extend(connected.Tools)
 	const contextTokens = 8192
 	manager = runs.New(st, eng, runs.Options{ContextTokens: contextTokens, FlushEvery: 500 * time.Millisecond, Search: index, Web: search, Tools: toolbox, NotifyAfter: 20 * time.Second, AskAfter: 15 * time.Second})
-	background := jobs.NewManager(st, manager, eng, jobs.Options{Tools: toolbox, RetryIn: 20 * time.Second})
+	background := jobs.NewManager(st, manager, eng, jobs.Options{Tools: toolbox, Web: search, RetryIn: 20 * time.Second})
 	timetable := schedule.New(st, background)
 	editor := artifacts.New(st, eng, manager.Exclusive, contextTokens)
 	exams := evals.New(eng, manager, st)

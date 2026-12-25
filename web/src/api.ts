@@ -125,6 +125,9 @@ export interface Job {
   review?: { checked: number; weak: string[] }
   steps: { n: number; title: string; status: 'pending' | 'running' | 'done' }[]
   createdAt: number
+  kind?: 'task' | 'research'
+  /** Araştırma raporu. */
+  artifactId?: string
   /** Geç başladıysa asıl zamanı. */
   dueAt?: number
 }
@@ -579,7 +582,7 @@ export const api = {
   claimJob: (id: string) => request<{ job: PythonJob }>(`/sandbox/jobs/${id}/claim`, {}).then((r) => r.job),
   finishJob: (id: string, outcome: PythonOutcome) => request(`/sandbox/jobs/${id}/result`, outcome),
   jobs: () => request<{ jobs: Job[] }>('/jobs').then((r) => r.jobs),
-  createJob: (job: { goal: string; model: string; askPlan: boolean; allowWeb: boolean; minutes: number; calls: number }) => request<{ job: Job }>('/jobs', job).then((r) => r.job),
+  createJob: (job: { kind: 'task' | 'research'; goal: string; model: string; askPlan: boolean; allowWeb: boolean; minutes: number; calls: number }) => request<{ job: Job }>('/jobs', job).then((r) => r.job),
   decideJob: (id: string, action: JobAction, steps?: string[]) => request(`/jobs/${id}`, { action, ...(steps && { steps }) }),
   schedules: () => request<{ schedules: Schedule[] }>('/schedules').then((r) => r.schedules),
   addSchedule: (s: NewSchedule) => request('/schedules', s),
