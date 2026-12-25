@@ -25,5 +25,6 @@
 | [0021](0021-android-app.md) | Android uygulaması |
 | [0022](0022-notifications.md) | Google hizmeti olmadan bildirim |
 | [0023](0023-offline.md) | Çevrimdışı okuma ve sıra |
+| [0024](0024-helper-programs.md) | Yardımcı programlar ve sesle yazma |
 
 Kullanıcı 2026-12-25'te teknik seçimlerin sorulmadan yapılmasını istedi. Araç izinleri ve remote-control'den kod alma kararları ilgili sürüm başlarken yazılır.

@@ -5,6 +5,7 @@
 - **lib/cache.dart, lib/outbox.dart:** kasadaki kopya ve gönderilmeyi bekleyen sorular (ADR-0023). Ekranlar önce kopyayı gösterir, sonra yenisini ister.
 - **lib/screens/:** `pair`, `home`, `chat_list`, `conversation`, `composer`.
 - **lib/device.dart:** telefona özgü işler; karşılığı `DeviceChannel.kt`. Kasa `Vault.kt`, Android Keystore ile şifreli.
+- **Ses (Kotlin):** `Audio.kt` mikrofon kaydı ve ses dosyasını 16 kHz WAV'a çevirme (ADR-0024).
 - **Arka plan (Kotlin):** `HubService` süren iş varken bekler, `CheckJob` 15 dakikada bir bakar, `Notifier` ikisinin ortak işidir ve kaldığı yeri kasada tutar (ADR-0022). `MainActivity.visible` iken bildirim gösterilmez.
 - **assets/tr.json:** web dil dosyasının kopyası, test aynı kaldığını denetler. Uygulamaya özel metinler `tr_mobile.json` içinde.
 

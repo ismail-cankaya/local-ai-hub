@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.net.Uri
@@ -34,6 +35,9 @@ class DeviceChannel(private val activity: Activity, messenger: BinaryMessenger) 
     private val channel = MethodChannel(messenger, "hub/device")
     private var incoming: (() -> Map<String, Any>)? = null
 
+    private val recorder = Recorder()
+    private var asking: MethodChannel.Result? = null
+
     init {
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
@@ -56,6 +60,14 @@ class DeviceChannel(private val activity: Activity, messenger: BinaryMessenger) 
                     incoming = null
                     run(result) { request?.invoke() }
                 }
+                "record" -> {
+                    if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) return@setMethodCallHandler record(result)
+                    asking?.success(false)
+                    asking = result
+                    activity.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MICROPHONE)
+                }
+                "recorded" -> run(result) { recorder.finish() }
+                "discard" -> run(result) { recorder.cancel(); null }
                 "watch" -> {
                     // Android arka plandayken hizmet açtırmaz; o durumda 15 dakikalık denetim yakalar.
                     if (MainActivity.visible) HubService.start(activity)
@@ -79,6 +91,19 @@ class DeviceChannel(private val activity: Activity, messenger: BinaryMessenger) 
             }
         }
     }
+
+    /** Mikrofon açıldıysa true döner. */
+    private fun record(result: MethodChannel.Result) = run(result) { runCatching { recorder.start() }.isSuccess }
+
+    fun onPermission(code: Int, granted: Boolean) {
+        if (code != MICROPHONE) return
+        val result = asking ?: return
+        asking = null
+        if (granted) record(result) else result.success(false)
+    }
+
+    /** Uygulama ekrandan gidince mikrofon bırakılır, o ana kadarki kayıt kalır. */
+    fun left() = worker.execute { recorder.pause() }
 
     /** Bildirimden gelen istek; uygulama hazır olunca okur, açıksa hemen haber verilir. */
     fun arrived(intent: Intent) {
@@ -143,6 +168,10 @@ class DeviceChannel(private val activity: Activity, messenger: BinaryMessenger) 
         val type = if (uri.scheme == "file") "image/jpeg" else resolver.getType(uri) ?: "application/octet-stream"
         if (type.startsWith("image/")) return mapOf("name" to "foto.jpg", "type" to "image/jpeg", "bytes" to shrink(uri))
         val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "dosya"
+        if (type.startsWith("audio/") || type.startsWith("video/")) {
+            val decoded = runCatching { decodeAudio(activity, uri) }
+            return mapOf("name" to name, "type" to if (decoded.exceptionOrNull() is TooLong) "audio/long" else "audio/wav", "bytes" to decoded.getOrDefault(ByteArray(0)))
+        }
         // Sınırın bir fazlası okunur; uygulama büyük dosyayı reddeder, bellek dolmaz.
         val bytes = resolver.openInputStream(uri)!!.use { input ->
             val out = ByteArrayOutputStream()
@@ -173,6 +202,7 @@ class DeviceChannel(private val activity: Activity, messenger: BinaryMessenger) 
 
     private companion object {
         const val PICK = 41
+        const val MICROPHONE = 44
         const val MAX_SHARED = 9 // 5 dosya, 4 görsel
         const val PHOTO = 42
         const val MAX_BYTES = 25 * 1024 * 1024

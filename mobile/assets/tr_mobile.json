@@ -26,6 +26,7 @@
   "quick.explain.prompt": "Bunu sade bir dille açıkla.",
   "quick.translate": "Türkçeye çevir",
   "quick.translate.prompt": "Bunu Türkçeye çevir.",
+  "error.no_microphone_phone": "Mikrofon açılamadı. Telefonun ayarlarından bu uygulamaya mikrofon izni ver.",
   "outbox.title": "Gönderilmeyi bekleyenler",
   "outbox.waiting": "Bağlantı gelince gönderilecek.",
   "outbox.remove": "Vazgeç",

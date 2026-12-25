@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { Artifact, Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session, WebSearch } from '../api'
+import type { Artifact, Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session, Speech, Helpers, WebSearch } from '../api'
 
 export class FakeEventSource extends EventTarget {
   static all: FakeEventSource[] = []
@@ -44,6 +44,10 @@ export class FakeServer {
   versions: { n: number; note: string; createdAt: number; content: string }[] = []
   editing = false
   search: WebSearch = { provider: '', hasKey: false, ready: false }
+  speech: Speech = { ready: false, model: 'whisper-turbo', sentences: [{ text: 'Birinci cümle.', recorded: false }], results: [] }
+  heard = ''
+  helpers: Helpers['items'] = [{ id: 'whisper', kind: 'speech-program', sizeBytes: 9 * 2 ** 20, installed: false }, { id: 'whisper-turbo', kind: 'speech-model', sizeBytes: 547 * 2 ** 20, installed: false }]
+  helperDownloads: Download[] = []
   items: Item[] = []
   assistants: Assistant[] = []
   prompts: Prompt[] = []
@@ -69,9 +73,10 @@ export class FakeServer {
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
       const method = init?.method ?? 'GET'
       this.calls.push(`${method} ${url}`)
-      if (init?.body) this.bodies.push(JSON.parse(String(init.body)))
-      const [status, body] = this.handle(method, url.replace('/api/v1', ''), init?.body ? JSON.parse(String(init.body)) : {})
-      return new Response(JSON.stringify(body), { status })
+      const body = init?.body && !(init.body instanceof Blob) ? JSON.parse(String(init.body)) : {}
+      if (init?.body) this.bodies.push(body)
+      const [status, reply] = this.handle(method, url.replace('/api/v1', ''), body)
+      return new Response(JSON.stringify(reply), { status })
     })
     return this
   }
@@ -193,6 +198,15 @@ export class FakeServer {
       else if (/versions\/\d+$/.test(path)) return [200, { version: this.versions[Number(path.split('/').at(-1)) - 1] }]
       return [200, { artifact: this.artifact, versions: this.versions.toReversed(), edit: { running: this.editing } }]
     }
+    if (path === '/speech/transcribe') return [200, { text: this.heard }]
+    if (path === '/speech/test') this.speech = { ...this.speech, results: [{ model: body.model as 'whisper-turbo', errorRate: 0.125, seconds: 1, audioSeconds: 4, heard: [{ sentence: 0, text: 'Birinci' }], at: '' }] }
+    if (path.startsWith('/speech/test/')) this.speech = { ...this.speech, sentences: this.speech.sentences.map((s) => ({ ...s, recorded: true })) }
+    if (path === '/speech' && method === 'POST') this.speech = { ...this.speech, model: body.model! }
+    if (path.startsWith('/speech')) return [200, this.speech]
+    if (path === '/helpers' && method === 'POST') this.helperDownloads = [{ name: body.name!, status: 'running', total: 400, completed: 100 }]
+    if (path === '/helpers/cancel') this.helperDownloads = this.helperDownloads.map((d) => ({ ...d, status: 'cancelled' }))
+    if (path.startsWith('/helpers/') && method === 'DELETE') this.helpers = this.helpers.map((h) => (path.endsWith(`/${h.id}`) ? { ...h, installed: false } : h))
+    if (path.startsWith('/helpers')) return [200, { items: this.helpers, downloads: this.helperDownloads }]
     if (path === '/web-search') {
       const b = body as { provider?: string; key?: string }
       if (method === 'POST') this.search = { provider: b.provider ?? '', hasKey: Boolean(b.key), ready: b.provider !== '' }

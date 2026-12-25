@@ -11,8 +11,10 @@ import (
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/artifacts"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/documents"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/helpers"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/knowledge"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/speech"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/websearch"
 )
@@ -238,6 +240,15 @@ func fail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found")
+	case errors.Is(err, speech.ErrNotInstalled):
+		writeError(w, http.StatusConflict, "speech_missing")
+	case errors.Is(err, speech.ErrNoRecordings):
+		writeError(w, http.StatusConflict, "no_recordings")
+	case errors.Is(err, speech.ErrAudio):
+		writeError(w, http.StatusBadRequest, "bad_audio")
+	case errors.Is(err, speech.ErrFailed), errors.Is(err, helpers.ErrStart):
+		slog.Error("yardımcı program işi yapamadı", "hata", err)
+		writeError(w, http.StatusBadGateway, "helper_failed")
 	case errors.Is(err, store.ErrStale):
 		writeError(w, http.StatusConflict, "artifact_changed")
 	case errors.Is(err, artifacts.ErrBusy):

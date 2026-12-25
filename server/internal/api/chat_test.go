@@ -11,8 +11,11 @@ import (
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/artifacts"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/helpers"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/knowledge"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/library"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/speech"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/websearch"
 )
@@ -45,13 +48,16 @@ func chatServer(t *testing.T, e engine.Engine) http.Handler {
 
 func chatServerWith(t *testing.T, e engine.Engine, notifyAfter time.Duration) http.Handler {
 	t.Helper()
-	s, err := store.Open(filepath.Join(t.TempDir(), "hub.db"))
+	dir := t.TempDir()
+	s, err := store.Open(filepath.Join(dir, "hub.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
+	installer := helpers.New(filepath.Join(dir, "helpers"), speech.Catalog)
 	m := runs.New(s, e, runs.Options{ContextTokens: 8192, FlushEvery: time.Second, NotifyAfter: notifyAfter})
 	t.Cleanup(func() { m.Shutdown(); s.Close() })
-	return New(Options{Version: "t", Web: testWeb(), Store: s, Engine: e, Runs: m, Knowledge: knowledge.New(s, e, m.Exclusive), Search: websearch.New(s), Artifacts: artifacts.New(s, e, m.Exclusive, 8192)})
+	return New(Options{Version: "t", Web: testWeb(), Store: s, Engine: e, Runs: m, Knowledge: knowledge.New(s, e, m.Exclusive), Search: websearch.New(s), Artifacts: artifacts.New(s, e, m.Exclusive, 8192),
+		Helpers: installer, HelperDownloads: library.New(installer, func() (int64, error) { return 1 << 40, nil }), Speech: speech.New(s, installer, filepath.Join(dir, "speech"))})
 }
 
 func call(t *testing.T, h http.Handler, method, path, body string, wantCode int) map[string]any {

@@ -5,6 +5,7 @@ class PickedFile {
   final String name, type;
   final Uint8List bytes;
   bool get isImage => type.startsWith('image/');
+  bool get isAudio => type.startsWith('audio/'); // WAV'a çevrilmiş gelir; çevrilemediyse boştur
 }
 
 /// Telefona özgü işler; karşılığı `android/.../DeviceChannel.kt` içindedir.
@@ -23,6 +24,13 @@ class Device {
 
   /// Görseller küçültülüp JPEG olarak gelir; konum bilgisi de böylece silinir.
   Future<List<PickedFile>> takePhoto() async => _files(await _channel.invokeListMethod<Map<Object?, Object?>>('photo'));
+
+  /// Mikrofonu açar; izin verilmediyse ya da açılamadıysa false döner.
+  Future<bool> record() async => await _channel.invokeMethod<bool>('record') ?? false;
+
+  /// Kaydı bitirir ve WAV olarak verir.
+  Future<Uint8List> recorded() async => (await _channel.invokeMethod<Uint8List>('recorded'))!;
+  Future<void> discard() => _channel.invokeMethod('discard');
 
   /// Süren cevabı arka planda beklemeye başlar; gerekirse bildirim izni ister.
   Future<void> watch() => _channel.invokeMethod('watch');

@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/helpers"
 )
 
 const (
@@ -132,6 +133,10 @@ func code(err error) string {
 	switch {
 	case errors.Is(err, ErrDiskFull):
 		return "disk_full"
+	case errors.Is(err, helpers.ErrChecksum):
+		return "bad_checksum"
+	case errors.Is(err, helpers.ErrSource):
+		return "source_unavailable"
 	case errors.Is(err, engine.ErrModelNotFound):
 		return "model_not_found"
 	case errors.Is(err, engine.ErrUnavailable):

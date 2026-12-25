@@ -316,6 +316,31 @@ void main() {
     await closeApp(tester);
   });
 
+  testWidgets('konuşma yazıya dökülüp soruya eklenir, ses dosyası belge olur', (tester) async {
+    server
+      ..canDictate = true
+      ..heard = 'hava nasıl';
+    await openApp(tester, server, device);
+    await tester.tap(find.byTooltip('Sesle yaz'));
+    await settle(tester);
+    expect(find.textContaining('Dinliyor'), findsOneWidget);
+    await tester.tap(find.text('Yazıya dök'));
+    await settle(tester);
+    expect(find.text('hava nasıl'), findsOneWidget);
+    expect(server.messages, isEmpty);
+    device.files = [PickedFile('kayıt.m4a', 'audio/wav', Uint8List(44))];
+    await tester.tap(find.byTooltip('Ekle'));
+    await settle(tester);
+    await tester.tap(find.text('Dosya seç'));
+    await settle(tester);
+    expect(find.text('kayıt.m4a.txt'), findsOneWidget);
+    device.microphone = false;
+    await tester.tap(find.byTooltip('Sesle yaz'));
+    await settle(tester);
+    expect(find.textContaining('mikrofon izni'), findsOneWidget);
+    await closeApp(tester);
+  });
+
   testWidgets('sıradaki soru silinebilir', (tester) async {
     await openApp(tester, server, device);
     server.cut();

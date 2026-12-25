@@ -63,7 +63,9 @@ func guard(a *access.Access, next http.Handler) http.Handler {
 			return
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
-			if mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mt != "application/json" {
+			// Tarayıcı bu iki türü başka siteden izinsiz gönderemez.
+			mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+			if mt != "application/json" && !(mt == "audio/wav" && strings.HasPrefix(r.URL.Path, "/api/v1/speech/")) {
 				writeError(w, http.StatusUnsupportedMediaType, "json_required")
 				return
 			}

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -24,6 +25,10 @@ class _ComposerState extends ConsumerState<Composer> {
   final _text = TextEditingController();
   final _added = <Attachment>[];
   final _focus = FocusNode();
+  late final _device = ref.read(deviceProvider);
+  int? _seconds; // kayıt sürerken geçen süre
+  Timer? _clock;
+  bool _transcribing = false;
   bool _busy = false, _web = false, _shared = false;
 
   @override
@@ -55,6 +60,8 @@ class _ComposerState extends ConsumerState<Composer> {
 
   @override
   void dispose() {
+    _clock?.cancel();
+    if (_seconds != null) unawaited(_device.discard());
     _text.dispose();
     _focus.dispose();
     super.dispose();
@@ -66,15 +73,49 @@ class _ComposerState extends ConsumerState<Composer> {
       for (final f in await pick()) {
         final same = _added.where((a) => a.isImage == f.isImage).length;
         if (same >= (f.isImage ? maxImages : maxFiles)) throw ApiException(f.isImage ? 'too_many_images' : 'too_many_files');
-        if (f.bytes.length > maxFileBytes) throw ApiException('file_too_big');
         final api = ref.read(apiProvider);
-        final body = {'name': f.name, 'data': base64Encode(f.bytes)};
+        var (name, bytes) = (f.name, f.bytes);
+        if (f.isAudio) {
+          if (f.type == 'audio/long') throw ApiException('audio_too_long');
+          if (bytes.isEmpty) throw ApiException('bad_audio');
+          final text = await api.transcribe(bytes);
+          if (text.isEmpty) throw ApiException('no_speech');
+          (name, bytes) = ('${f.name}.txt', utf8.encode(text));
+        }
+        if (bytes.length > maxFileBytes) throw ApiException('file_too_big');
+        final body = {'name': name, 'data': base64Encode(bytes)};
         final reply = await api.call('POST', f.isImage ? '/images' : '/files', body, const Duration(minutes: 2));
         final item = (reply[f.isImage ? 'image' : 'file'] as Map).cast<String, dynamic>();
-        if (mounted) setState(() => _added.add(Attachment({...item, 'name': f.name}, isImage: f.isImage)));
+        if (mounted) setState(() => _added.add(Attachment({...item, 'name': name}, isImage: f.isImage)));
       }
     });
     if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _record() async {
+    await attempt(context, () async {
+      if (!await _device.record()) throw ApiException('no_microphone_phone');
+      if (!mounted) return unawaited(_device.discard());
+      setState(() => _seconds = 0);
+      _clock = Timer.periodic(const Duration(seconds: 1), (_) => setState(() => _seconds = _seconds! + 1));
+    });
+  }
+
+  void _stopClock() {
+    _clock?.cancel();
+    setState(() => _seconds = null);
+  }
+
+  Future<void> _transcribe() async {
+    _stopClock();
+    setState(() => _transcribing = true);
+    await attempt(context, () async {
+      final wav = await _device.recorded().onError<PlatformException>((_, _) => throw ApiException('bad_audio'));
+      final heard = await ref.read(apiProvider).transcribe(wav);
+      if (heard.isEmpty) throw ApiException('no_speech');
+      if (mounted) _text.text = _text.text.trim().isEmpty ? heard : '${_text.text.trimRight()} $heard';
+    });
+    if (mounted) setState(() => _transcribing = false);
   }
 
   bool get _canUseWeb => ref.read(libraryProvider).canSearch || _link.hasMatch(_text.text);
@@ -183,50 +224,78 @@ class _ComposerState extends ConsumerState<Composer> {
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(hintText: t('composer.placeholder'), border: InputBorder.none, isDense: true),
             ),
-            Row(
-              children: [
-                IconButton(tooltip: t('add.title'), icon: const Icon(Icons.add), onPressed: _busy ? null : _attach),
-                Expanded(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      spacing: 8,
-                      children: [
-                        if (_canUseWeb) FilterChip(label: Text(t(_link.hasMatch(_text.text) ? 'web.link' : 'web.ask')), selected: _web, onSelected: (v) => setState(() => _web = v)),
-                        _Choice(
-                          label: t('composer.model'),
-                          value: model.isEmpty ? t('composer.noModel') : model,
-                          options: [for (final m in library.models) (m, m)],
-                          onPick: (v) => notifier.set(choices.copyWith(model: v)),
-                        ),
-                        if (id == null) ...[
-                          if (library.projects.isNotEmpty) choice(t('composer.project'), t('composer.noProject'), library.projects, choices.projectId, (v) => choices.copyWith(projectId: v)),
-                          if (library.assistants.isNotEmpty)
-                            choice(t('composer.assistant'), t('composer.noAssistant'), library.assistants, choices.assistantId, (v) => choices.copyWith(assistantId: v)),
-                          if (library.collections.isNotEmpty)
-                            choice(t('composer.collection'), t('composer.noCollection'), library.collections, choices.collectionId, (v) => choices.copyWith(collectionId: v)),
-                          FilterChip(
-                            label: Text(t('memory.off')),
-                            selected: choices.memoryOff,
-                            onSelected: (v) => notifier.set(choices.copyWith(memoryOff: v)),
+            if (_seconds case final s?)
+              Row(
+                children: [
+                  Icon(Icons.mic, color: scheme.error),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(t('speech.listening', {'time': '${s ~/ 60}:${'${s % 60}'.padLeft(2, '0')}'}))),
+                  TextButton(
+                    onPressed: () {
+                      _stopClock();
+                      unawaited(_device.discard());
+                    },
+                    child: Text(t('speech.cancel')),
+                  ),
+                  FilledButton(onPressed: _transcribe, child: Text(t('speech.finish'))),
+                ],
+              )
+            else
+              Row(
+                children: [
+                  IconButton(tooltip: t('add.title'), icon: const Icon(Icons.add), onPressed: _busy ? null : _attach),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        spacing: 8,
+                        children: [
+                          if (_canUseWeb) FilterChip(label: Text(t(_link.hasMatch(_text.text) ? 'web.link' : 'web.ask')), selected: _web, onSelected: (v) => setState(() => _web = v)),
+                          _Choice(
+                            label: t('composer.model'),
+                            value: model.isEmpty ? t('composer.noModel') : model,
+                            options: [for (final m in library.models) (m, m)],
+                            onPick: (v) => notifier.set(choices.copyWith(model: v)),
                           ),
+                          if (id == null) ...[
+                            if (library.projects.isNotEmpty) choice(t('composer.project'), t('composer.noProject'), library.projects, choices.projectId, (v) => choices.copyWith(projectId: v)),
+                            if (library.assistants.isNotEmpty)
+                              choice(t('composer.assistant'), t('composer.noAssistant'), library.assistants, choices.assistantId, (v) => choices.copyWith(assistantId: v)),
+                            if (library.collections.isNotEmpty)
+                              choice(t('composer.collection'), t('composer.noCollection'), library.collections, choices.collectionId, (v) => choices.copyWith(collectionId: v)),
+                            FilterChip(
+                              label: Text(t('memory.off')),
+                              selected: choices.memoryOff,
+                              onSelected: (v) => notifier.set(choices.copyWith(memoryOff: v)),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                if (runId != null)
-                  IconButton.filled(
-                    tooltip: t('composer.stop'),
-                    icon: const Icon(Icons.stop),
-                    style: IconButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError),
-                    onPressed: () => unawaited(attempt(context, () => ref.read(apiProvider).post('/runs/$runId/cancel'))),
-                  )
-                else
-                  IconButton.filled(tooltip: t('composer.send'), icon: const Icon(Icons.arrow_upward), onPressed: _busy || _text.text.trim().isEmpty || model.isEmpty ? null : _send),
-              ],
-            ),
+                  const SizedBox(width: 8),
+                  if (_transcribing)
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 3, semanticsLabel: t('speech.transcribing'))),
+                    )
+                  else if (library.canDictate && ref.watch(liveProvider))
+                    IconButton(tooltip: t('speech.dictate'), icon: const Icon(Icons.mic_none), onPressed: _busy ? null : _record),
+                  if (runId != null)
+                    IconButton.filled(
+                      tooltip: t('composer.stop'),
+                      icon: const Icon(Icons.stop),
+                      style: IconButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError),
+                      onPressed: () => unawaited(attempt(context, () => ref.read(apiProvider).post('/runs/$runId/cancel'))),
+                    )
+                  else
+                    IconButton.filled(
+                      tooltip: t('composer.send'),
+                      icon: const Icon(Icons.arrow_upward),
+                      onPressed: _busy || _transcribing || _text.text.trim().isEmpty || model.isEmpty ? null : _send,
+                    ),
+                ],
+              ),
           ],
         ),
       ),
