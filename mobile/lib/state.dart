@@ -235,8 +235,9 @@ class LiveNotifier extends Notifier<bool> {
 }
 
 class Conversation {
-  const Conversation({this.messages, this.error, this.version = 0});
+  const Conversation({this.messages, this.job, this.error, this.version = 0});
   final List<Message>? messages;
+  final Job? job;
   final String? error;
   final int version; // akan metin aynı nesnede büyür, ekran bununla yenilenir
 
@@ -271,7 +272,7 @@ class ConversationNotifier extends Notifier<Conversation> {
     if (!ref.mounted) return;
     final saved = await ref.read(cacheProvider).read('/chats/$chatId');
     if (!ref.mounted) return;
-    if (saved != null && state.messages == null) state = Conversation(messages: messagesOf(saved));
+    if (saved != null && state.messages == null) state = Conversation(messages: messagesOf(saved), job: jobOf(saved));
     await reload();
   }
 
@@ -285,7 +286,7 @@ class ConversationNotifier extends Notifier<Conversation> {
       final last = messages.lastOrNull, old = state.messages?.lastOrNull;
       // Akan cevabın elimizdeki metni kayıttakinden yenidir.
       if (last != null && old != null && last.running && last.id == old.id && old.content.length > last.content.length) last.content = old.content;
-      state = Conversation(messages: messages, version: state.version + 1);
+      state = Conversation(messages: messages, job: jobOf(reply), version: state.version + 1);
       _follow(last);
       unawaited(ref.read(deviceProvider).seen(chatId));
     } on ApiException catch (e) {
@@ -315,7 +316,7 @@ class ConversationNotifier extends Notifier<Conversation> {
       final m = state.messages?.lastOrNull;
       if (!ref.mounted || m?.runId != runId) return;
       edit(m!);
-      state = Conversation(messages: state.messages, version: state.version + 1);
+      state = Conversation(messages: state.messages, job: state.job, version: state.version + 1);
     }
 
     void read(Message m, Json d) {

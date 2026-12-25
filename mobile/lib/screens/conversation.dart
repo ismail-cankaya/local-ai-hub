@@ -13,6 +13,7 @@ import '../strings.dart';
 import 'calls.dart';
 import 'chat_list.dart';
 import 'home.dart';
+import 'job.dart';
 
 final _code = RegExp(r'```[\s\S]*?(?:```|$)|`[^`]*`');
 final _cite = RegExp(r'\[(\d+(?:\s*,\s*\d+)*)\](?!\()');
@@ -79,6 +80,7 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
         child: Padding(padding: const EdgeInsets.all(24), child: Text(conversation.error == null ? t('chat.loading') : errorText(conversation.error!))),
       );
     }
+    final job = conversation.job;
     WidgetsBinding.instance.addPostFrameCallback((_) => _stick());
     return NotificationListener<ScrollUpdateNotification>(
       onNotification: (n) {
@@ -88,8 +90,10 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
       child: ListView.builder(
         controller: _scroll,
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-        itemCount: messages.length + queued.length,
-        itemBuilder: (_, i) => i >= messages.length
+        itemCount: messages.length + queued.length + (job == null ? 0 : 1),
+        itemBuilder: (_, i) => i == messages.length + queued.length
+            ? JobCard(key: ValueKey(job!.id), job: job, chatId: widget.chatId)
+            : i >= messages.length
             ? QueuedView(queued[i - messages.length])
             : MessageView(key: ValueKey(messages[i].id), message: messages[i], chatId: widget.chatId, busy: conversation.runId != null, last: i == messages.length - 1),
       ),

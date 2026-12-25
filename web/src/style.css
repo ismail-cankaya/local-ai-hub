@@ -323,3 +323,13 @@ progress { display: block; width: 100%; height: 0.5rem; margin-block: 0.5rem; ac
 .said { margin: 0.5rem 0; padding: 0.6rem 0.8rem; max-height: 16rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 8px; background: var(--code); font-size: 0.875rem; }
 .made { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; margin: 0.5rem 0 1rem; }
 .made img { display: block; max-width: 100%; max-height: 32rem; border-radius: 8px; background: #fff; }
+.job { margin-block: 1rem; padding: 1rem 1.1rem; border: 1.5px solid var(--line); border-radius: 10px; }
+.job.asking { border-color: var(--question); }
+.job h3 { margin: 0; font-size: 1.05rem; }
+.job p { margin: 0.4rem 0; }
+.job ol { margin: 0.6rem 0; padding-left: 1.4rem; }
+.job li { padding-block: 0.15rem; }
+.job li.running { font-weight: 600; }
+.job li em { color: var(--muted); font-style: normal; font-size: 0.875rem; font-weight: 400; }
+.job textarea { display: block; width: 100%; margin-top: 0.4rem; padding: 0.6rem 0.8rem; border: 1.5px solid var(--line); border-radius: 8px; background: var(--surface); color: inherit; font: inherit; }
+.job .weak { margin: 0.3rem 0; padding-left: 1.2rem; }

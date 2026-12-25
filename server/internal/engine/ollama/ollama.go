@@ -120,6 +120,9 @@ func (c *Client) Chat(ctx context.Context, req engine.ChatRequest, onText func(s
 		options["temperature"] = *req.Temperature
 	}
 	body := map[string]any{"model": req.Model, "messages": messages, "stream": true, "options": options}
+	if req.Format != nil {
+		body["format"] = req.Format
+	}
 	if len(req.Tools) > 0 {
 		list := make([]map[string]any, len(req.Tools))
 		for i, t := range req.Tools {

@@ -59,7 +59,13 @@ class Notifier(private val context: Context) {
         )
     }
 
-    private fun title(status: String) = context.getString(if (status == "failed") R.string.answer_failed else R.string.answer_ready)
+    private fun title(status: String) = context.getString(
+        when (status) {
+            "failed" -> R.string.answer_failed
+            "waiting" -> R.string.answer_waiting
+            else -> R.string.answer_ready
+        },
+    )
 
     private fun show(n: JSONObject) {
         if (!allowed(context)) return

@@ -12,6 +12,7 @@ import { ChatSettings } from './ChatSettings'
 import { ComparePage } from './Compare'
 import { DevicesPage, PairPage } from './Devices'
 import { errorText, t } from './i18n'
+import { JobCard, JobsPage } from './Jobs'
 import { FilePage } from './FilePage'
 import { MAX_FILE_BYTES, shrink, toBase64 } from './image'
 import { KnowledgePage } from './Knowledge'
@@ -44,14 +45,16 @@ function Hub({ local }: { local: boolean }) {
   const { models, installed, model, choose, refresh: refreshModels } = useModels(health !== null && problem === null)
   const { chats, folders, projects, memories, setMemories, refresh } = useChats()
   const onProject = projects?.find((p) => path === `/projects/${p.id}`)
-  const { messages, error, runId, reload } = useConversation(chatId, problem !== 'network')
+  const { messages, job, error, runId, reload } = useConversation(chatId, problem !== 'network')
   const [failure, setFailure] = useState<string | null>(null)
   const [menu, setMenu] = useState(false)
 
   useEffect(() => {
     if (problem !== 'network') void refresh()
   }, [refresh, problem])
+  const [version, setVersion] = useState(0)
   useLiveSync(health !== null && problem !== 'network', (id) => {
+    setVersion((v) => v + 1)
     void refresh()
     if (id === null || id === chatId) void reload()
   })
@@ -139,6 +142,7 @@ function Hub({ local }: { local: boolean }) {
 
   const warning = problem ?? failure ?? (models?.length === 0 ? 'no_models' : null)
   const pages = [
+    ['/jobs', 'nav.jobs'],
     ['/projects', 'nav.projects'],
     ['/assistants', 'nav.assistants'],
     ['/knowledge', 'nav.knowledge'],
@@ -180,6 +184,8 @@ function Hub({ local }: { local: boolean }) {
         <ModelsPage models={installed} model={model} onModel={choose} onChanged={refreshModels} problem={problem} />
       ) : path === '/compare' ? (
         <ComparePage models={models} problem={problem} />
+      ) : path === '/jobs' ? (
+        <JobsPage models={models} model={model} onModel={choose} version={version} onStarted={refresh} />
       ) : path === '/pictures' ? (
         <PicturesPage />
       ) : path === '/speech' ? (
@@ -229,12 +235,13 @@ function Hub({ local }: { local: boolean }) {
             onBranch={runId ? undefined : (id) => void attempt(async () => { await api.selectBranch(chatId, id); await reload() })}
             key={chatId}
             messages={messages}
+            footer={job && <JobCard key={job.id} job={job} onChanged={() => void reload()} />}
             onRegenerate={canSend && !runId ? (id) => void attempt(async () => { await api.regenerate(chatId, id, model); await reload() }) : undefined}
           />
         ) : (
           <p className="state">{error === 'not_found' ? t('chat.missing') : error ? errorText(error) : t('chat.loading')}</p>
         )}
-        {messages && !runId && !chat?.memoryOff && <Suggestion memories={memories} onMemories={setMemories} attempt={attempt} />}
+        {messages && !runId && !job && !chat?.memoryOff && <Suggestion memories={memories} onMemories={setMemories} attempt={attempt} />}
         {warning && <p className="warning" role="alert">{errorText(warning)}</p>}
         {talk && <TalkBar state={talk} onStop={stopTalk} />}
         {!talk && (chatId === null || messages) && (

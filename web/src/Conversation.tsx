@@ -140,12 +140,13 @@ interface Props {
   onOpen?: OpenArtifact
   messages: Message[]
   header?: ReactNode
+  footer?: ReactNode
   onRegenerate?: (id: string) => void
   onEdit?: (id: string, text: string) => Promise<boolean>
   onBranch?: (id: string) => void
 }
 
-export function Conversation({ onSpeak, onOpen, messages, header, onRegenerate, onEdit, onBranch }: Props) {
+export function Conversation({ onSpeak, onOpen, messages, header, footer, onRegenerate, onEdit, onBranch }: Props) {
   const scroller = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
   // Kullanıcı yukarı kaydırdıysa akan cevap onu aşağı çekmez.
@@ -171,6 +172,7 @@ export function Conversation({ onSpeak, onOpen, messages, header, onRegenerate, 
             <Answer onSpeak={onSpeak} onOpen={onOpen} key={m.id} message={m} onBranch={onBranch} onRegenerate={onRegenerate && i === messages.length - 1 ? () => onRegenerate(m.id) : undefined} />
           ),
         )}
+        {footer}
       </div>
     </div>
   )

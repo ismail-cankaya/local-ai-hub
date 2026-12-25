@@ -31,6 +31,7 @@ type Options struct {
 	Search        Searcher      // nil: bilgi havuzu yok
 	Web           Web           // nil: web araması yok
 	Tools         Toolbox       // nil: araç yok
+	AskAfter      time.Duration // izin bu kadar beklerse haber verilir; sıfır: hiç
 	NotifyAfter   time.Duration // bundan uzun süren iş bildirim bırakır; sıfır: hiçbiri
 }
 
@@ -94,7 +95,7 @@ func (m *Manager) SendWith(ctx context.Context, userID, chatID, content, model s
 	}
 	return m.ask(ctx, userID, chatID, content, model, len(with.Images) > 0, func(content, model string) (store.Turn, error) {
 		turn, err := m.store.StartTurnWith(ctx, userID, chatID, content, model, with)
-		turn.Notify, turn.Spoken = with.Notify, with.Spoken
+		turn.Notify, turn.Spoken, turn.Quiet, turn.Ready = with.Notify, with.Spoken, with.Quiet, with.Ready
 		return turn, err
 	})
 }
@@ -134,6 +135,15 @@ func (m *Manager) Regenerate(ctx context.Context, userID, chatID, messageID, mod
 	}
 	return m.begin(userID, chatID, func() (store.Turn, error) {
 		return m.store.StartRegenerate(ctx, userID, chatID, messageID, model)
+	})
+}
+
+// Redo görevin yarım kalan adımını, bitince haber vermeden yeniden üretir.
+func (m *Manager) Redo(ctx context.Context, userID, chatID, messageID, model string) (store.Turn, error) {
+	return m.begin(userID, chatID, func() (store.Turn, error) {
+		turn, err := m.store.StartRegenerate(ctx, userID, chatID, messageID, model)
+		turn.Quiet = true
+		return turn, err
 	})
 }
 
@@ -213,7 +223,7 @@ func (m *Manager) run(ctx context.Context, userID, chatID string, turn store.Tur
 	}
 	// İş süren işlerden çıkmadan önce: "süren iş yok" gören telefon haberi de almış olur.
 	silent := out.Status == store.StatusCancelled || out.Status == store.StatusInterrupted
-	if long := m.opts.NotifyAfter > 0 && time.Since(started) >= m.opts.NotifyAfter; !silent && (long || turn.Notify) {
+	if long := m.opts.NotifyAfter > 0 && time.Since(started) >= m.opts.NotifyAfter; !silent && !turn.Quiet && (long || turn.Notify) {
 		if err := m.store.AddNotification(m.base, userID, chatID, out.Content, out.Status, turn.Assistant.Model); err != nil {
 			slog.Error("bildirim kaydedilemedi", "çalışma", turn.RunID, "hata", err)
 		}
@@ -229,7 +239,7 @@ func (m *Manager) run(ctx context.Context, userID, chatID string, turn store.Tur
 	m.mu.Unlock()
 	l.cancel(nil)
 	m.store.Wake()
-	if out.Status == store.StatusComplete {
+	if out.Status == store.StatusComplete && !turn.Quiet {
 		m.suggest(m.base, userID, chatID, turn)
 	}
 }
@@ -246,6 +256,9 @@ func (m *Manager) generate(ctx context.Context, userID, chatID string, turn stor
 	path, err := m.store.PathTo(ctx, userID, chatID, turn.Assistant.ParentID)
 	if err != nil {
 		return engine.Result{}, err
+	}
+	if turn.Ready != nil {
+		path = path[len(path)-1:]
 	}
 	instructions, err := m.store.Instructions(ctx, userID, chatID)
 	if err != nil {
@@ -270,9 +283,11 @@ func (m *Manager) generate(ctx context.Context, userID, chatID string, turn stor
 	}
 	stopFlush := m.flushLoop(turn.RunID)
 	defer stopFlush()
-	remembered, err := m.memoryNote(ctx, userID, chatID, path[len(path)-1].Content)
-	if err != nil {
-		return engine.Result{}, err
+	remembered := ""
+	if !turn.Quiet {
+		if remembered, err = m.memoryNote(ctx, userID, chatID, path[len(path)-1].Content); err != nil {
+			return engine.Result{}, err
+		}
 	}
 	if remembered != "" {
 		m.write(turn.RunID, remembered)
@@ -307,6 +322,13 @@ func (m *Manager) generate(ctx context.Context, userID, chatID string, turn stor
 
 // gather sorunun önüne konacak dosya ve kaynak metnini toplar. answered, modele gerek kalmadığını söyler.
 func (m *Manager) gather(ctx context.Context, userID, chatID string, turn store.Turn, path []store.Message, instructions string, limit int) (block string, answered bool, err error) {
+	if r := turn.Ready; r != nil {
+		if len(r.Sources) > 0 {
+			err = m.store.SaveSources(ctx, turn.Assistant.ID, r.Sources)
+			m.setState(turn.RunID, func(l *live) { l.sources = r.Sources })
+		}
+		return r.Block, false, err
+	}
 	budget := limit - replyReserve - EstimateTokens(systemText(instructions)) - messageTokens(path[len(path)-1]) - 16
 	tools := path[len(path)-1].Tools // araçlar açıkken bulunamayanı model kendisi arar
 	fromFiles, note, err := m.withFiles(ctx, userID, turn.RunID, turn.Assistant.Model, path, budget*2/3)
@@ -399,6 +421,14 @@ func (m *Manager) acquire(ctx context.Context, runID string) (release func(), er
 
 func (m *Manager) setQueued(runID string, queued bool) {
 	m.setState(runID, func(l *live) { l.queued = queued })
+}
+
+// Waiting cevabın kullanıcıdan izin beklediğini söyler.
+func (m *Manager) Waiting(runID string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	l := m.active[runID]
+	return l != nil && l.pending != nil
 }
 
 // Active süren sohbet cevabı olup olmadığını söyler.

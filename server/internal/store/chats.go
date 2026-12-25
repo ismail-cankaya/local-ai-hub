@@ -22,6 +22,7 @@ const (
 	StatusTruncated   = "truncated"   // uzunluk sınırında kesildi
 	StatusCancelled   = "cancelled"   // kullanıcı durdurdu
 	StatusInterrupted = "interrupted" // servis kapandı
+	StatusWaiting     = "waiting"     // yalnızca bildirimde: kullanıcının kararı bekleniyor
 	StatusFailed      = "failed"
 )
 
@@ -70,6 +71,8 @@ type Turn struct {
 	RunID     string   `json:"runId"`
 	Notify    bool     `json:"-"`
 	Spoken    bool     `json:"-"`
+	Quiet     bool     `json:"-"`
+	Ready     *Ready   `json:"-"`
 }
 
 type Run struct {
@@ -91,6 +94,7 @@ func (s *Store) CreateChat(ctx context.Context, userID, model string) (Chat, err
 type NewChat struct {
 	ID                                          string // istemcinin ürettiği kimlik; aynısı ikinci kez istenirse var olan sohbet döner
 	Model, AssistantID, CollectionID, ProjectID string
+	Title                                       string // boşsa ilk sorudan çıkar
 	MemoryOff                                   bool
 }
 
@@ -104,13 +108,13 @@ func (s *Store) CreateChatWith(ctx context.Context, userID string, n NewChat) (C
 		}
 	}
 	t := now()
-	c := Chat{ID: cmp.Or(n.ID, rand.Text()), Model: n.Model, CreatedAt: t, UpdatedAt: t, Tags: []string{}, AssistantID: n.AssistantID, CollectionID: n.CollectionID, ProjectID: n.ProjectID, MemoryOff: n.MemoryOff}
+	c := Chat{ID: cmp.Or(n.ID, rand.Text()), Title: makeTitle(n.Title), Model: n.Model, CreatedAt: t, UpdatedAt: t, Tags: []string{}, AssistantID: n.AssistantID, CollectionID: n.CollectionID, ProjectID: n.ProjectID, MemoryOff: n.MemoryOff}
 	return c, oneRow(s.db.ExecContext(ctx, `INSERT INTO chats (id, user_id, title, model, created_at, updated_at, assistant_id, collection_id, project_id, memory_off)
-		SELECT ?1, ?2, '', ?3, ?4, ?4, nullif(?5, ''), nullif(?6, ''), nullif(?7, ''), ?8
+		SELECT ?1, ?2, ?9, ?3, ?4, ?4, nullif(?5, ''), nullif(?6, ''), nullif(?7, ''), ?8
 		WHERE (?5 = '' OR EXISTS (SELECT 1 FROM assistants WHERE id = ?5 AND user_id = ?2))
 		AND (?6 = '' OR EXISTS (SELECT 1 FROM collections WHERE id = ?6 AND user_id = ?2 AND project_id IS NULL))
 		AND (?7 = '' OR EXISTS (SELECT 1 FROM projects WHERE id = ?7 AND user_id = ?2))`,
-		c.ID, userID, n.Model, t, n.AssistantID, n.CollectionID, n.ProjectID, n.MemoryOff))
+		c.ID, userID, n.Model, t, n.AssistantID, n.CollectionID, n.ProjectID, n.MemoryOff, c.Title))
 }
 
 const chatColumns = `c.id, c.title, c.model, c.created_at, c.updated_at, coalesce(c.active_leaf_id, ''), c.pinned, coalesce(c.folder_id, ''),
