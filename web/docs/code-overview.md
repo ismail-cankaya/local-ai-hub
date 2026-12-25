@@ -14,6 +14,7 @@ React 19 arayüzü. Derlemesi servisin içine gömülür (`server/internal/webui
 - **Görsel:** `image.ts` dosyayı tarayıcıda küçültür, servise yalnızca sonucu gider.
 - **Dosya:** `Composer` ekler, `FilePage` okunan metni gösterir.
 - **Bilgi havuzu:** `Knowledge.tsx`; cevaptaki [1] numaralarını `citations.ts` düğmeye çevirir.
+- **Proje:** `Projects.tsx`, kalıplar `templates.ts`.
 - **Güvenlik:** Model çıktısında ham HTML işlenmez, görsel yerine bağlantı gösterilir.
 - **Hata metni:** Servis yalnızca kod gönderir; `error.<kod>` anahtarı dil dosyasındadır.
 - **Tasarım:** İznik çinisi renkleri. Soru, cevabının başlığıdır; balon yoktur. Yazı tipi pakete dahildir, dışarıdan yüklenmez.

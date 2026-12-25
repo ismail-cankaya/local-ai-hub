@@ -32,7 +32,7 @@ func TestCollectionLifecycle(t *testing.T) {
 }
 
 func TestRemoteDeviceCannotIndexAFolder(t *testing.T) {
-	s := &server{}
+	s := &server{Options{}}
 	w := httptest.NewRecorder()
 	r, _ := http.NewRequest("POST", "/api/v1/collections", strings.NewReader(`{"name":"x","folder":"C:\\Users"}`))
 	s.addCollection(w, r) // çağıran kimliği yok: uzak sayılır

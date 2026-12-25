@@ -10,10 +10,11 @@ export interface Chat {
   folderId?: string
   assistantId?: string
   collectionId?: string
+  projectId?: string
   tags: string[]
 }
 
-export type ChatPatch = Partial<Pick<Chat, 'title' | 'pinned' | 'folderId' | 'tags' | 'collectionId'>>
+export type ChatPatch = Partial<Pick<Chat, 'title' | 'pinned' | 'folderId' | 'tags' | 'collectionId' | 'projectId'>>
 
 export interface Folder {
   id: string
@@ -75,6 +76,14 @@ export interface Collection {
   failed: number
   parts: number
   embedded: number
+}
+
+export interface Project {
+  id: string
+  name: string
+  instructions: string
+  model: string
+  collectionId: string
 }
 
 export interface Item {
@@ -231,7 +240,7 @@ export const api = {
   models: () => request<{ models: Model[] }>('/models').then((r) => r.models),
   chats: () => request<{ chats: Chat[] }>('/chats').then((r) => r.chats),
   chat: (id: string) => request<{ chat: Chat; messages: Message[] }>(`/chats/${encodeURIComponent(id)}`),
-  createChat: (model: string, choice?: { assistantId?: string; collectionId?: string }) => request<{ chat: Chat }>('/chats', { model, ...choice }).then((r) => r.chat),
+  createChat: (model: string, choice?: { assistantId?: string; collectionId?: string; projectId?: string }) => request<{ chat: Chat }>('/chats', { model, ...choice }).then((r) => r.chat),
   send: (id: string, content: string, model: string, extra?: { editOf?: string; images?: string[]; files?: string[] }) => request<{ runId: string }>(`/chats/${id}/messages`, { content, model, ...extra }),
   addImage: (data: string) => request<{ image: Image }>('/images', { data }).then((r) => r.image),
   addFile: (name: string, data: string) => request<{ file: FileInfo }>('/files', { name, data }).then((r) => r.file),
@@ -239,7 +248,10 @@ export const api = {
   collections: () => request<{ collections: Collection[] }>('/collections').then((r) => r.collections),
   addCollection: (name: string, folder: string) => request<{ collection: Collection }>('/collections', folder ? { name, folder } : { name }).then((r) => r.collection),
   deleteCollection: (id: string) => request(`/collections/${id}`, {}, 'DELETE'),
-  items: (id: string) => request<{ items: Item[] }>(`/collections/${id}`).then((r) => r.items),
+  collection: (id: string) => request<{ collection: Collection; items: Item[] }>(`/collections/${id}`),
+  projects: () => request<{ projects: Project[] }>('/projects').then((r) => r.projects),
+  saveProject: (p: Omit<Project, 'id' | 'collectionId'> & { id?: string; folder?: string }) => request<{ project: Project }>('/projects', p).then((r) => r.project),
+  deleteProject: (id: string) => request(`/projects/${id}`, {}, 'DELETE'),
   addItem: (id: string, name: string, data: string) => request(`/collections/${id}/files`, { name, data }),
   deleteItem: (id: string, item: string) => request(`/collections/${id}/items/${item}`, {}, 'DELETE'),
   selectBranch: (id: string, messageId: string) => request(`/chats/${id}/branch`, { messageId }),

@@ -21,6 +21,7 @@ type ChatPatch struct {
 	Tags     *[]string `json:"tags"`
 	// CollectionID boş metinse sohbet havuza bakmaz.
 	CollectionID *string `json:"collectionId"`
+	ProjectID    *string `json:"projectId"`
 }
 
 func (s *Store) UpdateChat(ctx context.Context, userID, id string, p ChatPatch) error {
@@ -49,7 +50,14 @@ func (s *Store) UpdateChat(ctx context.Context, userID, id string, p ChatPatch) 
 		}
 		if p.CollectionID != nil {
 			res, err := tx.ExecContext(ctx, `UPDATE chats SET collection_id = nullif(?1, '') WHERE id = ?2
-				AND (?1 = '' OR EXISTS (SELECT 1 FROM collections WHERE id = ?1 AND user_id = ?3))`, *p.CollectionID, id, userID)
+				AND (?1 = '' OR EXISTS (SELECT 1 FROM collections WHERE id = ?1 AND user_id = ?3 AND project_id IS NULL))`, *p.CollectionID, id, userID)
+			if err := oneRow(res, err); err != nil {
+				return "", err
+			}
+		}
+		if p.ProjectID != nil {
+			res, err := tx.ExecContext(ctx, `UPDATE chats SET project_id = nullif(?1, '') WHERE id = ?2
+				AND (?1 = '' OR EXISTS (SELECT 1 FROM projects WHERE id = ?1 AND user_id = ?3))`, *p.ProjectID, id, userID)
 			if err := oneRow(res, err); err != nil {
 				return "", err
 			}

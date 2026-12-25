@@ -60,3 +60,16 @@ func TestNothingFoundIsSaidWithoutTheModel(t *testing.T) {
 		t.Fatalf("%d %q", len(e.asked), run.Content)
 	}
 }
+
+func TestProjectChatAnswersEvenWithoutSources(t *testing.T) {
+	m, s, e, _ := knowledgeChat(t, &fakeSearch{})
+	p, err := s.SaveProject(ctx, store.LocalUserID, store.Project{Name: "A"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	chat, _ := s.CreateChatWith(ctx, store.LocalUserID, store.NewChat{Model: "m", ProjectID: p.ID})
+	waitStatus(t, s, send(t, m, chat.ID, "merhaba").RunID, store.StatusComplete)
+	if len(e.asked) != 1 {
+		t.Fatalf("%d istek", len(e.asked))
+	}
+}

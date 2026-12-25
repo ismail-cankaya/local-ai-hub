@@ -2,6 +2,7 @@
 
 | Alan | Değer |
 |---|---|
+| 2.2 | [Projeler](releases/2.2-projects.md): 👀 denemeye hazır |
 | 2.1 | [Bilgi havuzu](releases/2.1-knowledge-pool.md): 👀 gerçek notlarla deneme bekliyor |
 | 2.0 | [Dosyayla sohbet](releases/2.0-file-chat.md): 👀 gerçek modelle deneme bekliyor |
 | 1.5 | [Görsel anlama](releases/1.5-image-understanding.md): 👀 gerçek modelle deneme bekliyor |

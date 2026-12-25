@@ -245,11 +245,11 @@ func (m *Manager) gather(ctx context.Context, userID, chatID string, turn store.
 	if err != nil {
 		return "", false, err
 	}
-	fromPool, sources, asked, err := m.withSources(ctx, userID, chatID, path, budget-estimateTokens(fromFiles))
+	fromPool, sources, strict, err := m.withSources(ctx, userID, chatID, path, budget-estimateTokens(fromFiles))
 	if err != nil {
 		return "", false, err
 	}
-	if asked && len(sources) == 0 && fromFiles == "" {
+	if strict && len(sources) == 0 && fromFiles == "" {
 		m.write(turn.RunID, nothingFound)
 		return "", true, nil
 	}

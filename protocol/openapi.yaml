@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: local-ai-hub API
-  version: 2.1.2
+  version: 2.2.1
   description: |
     Yalnızca 127.0.0.1 üzerinde sunulur. Gövdeli istekler application/json olmalıdır.
     Uzak cihaz eşleşmeden yalnızca /session ve /pairing/claim uçlarına ulaşır, ötekiler 401 döner.
@@ -209,6 +209,14 @@ paths:
   /collections/{id}/search:
     parameters: [{ $ref: '#/components/parameters/Id' }, { name: q, in: query, required: true, schema: { type: string } }]
     get: { summary: Soruyla ilgili bölümler, responses: { '200': { description: "hits: [{fileId, name, label, text}]" } } }
+  /projects:
+    get: { summary: Projeler, responses: { '200': { description: projects } } }
+    post:
+      summary: Proje ekler ya da (id doluysa) değiştirir; gövde {id, name, instructions, model, folder}
+      responses: { '200': { description: project }, '400': { description: "text_required, text_too_long" } }
+  /projects/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    delete: { summary: Projeyi ve dizinini siler; sohbetleri kalır, responses: { '200': { description: ok } } }
   /evals:
     get:
       summary: Son deneme ve modellerin son sınama puanları

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { imageUrl, type Assistant, type Collection, type FileInfo, type Image, type Model, type Prompt } from './api'
+import { imageUrl, type Assistant, type Collection, type FileInfo, type Image, type Model, type Project, type Prompt } from './api'
 import { t } from './i18n'
 
 export type Added = { image: Image } | { file: FileInfo }
@@ -12,6 +12,9 @@ interface Props {
   collections: Collection[]
   collection: string
   onCollection: (id: string) => void
+  projects: Project[]
+  project: string
+  onProject: (id: string) => void
   models: Model[] | null
   model: string
   onModel: (name: string) => void
@@ -25,7 +28,7 @@ interface Props {
 const MAX_IMAGES = 4
 const MAX_FILES = 5
 
-export function Composer({ prompts, assistants, assistant, onAssistant, collections, collection, onCollection, models, model, onModel, canSend, running, onSend, onAttach, onStop }: Props) {
+export function Composer({ prompts, assistants, assistant, onAssistant, collections, collection, onCollection, projects, project, onProject, models, model, onModel, canSend, running, onSend, onAttach, onStop }: Props) {
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [images, setImages] = useState<Image[]>([])
@@ -140,6 +143,12 @@ export function Composer({ prompts, assistants, assistant, onAssistant, collecti
             }}
           />
         </label>
+        {projects.length > 0 && (
+          <select aria-label={t('composer.project')} value={project} onChange={(e) => onProject(e.target.value)}>
+            <option value="">{t('composer.noProject')}</option>
+            {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        )}
         {assistants.length > 0 && (
           <select aria-label={t('composer.assistant')} value={assistant} onChange={(e) => onAssistant(e.target.value)}>
             <option value="">{t('composer.noAssistant')}</option>
