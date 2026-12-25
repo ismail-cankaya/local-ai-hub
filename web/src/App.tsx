@@ -2,13 +2,16 @@ import { useEffect, useState } from 'react'
 import { api, codeOf } from './api'
 import { Composer } from './Composer'
 import { Conversation } from './Conversation'
-import { navigate, useChatId, useChats, useConversation, useHealth, useModels } from './hooks'
+import { navigate, useChats, useConversation, useHealth, useModels, usePath } from './hooks'
 import { errorText, t } from './i18n'
+import { ModelsPage } from './Models'
 
 export function App() {
-  const chatId = useChatId()
+  const path = usePath()
+  const chatId = /^\/chats\/([^/]+)$/.exec(path)?.[1] ?? null
+  const onModels = path === '/models'
   const { health, problem } = useHealth()
-  const { models, model, choose } = useModels(health !== null && problem === null)
+  const { models, model, choose, refresh: refreshModels } = useModels(health !== null && problem === null)
   const { chats, refresh } = useChats()
   const { messages, error, runId, reload } = useConversation(chatId, problem !== 'network')
   const [failure, setFailure] = useState<string | null>(null)
@@ -17,7 +20,7 @@ export function App() {
   useEffect(() => {
     if (problem !== 'network') void refresh()
   }, [refresh, problem])
-  useEffect(() => setFailure(null), [chatId])
+  useEffect(() => setFailure(null), [path])
 
   const title = chats.find((c) => c.id === chatId)?.title
   useEffect(() => {
@@ -72,10 +75,14 @@ export function App() {
         ) : (
           <p className="none">{t('nav.empty')}</p>
         )}
+        <a className="page" href="/models" aria-current={onModels ? 'page' : undefined} onClick={go('/models')}>{t('nav.models')}</a>
         <p className={problem ? 'engine down' : 'engine'}>
           {problem === 'network' ? t('service.down') : problem ? t('engine.down') : health ? t('engine.ok', { version: health.engine.version }) : t('engine.checking')}
         </p>
       </nav>
+      {onModels ? (
+        <ModelsPage models={models} model={model} onModel={choose} onChanged={refreshModels} problem={problem} />
+      ) : (
       <main className={chatId ? 'chat' : 'home'}>
         {chatId === null ? (
           <header className="welcome">
@@ -105,6 +112,7 @@ export function App() {
           />
         )}
       </main>
+      )}
     </div>
   )
 }

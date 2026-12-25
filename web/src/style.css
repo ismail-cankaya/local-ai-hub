@@ -54,6 +54,9 @@ button:disabled, select:disabled { cursor: default; }
 .side li a:hover { background: #ffffff14; }
 .side li a[aria-current] { background: #f5f8fb; color: #1b2f7d; font-weight: 600; }
 .side .none { flex: 1; margin: 0; padding: 0 0.75rem; font-size: 0.925rem; color: #b9c5f0; }
+.side .page { padding: 0.4rem 0.75rem; }
+.side .page:hover { background: #ffffff14; }
+.side .page[aria-current] { background: #f5f8fb; color: #1b2f7d; font-weight: 600; }
 .side .engine { margin: 0; padding: 0 0.75rem; font-size: 0.85rem; color: #b9c5f0; }
 .side .engine::before { content: ''; display: inline-block; width: 0.55rem; height: 0.55rem; margin-right: 0.5rem; border-radius: 50%; background: #3fd0c6; }
 .side .engine.down::before { background: #ff8a78; }
@@ -98,6 +101,22 @@ main.home { justify-content: center; padding-bottom: 14vh; }
 .hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-type, .hljs-built_in { color: var(--question); font-weight: 600; }
 .hljs-string, .hljs-attr, .hljs-symbol, .hljs-addition { color: var(--turquoise); }
 .hljs-number, .hljs-variable, .hljs-template-variable, .hljs-deletion { color: var(--coral); }
+
+.page .column { flex: 1; min-height: 0; overflow-y: auto; }
+main.page h1 { margin: 0; font-size: 2.1rem; line-height: 1.15; font-weight: 650; letter-spacing: -0.02em; color: var(--question); }
+main.page h2 { margin: 2.75rem 0 0.75rem; font-size: 1.25rem; font-weight: 640; color: var(--question); }
+main.page h3 { margin: 0; font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; }
+.lead, .help { margin: 0.4rem 0 1.25rem; color: var(--muted); }
+.help { margin-top: 0.5rem; font-size: 0.9rem; }
+.models { margin: 0; padding: 0; list-style: none; }
+.models li, .progress { padding-block: 0.9rem; border-top: 1px solid var(--line); }
+.row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.1rem 1rem; }
+.row span { color: var(--muted); }
+.actions, .confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.25rem; margin-top: 0.25rem; font-size: 0.875rem; }
+.confirm p { flex-basis: 100%; margin: 0 0 0.35rem; }
+.download { display: flex; gap: 0.75rem; }
+.download input { flex: 1; min-width: 0; padding: 0.55rem 0.8rem; border: 1.5px solid var(--line); border-radius: 8px; background: var(--surface); color: inherit; font: inherit; }
+progress { display: block; width: 100%; height: 0.5rem; margin-block: 0.5rem; accent-color: var(--turquoise); }
 
 .warning { margin-block: 0 0.75rem; }
 .warning, .composer { max-width: 43.5rem; }

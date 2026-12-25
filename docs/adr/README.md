@@ -8,5 +8,6 @@
 | [0004](0004-sqlite.md) | SQLite |
 | [0005](0005-streaming-and-detached-runs.md) | İstemciden bağımsız üretim ve SSE |
 | [0006](0006-loopback-only-and-request-checks.md) | Yalnızca yerel adres ve istek denetimi |
+| [0007](0007-model-downloads.md) | Model indirme |
 
 Kullanıcı 2026-12-25'te teknik seçimlerin sorulmadan yapılmasını istedi. Araç izinleri, eşleşme ve remote-control'den kod alma kararları ilgili sürüm başlarken yazılır.

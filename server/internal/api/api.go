@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/library"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
 )
@@ -17,6 +18,9 @@ type Options struct {
 	Store   *store.Store
 	Engine  engine.Engine
 	Runs    *runs.Manager
+
+	ModelStore engine.ModelStore
+	Downloads  *library.Downloads
 }
 
 type server struct{ Options }
@@ -26,6 +30,10 @@ func New(o Options) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/health", s.health)
 	mux.HandleFunc("GET /api/v1/models", s.models)
+	mux.HandleFunc("POST /api/v1/models", s.startDownload)
+	mux.HandleFunc("DELETE /api/v1/models", s.deleteModel)
+	mux.HandleFunc("GET /api/v1/downloads", s.listDownloads)
+	mux.HandleFunc("POST /api/v1/downloads/cancel", s.cancelDownload)
 	mux.HandleFunc("GET /api/v1/chats", s.listChats)
 	mux.HandleFunc("POST /api/v1/chats", s.createChat)
 	mux.HandleFunc("GET /api/v1/chats/{id}", s.getChat)

@@ -44,3 +44,16 @@ type Engine interface {
 	// Chat her metin parçası için onText'i çağırır; üretim bitince döner.
 	Chat(ctx context.Context, req ChatRequest, onText func(string)) (Result, error)
 }
+
+// PullProgress tek bir model katmanının indirme durumudur.
+type PullProgress struct {
+	Digest    string
+	Total     int64
+	Completed int64
+}
+
+// ModelStore modelleri indirebilen ve silebilen motorların ek arayüzüdür.
+type ModelStore interface {
+	Pull(ctx context.Context, name string, onProgress func(PullProgress)) error
+	Delete(ctx context.Context, name string) error
+}
