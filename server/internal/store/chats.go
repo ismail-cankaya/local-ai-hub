@@ -24,11 +24,15 @@ const (
 )
 
 type Chat struct {
-	ID           string `json:"id"`
-	Title        string `json:"title"`
-	Model        string `json:"model"`
-	CreatedAt    int64  `json:"createdAt"`
-	UpdatedAt    int64  `json:"updatedAt"`
+	ID           string   `json:"id"`
+	Title        string   `json:"title"`
+	Model        string   `json:"model"`
+	CreatedAt    int64    `json:"createdAt"`
+	UpdatedAt    int64    `json:"updatedAt"`
+	Pinned       bool     `json:"pinned"`
+	FolderID     string   `json:"folderId,omitempty"`
+	Tags         []string `json:"tags"`
+	DeletedAt    int64    `json:"deletedAt,omitempty"`
 	activeLeafID string
 }
 
@@ -63,26 +67,36 @@ func now() int64 { return time.Now().UnixMilli() }
 
 func (s *Store) CreateChat(ctx context.Context, userID, model string) (Chat, error) {
 	t := now()
-	c := Chat{ID: rand.Text(), Model: model, CreatedAt: t, UpdatedAt: t}
+	c := Chat{ID: rand.Text(), Model: model, CreatedAt: t, UpdatedAt: t, Tags: []string{}}
 	_, err := s.db.ExecContext(ctx, `INSERT INTO chats (id, user_id, title, model, created_at, updated_at) VALUES (?, ?, '', ?, ?, ?)`,
 		c.ID, userID, model, t, t)
 	return c, err
 }
 
-const chatColumns = `id, title, model, created_at, updated_at, coalesce(active_leaf_id, '')`
+const chatColumns = `c.id, c.title, c.model, c.created_at, c.updated_at, coalesce(c.active_leaf_id, ''), c.pinned, coalesce(c.folder_id, ''),
+	coalesce(c.deleted_at, 0), (SELECT coalesce(group_concat(tag, ','), '') FROM chat_tags WHERE chat_id = c.id)`
 
-func scanChat(row interface{ Scan(...any) error }) (c Chat, err error) {
-	err = row.Scan(&c.ID, &c.Title, &c.Model, &c.CreatedAt, &c.UpdatedAt, &c.activeLeafID)
+func scanChat(row interface{ Scan(...any) error }, extra ...any) (c Chat, err error) {
+	var tags string
+	err = row.Scan(append([]any{&c.ID, &c.Title, &c.Model, &c.CreatedAt, &c.UpdatedAt, &c.activeLeafID, &c.Pinned, &c.FolderID, &c.DeletedAt, &tags}, extra...)...)
+	c.Tags = strings.FieldsFunc(tags, func(r rune) bool { return r == ',' })
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound
 	}
 	return c, err
 }
 
-// ListChats içinde mesaj olan sohbetleri en yeniden eskiye döner.
+// ListChats içinde mesaj olan sohbetleri döner: önce sabitlenenler, sonra en yeniden eskiye.
 func (s *Store) ListChats(ctx context.Context, userID string) ([]Chat, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+chatColumns+` FROM chats
-		WHERE user_id = ? AND active_leaf_id IS NOT NULL ORDER BY updated_at DESC, rowid DESC`, userID)
+	return s.chats(ctx, `c.user_id = ? AND c.active_leaf_id IS NOT NULL AND c.deleted_at IS NULL ORDER BY c.pinned DESC, c.updated_at DESC, c.rowid DESC`, userID)
+}
+
+func (s *Store) ListTrash(ctx context.Context, userID string) ([]Chat, error) {
+	return s.chats(ctx, `c.user_id = ? AND c.deleted_at IS NOT NULL ORDER BY c.deleted_at DESC`, userID)
+}
+
+func (s *Store) chats(ctx context.Context, where string, args ...any) ([]Chat, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+chatColumns+` FROM chats c WHERE `+where, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -103,7 +117,7 @@ type queryer interface {
 }
 
 func getChat(ctx context.Context, q queryer, userID, id string) (Chat, error) {
-	return scanChat(q.QueryRowContext(ctx, `SELECT `+chatColumns+` FROM chats WHERE id = ? AND user_id = ?`, id, userID))
+	return scanChat(q.QueryRowContext(ctx, `SELECT `+chatColumns+` FROM chats c WHERE c.id = ? AND c.user_id = ?`, id, userID))
 }
 
 func (s *Store) GetChat(ctx context.Context, userID, id string) (Chat, error) {
@@ -194,6 +208,9 @@ func idleChat(ctx context.Context, tx *sql.Tx, userID, chatID string) (Chat, err
 	c, err := getChat(ctx, tx, userID, chatID)
 	if err != nil {
 		return c, err
+	}
+	if c.DeletedAt != 0 {
+		return c, ErrNotFound
 	}
 	var running int
 	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM runs WHERE chat_id = ? AND status = 'running'`, chatID).Scan(&running); err != nil {
