@@ -1,0 +1,13 @@
+openapi: 3.1.0
+info:
+  title: local-ai-hub API
+  version: 1.0.0
+  description: Yalnızca 127.0.0.1 üzerinde sunulur. Hatalar yalnızca kod taşır, metin arayüzdedir.
+servers:
+  - url: http://127.0.0.1:7410/api/v1
+paths:
+  /health:
+    get:
+      summary: Servis durumu
+      responses:
+        '200': { description: Servis ayakta }
