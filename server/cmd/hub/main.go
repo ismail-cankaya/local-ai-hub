@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/access"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/api"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/config"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine/ollama"
@@ -56,7 +57,7 @@ func run() error {
 
 	srv := &http.Server{
 		Handler: api.New(api.Options{Version: version, Web: webui.FS(), Store: st, Engine: eng, Runs: manager,
-			ModelStore: eng, Downloads: downloads, Evals: exams}),
+			ModelStore: eng, Downloads: downloads, Evals: exams, Access: access.New(st)}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	// Kapı önce alınır: ikinci kopya, çalışan servisin üretimlerini "yarıda kaldı" yapamaz.

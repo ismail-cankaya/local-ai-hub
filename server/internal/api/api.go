@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"net/http"
 
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/access"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/evals"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/library"
@@ -23,6 +24,7 @@ type Options struct {
 	ModelStore engine.ModelStore
 	Downloads  *library.Downloads
 	Evals      *evals.Runner
+	Access     *access.Access
 }
 
 type server struct{ Options }
@@ -34,6 +36,13 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("GET /api/v1/models", s.models)
 	mux.HandleFunc("POST /api/v1/models", s.startDownload)
 	mux.HandleFunc("DELETE /api/v1/models", s.deleteModel)
+	mux.HandleFunc("GET /api/v1/session", s.session)
+	mux.HandleFunc("POST /api/v1/pairing", localOnly(s.startPairing))
+	mux.HandleFunc("POST /api/v1/pairing/claim", s.claimPairing)
+	mux.HandleFunc("GET /api/v1/devices", localOnly(s.listDevices))
+	mux.HandleFunc("POST /api/v1/devices/revoke", localOnly(s.revokeDevice))
+	mux.HandleFunc("GET /api/v1/remote", localOnly(s.getRemote))
+	mux.HandleFunc("POST /api/v1/remote", localOnly(s.setRemote))
 	mux.HandleFunc("GET /api/v1/evals", s.getEvals)
 	mux.HandleFunc("POST /api/v1/evals", s.startEval)
 	mux.HandleFunc("POST /api/v1/evals/cancel", s.cancelEval)
@@ -53,7 +62,7 @@ func New(o Options) http.Handler {
 		writeError(w, http.StatusNotFound, "not_found")
 	})
 	mux.HandleFunc("/", s.web)
-	return guard(mux)
+	return guard(s.Access, mux)
 }
 
 func (s *server) health(w http.ResponseWriter, r *http.Request) {
