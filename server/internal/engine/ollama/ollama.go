@@ -11,6 +11,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -60,10 +61,11 @@ func (c *Client) Models(ctx context.Context) ([]engine.Model, error) {
 	defer cancel()
 	var out struct {
 		Models []struct {
-			Name       string
-			Size       int64
-			RemoteHost string `json:"remote_host"`
-			Details    struct {
+			Name         string
+			Size         int64
+			RemoteHost   string `json:"remote_host"`
+			Capabilities []string
+			Details      struct {
 				ParameterSize     string `json:"parameter_size"`
 				QuantizationLevel string `json:"quantization_level"`
 			}
@@ -78,7 +80,8 @@ func (c *Client) Models(ctx context.Context) ([]engine.Model, error) {
 			continue // bulutta çalışır, veri bilgisayardan çıkar
 		}
 		models = append(models, engine.Model{Name: m.Name, SizeBytes: m.Size,
-			Parameters: m.Details.ParameterSize, Quantization: m.Details.QuantizationLevel})
+			Parameters: m.Details.ParameterSize, Quantization: m.Details.QuantizationLevel,
+			Vision: slices.Contains(m.Capabilities, "vision")})
 	}
 	return models, nil
 }
@@ -89,8 +92,9 @@ func (c *Client) Chat(ctx context.Context, req engine.ChatRequest, onText func(s
 		return res, err
 	}
 	type message struct {
-		Role    string `json:"role"`
-		Content string `json:"content"`
+		Role    string   `json:"role"`
+		Content string   `json:"content"`
+		Images  [][]byte `json:"images,omitempty"` // JSON'da base64
 	}
 	messages := make([]message, len(req.Messages))
 	for i, m := range req.Messages {

@@ -28,7 +28,7 @@ func fake(t *testing.T, version string, routes map[string]http.HandlerFunc) *Cli
 func TestModelsHidesCloudModels(t *testing.T) {
 	c := fake(t, "0.40.25", map[string]http.HandlerFunc{"/api/tags": func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `{"models":[
-			{"name":"qwen2.5:7b","size":4,"details":{"parameter_size":"7.6B","quantization_level":"Q4_K_M"}},
+			{"name":"qwen2.5:7b","size":4,"details":{"parameter_size":"7.6B","quantization_level":"Q4_K_M"},"capabilities":["completion","vision"]},
 			{"name":"buyuk:cloud","size":1},
 			{"name":"uzak","size":1,"remote_host":"https://ollama.com"}]}`)
 	}})
@@ -36,7 +36,7 @@ func TestModelsHidesCloudModels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := engine.Model{Name: "qwen2.5:7b", SizeBytes: 4, Parameters: "7.6B", Quantization: "Q4_K_M"}
+	want := engine.Model{Name: "qwen2.5:7b", SizeBytes: 4, Parameters: "7.6B", Quantization: "Q4_K_M", Vision: true}
 	if len(got) != 1 || got[0] != want {
 		t.Fatalf("beklenmeyen modeller: %+v", got)
 	}
@@ -44,9 +44,10 @@ func TestModelsHidesCloudModels(t *testing.T) {
 
 func TestChatStreamsTextAndSendsContextSize(t *testing.T) {
 	var sent struct {
-		Model   string
-		Stream  bool
-		Options map[string]int
+		Model    string
+		Messages []struct{ Images []string }
+		Stream   bool
+		Options  map[string]int
 	}
 	c := fake(t, "0.35.0", map[string]http.HandlerFunc{"/api/chat": func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewDecoder(r.Body).Decode(&sent)
@@ -55,12 +56,16 @@ func TestChatStreamsTextAndSendsContextSize(t *testing.T) {
 		fmt.Fprintln(w, `{"message":{"content":""},"done":true,"done_reason":"length","prompt_eval_count":5,"eval_count":2,"load_duration":9000000000,"eval_duration":40000000}`)
 	}})
 	var text string
-	res, err := c.Chat(context.Background(), engine.ChatRequest{Model: "m", ContextTokens: 8192, MaxTokens: 100}, func(s string) { text += s })
+	res, err := c.Chat(context.Background(), engine.ChatRequest{Model: "m", ContextTokens: 8192, MaxTokens: 100,
+		Messages: []engine.Message{{Role: "user", Content: "a", Images: [][]byte{[]byte("abc")}}}}, func(s string) { text += s })
 	if err != nil || text != "Merhaba" {
 		t.Fatalf("metin=%q hata=%v", text, err)
 	}
 	if res != (engine.Result{PromptTokens: 5, OutputTokens: 2, Truncated: true, Generation: 40 * time.Millisecond}) {
 		t.Fatalf("sonuç: %+v", res)
+	}
+	if len(sent.Messages) != 1 || len(sent.Messages[0].Images) != 1 || sent.Messages[0].Images[0] != "YWJj" {
+		t.Fatalf("görsel: %+v", sent.Messages)
 	}
 	if sent.Model != "m" || !sent.Stream || sent.Options["num_ctx"] != 8192 || sent.Options["num_predict"] != 100 {
 		t.Fatalf("istek: %+v", sent)

@@ -49,6 +49,7 @@ type Message struct {
 	CreatedAt int64  `json:"createdAt"`
 	// Siblings aynı yerdeki seçeneklerdir (kendisi dahil), eskiden yeniye.
 	Siblings []string `json:"siblings,omitempty"`
+	Images   []Image  `json:"images,omitempty"`
 }
 
 type Turn struct {
@@ -149,7 +150,9 @@ func (s *Store) PathTo(ctx context.Context, userID, chatID, leafID string) ([]Me
 		)
 		SELECT m.id, coalesce(m.parent_id, ''), m.role, m.content, coalesce(r.status, 'complete'),
 		       coalesce(r.error_code, ''), coalesce(r.id, ''), coalesce(r.model, ''), m.created_at,
-		       (SELECT group_concat(id, ',' ORDER BY created_at, rowid) FROM messages WHERE chat_id = m.chat_id AND parent_id IS m.parent_id)
+		       (SELECT group_concat(id, ',' ORDER BY created_at, rowid) FROM messages WHERE chat_id = m.chat_id AND parent_id IS m.parent_id),
+		       (SELECT coalesce(group_concat(i.id || ':' || i.width || ':' || i.height, ' ' ORDER BY mi.position), '')
+		        FROM message_images mi JOIN images i ON i.id = mi.image_id WHERE mi.message_id = m.id)
 		FROM path JOIN messages m ON m.id = path.id LEFT JOIN runs r ON r.message_id = m.id
 		ORDER BY depth DESC`, leafID, chatID, userID)
 	if err != nil {
@@ -159,8 +162,11 @@ func (s *Store) PathTo(ctx context.Context, userID, chatID, leafID string) ([]Me
 	out := []Message{}
 	for rows.Next() {
 		var m Message
-		var siblings string
-		if err := rows.Scan(&m.ID, &m.ParentID, &m.Role, &m.Content, &m.Status, &m.ErrorCode, &m.RunID, &m.Model, &m.CreatedAt, &siblings); err != nil {
+		var siblings, images string
+		if err := rows.Scan(&m.ID, &m.ParentID, &m.Role, &m.Content, &m.Status, &m.ErrorCode, &m.RunID, &m.Model, &m.CreatedAt, &siblings, &images); err != nil {
+			return nil, err
+		}
+		if m.Images, err = parseImages(images); err != nil {
 			return nil, err
 		}
 		m.Siblings = strings.Split(siblings, ",")
@@ -170,7 +176,7 @@ func (s *Store) PathTo(ctx context.Context, userID, chatID, leafID string) ([]Me
 }
 
 // StartTurn kullanıcı mesajını ve boş cevabı birlikte kaydeder.
-func (s *Store) StartTurn(ctx context.Context, userID, chatID, content, model string) (Turn, error) {
+func (s *Store) StartTurn(ctx context.Context, userID, chatID, content, model string, images ...string) (Turn, error) {
 	var turn Turn
 	err := s.change(ctx, func(tx *sql.Tx) (string, error) {
 		c, err := idleChat(ctx, tx, userID, chatID)
@@ -179,6 +185,9 @@ func (s *Store) StartTurn(ctx context.Context, userID, chatID, content, model st
 		}
 		user := Message{ID: rand.Text(), ParentID: c.activeLeafID, Role: "user", Content: content, Status: StatusComplete, CreatedAt: now()}
 		if err := insertMessage(ctx, tx, userID, chatID, user); err != nil {
+			return "", err
+		}
+		if err := attachImages(ctx, tx, userID, user.ID, images); err != nil {
 			return "", err
 		}
 		if c.Title == "" {

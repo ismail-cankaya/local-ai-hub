@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -14,9 +15,10 @@ import (
 )
 
 var (
-	ErrEmpty   = errors.New("mesaj boş")
-	ErrTooLong = errors.New("mesaj bağlama sığmıyor")
-	ErrClosed  = errors.New("servis kapanıyor")
+	ErrEmpty    = errors.New("mesaj boş")
+	ErrTooLong  = errors.New("mesaj bağlama sığmıyor")
+	ErrNoVision = errors.New("görsel okuyan model yok")
+	ErrClosed   = errors.New("servis kapanıyor")
 
 	errCancelled = errors.New("kullanıcı durdurdu")
 )
@@ -58,20 +60,20 @@ func New(s *store.Store, e engine.Engine, o Options) *Manager {
 	return &Manager{store: s, engine: e, opts: o, active: map[string]*live{}, gpu: make(chan struct{}, 1)}
 }
 
-func (m *Manager) Send(ctx context.Context, userID, chatID, content, model string) (store.Turn, error) {
-	return m.ask(ctx, userID, chatID, content, func(content string) (store.Turn, error) {
-		return m.store.StartTurn(ctx, userID, chatID, content, model)
+func (m *Manager) Send(ctx context.Context, userID, chatID, content, model string, images ...string) (store.Turn, error) {
+	return m.ask(ctx, userID, chatID, content, model, len(images) > 0, func(content, model string) (store.Turn, error) {
+		return m.store.StartTurn(ctx, userID, chatID, content, model, images...)
 	})
 }
 
 // Edit sorunun yeni yazımıyla ayrı bir dal açar.
 func (m *Manager) Edit(ctx context.Context, userID, chatID, messageID, content, model string) (store.Turn, error) {
-	return m.ask(ctx, userID, chatID, content, func(content string) (store.Turn, error) {
+	return m.ask(ctx, userID, chatID, content, model, false, func(content, model string) (store.Turn, error) {
 		return m.store.StartEdit(ctx, userID, chatID, messageID, content, model)
 	})
 }
 
-func (m *Manager) ask(ctx context.Context, userID, chatID, content string, start func(content string) (store.Turn, error)) (store.Turn, error) {
+func (m *Manager) ask(ctx context.Context, userID, chatID, content, model string, withImage bool, start func(content, model string) (store.Turn, error)) (store.Turn, error) {
 	content = strings.TrimSpace(content)
 	if content == "" {
 		return store.Turn{}, ErrEmpty
@@ -83,13 +85,51 @@ func (m *Manager) ask(ctx context.Context, userID, chatID, content string, start
 	if !fits(content, instructions, m.opts.ContextTokens) {
 		return store.Turn{}, ErrTooLong
 	}
-	return m.begin(userID, chatID, func() (store.Turn, error) { return start(content) })
+	if model, err = m.route(ctx, userID, chatID, model, withImage); err != nil {
+		return store.Turn{}, err
+	}
+	return m.begin(userID, chatID, func() (store.Turn, error) { return start(content, model) })
 }
 
 func (m *Manager) Regenerate(ctx context.Context, userID, chatID, messageID, model string) (store.Turn, error) {
+	model, err := m.route(ctx, userID, chatID, model, false)
+	if err != nil {
+		return store.Turn{}, err
+	}
 	return m.begin(userID, chatID, func() (store.Turn, error) {
 		return m.store.StartRegenerate(ctx, userID, chatID, messageID, model)
 	})
+}
+
+// route sohbette görsel varsa ve seçili model göremiyorsa kurulu ilk gören modeli seçer (ADR-0014).
+func (m *Manager) route(ctx context.Context, userID, chatID, model string, withImage bool) (string, error) {
+	if !withImage {
+		path, err := m.store.ActivePath(ctx, userID, chatID)
+		if err != nil {
+			return "", err
+		}
+		withImage = slices.ContainsFunc(path, func(m store.Message) bool { return len(m.Images) > 0 })
+	}
+	if !withImage {
+		return model, nil
+	}
+	models, err := m.engine.Models(ctx)
+	if err != nil {
+		return model, nil // motor kapalıysa üretim kendi hatasını verir
+	}
+	other := ""
+	for _, x := range models {
+		if x.Vision && x.Name == model {
+			return model, nil
+		}
+		if x.Vision && other == "" {
+			other = x.Name
+		}
+	}
+	if other == "" {
+		return "", ErrNoVision
+	}
+	return other, nil
 }
 
 func (m *Manager) begin(userID, chatID string, start func() (store.Turn, error)) (store.Turn, error) {
@@ -160,7 +200,14 @@ func (m *Manager) generate(ctx context.Context, userID, chatID string, turn stor
 	if err != nil {
 		return engine.Result{}, err
 	}
-	messages, maxTokens := buildContext(path, instructions, m.opts.ContextTokens)
+	messages, maxTokens := buildContext(path, instructions, m.opts.ContextTokens, func(img store.Image) []byte {
+		_, data, readErr := m.store.ReadImage(ctx, userID, img.ID)
+		err = errors.Join(err, readErr)
+		return data
+	})
+	if err != nil {
+		return engine.Result{}, err
+	}
 
 	stopFlush := m.flushLoop(turn.RunID)
 	defer stopFlush()

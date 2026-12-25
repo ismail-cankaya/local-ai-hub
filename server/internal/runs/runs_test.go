@@ -205,7 +205,7 @@ func TestBuildContextKeepsNewestWithinLimit(t *testing.T) {
 		{Role: "assistant", Content: ""}, // başarısız cevap modele gitmez
 		{Role: "user", Content: "son soru"},
 	}
-	msgs, maxTokens := buildContext(path, "", 8192)
+	msgs, maxTokens := buildContext(path, "", 8192, nil)
 	var got []string
 	for _, m := range msgs {
 		got = append(got, m.Role)
