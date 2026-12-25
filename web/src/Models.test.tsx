@@ -59,3 +59,18 @@ test('modelin bu bilgisayara uygunluğu ve pil uyarısı görünür', async () =
   expect(screen.getByText(/Bilgisayar pilde/)).toBeTruthy()
   expect(screen.getByText(/50,0 GB boş/)).toBeTruthy()
 })
+
+test('bellekteki model görünür, ekran kartı boşaltılır', async () => {
+  server.resources.loaded = [{ name: 'qwen2.5:7b', size: 4, onGpu: 4 }]
+  render(<App />)
+  await waitFor(async () => expect((await row('qwen2.5:7b')).textContent).toContain('Bellekte, tamamı ekran kartında'))
+  await userEvent.click(screen.getByRole('button', { name: 'Ekran kartını boşalt' }))
+  expect(server.calls).toContain('POST /api/v1/system/release-gpu')
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Ekran kartını boşalt' })).toBeNull())
+})
+
+test('model önceden belleğe alınır', async () => {
+  render(<App />)
+  await userEvent.click(within(await row('qwen2.5:7b')).getByRole('button', { name: 'Belleğe al' }))
+  await waitFor(async () => expect((await row('qwen2.5:7b')).textContent).toContain('Bellekte'))
+})

@@ -117,6 +117,7 @@ export function useConversation(id: string | null, connected: boolean) {
         text = next
         frame ||= requestAnimationFrame(flush)
       },
+      onQueued: (queued) => patch({ queued }),
       onDone: (status, errorCode) => {
         cancelAnimationFrame(frame)
         patch(text ? { content: text, status, errorCode } : { status, errorCode })

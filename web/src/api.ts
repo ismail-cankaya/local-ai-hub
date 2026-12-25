@@ -18,6 +18,7 @@ export interface Message {
   runId?: string
   model?: string
   createdAt: number
+  queued?: boolean
 }
 
 export interface Model {
@@ -39,6 +40,7 @@ export interface Resources {
   disk: { path: string; free: number; total: number }
   limits: { gpu: number; any: number }
   onBattery: boolean
+  loaded: { name: string; size: number; onGpu: number }[]
 }
 
 export type Fit = 'gpu' | 'shared' | 'tooBig'
@@ -85,6 +87,8 @@ export const api = {
   regenerate: (id: string, messageId: string, model: string) =>
     request<{ runId: string }>(`/chats/${id}/messages/${messageId}/regenerate`, { model }),
   resources: () => request<Resources>('/system/resources'),
+  releaseGpu: () => request('/system/release-gpu', {}),
+  loadModel: (model: string) => request('/models/load', { model }),
   downloads: () => request<{ downloads: Download[] }>('/downloads').then((r) => r.downloads),
   download: (name: string) => request<{ downloads: Download[] }>('/models', { name }).then((r) => r.downloads),
   cancelDownload: (name: string) => request<{ downloads: Download[] }>('/downloads/cancel', { name }).then((r) => r.downloads),
@@ -94,6 +98,7 @@ export const api = {
 
 export interface StreamHandlers {
   onText: (text: string) => void
+  onQueued: (queued: boolean) => void
   onDone: (status: Status, errorCode?: string) => void
   onLost: () => void
 }
@@ -104,7 +109,11 @@ export function followRun(runId: string, h: StreamHandlers): () => void {
   let text = ''
   const on = <T,>(name: string, fn: (data: T) => void) =>
     es.addEventListener(name, (e) => fn(JSON.parse((e as MessageEvent<string>).data) as T))
-  on<{ content: string }>('snapshot', (d) => h.onText((text = d.content)))
+  on<{ content: string; queued?: boolean }>('snapshot', (d) => {
+    h.onQueued(d.queued ?? false)
+    h.onText((text = d.content))
+  })
+  on<{ queued: boolean }>('state', (d) => h.onQueued(d.queued))
   on<{ text: string }>('delta', (d) => h.onText((text += d.text)))
   on<{ status: Status; errorCode?: string }>('done', (d) => {
     es.close()

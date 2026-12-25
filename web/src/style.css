@@ -113,6 +113,7 @@ main.page h3 { margin: 0; font-size: 1rem; font-weight: 600; overflow-wrap: anyw
 .hardware dt { color: var(--muted); }
 .hardware dd { margin: 0; font-variant-numeric: tabular-nums; }
 .caution { margin: 0 0 1.5rem; padding: 0.65rem 1rem; border-radius: 8px; background: var(--code); }
+.release { margin-bottom: 1.5rem; padding: 0.45rem 1rem; border: 1.5px solid var(--turquoise); border-radius: 8px; background: none; color: var(--turquoise); font-weight: 600; }
 .fit { margin: 0; font-size: 0.9rem; color: var(--muted); }
 .fit.gpu { color: var(--turquoise); }
 .fit.tooBig { color: var(--coral); }

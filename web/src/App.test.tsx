@@ -109,3 +109,14 @@ test('olmayan sohbet açıkça söylenir', async () => {
   render(<App />)
   expect(await screen.findByText('Bu sohbet bulunamadı.')).toBeTruthy()
 })
+
+test('sırada bekleyen cevap söylenir', async () => {
+  server.addChat('x', [message('u', 'user', 'soru'), { ...message('a', 'assistant', '', 'running'), runId: 'r' }])
+  history.replaceState(null, '', '/chats/x')
+  render(<App />)
+  const es = await stream()
+  act(() => es.emit('snapshot', { content: '', queued: true }))
+  expect(await screen.findByText(/Sırada/)).toBeTruthy()
+  act(() => es.emit('state', { queued: false }))
+  expect(await screen.findByText('Cevap hazırlanıyor')).toBeTruthy()
+})

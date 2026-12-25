@@ -60,6 +60,43 @@ func (c *Client) Delete(ctx context.Context, name string) error {
 	return resp.Body.Close()
 }
 
+func (c *Client) Loaded(ctx context.Context) ([]engine.LoadedModel, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	var out struct {
+		Models []struct {
+			Name     string
+			Size     int64
+			SizeVRAM int64 `json:"size_vram"`
+		}
+	}
+	if err := c.getJSON(ctx, "/api/ps", &out); err != nil {
+		return nil, err
+	}
+	loaded := []engine.LoadedModel{}
+	for _, m := range out.Models {
+		loaded = append(loaded, engine.LoadedModel{Name: m.Name, Size: m.Size, OnGPU: m.SizeVRAM})
+	}
+	return loaded, nil
+}
+
+// Load modeli sohbetle aynı bağlam boyutunda belleğe alır; boyut farklı olsa motor yeniden yüklerdi.
+func (c *Client) Load(ctx context.Context, name string, contextTokens int) error {
+	return c.generate(ctx, map[string]any{"model": name, "stream": false, "options": map[string]int{"num_ctx": contextTokens}})
+}
+
+func (c *Client) Unload(ctx context.Context, name string) error {
+	return c.generate(ctx, map[string]any{"model": name, "stream": false, "keep_alive": 0})
+}
+
+func (c *Client) generate(ctx context.Context, in map[string]any) error {
+	resp, err := c.send(ctx, http.MethodPost, "/api/generate", in)
+	if err != nil {
+		return err
+	}
+	return resp.Body.Close()
+}
+
 // send JSON gövdeli istek yapar; 200 dışındaki cevabı hataya çevirir.
 func (c *Client) send(ctx context.Context, method, path string, in any) (*http.Response, error) {
 	body, err := json.Marshal(in)

@@ -13,7 +13,7 @@ interface Props {
 
 export function ModelsPage({ models, model, onModel, onChanged, problem }: Props) {
   const { downloads, setDownloads, active } = useDownloads(onChanged)
-  const { resources } = useResources()
+  const { resources, refresh: refreshResources } = useResources()
   const [name, setName] = useState('')
   const [failure, setFailure] = useState<string | null>(null)
 
@@ -30,6 +30,13 @@ export function ModelsPage({ models, model, onModel, onChanged, problem }: Props
       setDownloads(await api.download(target))
       setName('')
     })
+  const [loading, setLoading] = useState<string | null>(null)
+  const load = async (target: string) => {
+    setLoading(target)
+    await attempt(async () => { await api.loadModel(target) })
+    await refreshResources()
+    setLoading(null)
+  }
   const warning = problem ?? failure
 
   return (
@@ -38,6 +45,11 @@ export function ModelsPage({ models, model, onModel, onChanged, problem }: Props
         <h1>{t('models.title')}</h1>
         {warning && <p className="warning" role="alert">{errorText(warning)}</p>}
         {resources && <Hardware resources={resources} />}
+        {resources && resources.loaded.length > 0 && (
+          <button type="button" className="release" onClick={() => attempt(async () => { await api.releaseGpu(); await refreshResources() })}>
+            {t('models.release')}
+          </button>
+        )}
         {models && models.length > 0 && (
           <>
             <p className="lead">{t('models.usage', { size: formatSize(models.reduce((n, m) => n + m.sizeBytes, 0)) })}</p>
@@ -47,6 +59,9 @@ export function ModelsPage({ models, model, onModel, onChanged, problem }: Props
                   key={m.name}
                   model={m}
                   limits={resources?.limits}
+                  loaded={resources?.loaded.find((l) => l.name === m.name)}
+                  loading={loading === m.name}
+                  onLoad={loading ? undefined : () => void load(m.name)}
                   isDefault={m.name === model}
                   onDefault={() => onModel(m.name)}
                   onDelete={() => attempt(async () => { await api.deleteModel(m.name); onChanged() })}
@@ -100,7 +115,7 @@ function FitNote({ size, limits }: { size: number; limits?: Resources['limits'] 
   return <p className={`fit ${fit}`}>{t(`fit.${fit}`)}</p>
 }
 
-function ModelRow({ model: m, limits, isDefault, onDefault, onDelete }: { model: Model; limits?: Resources['limits']; isDefault: boolean; onDefault: () => void; onDelete: () => void }) {
+function ModelRow({ model: m, limits, loaded, loading, onLoad, isDefault, onDefault, onDelete }: { model: Model; limits?: Resources['limits']; loaded?: Resources['loaded'][number]; loading: boolean; onLoad?: () => void; isDefault: boolean; onDefault: () => void; onDelete: () => void }) {
   const [asking, setAsking] = useState(false)
   return (
     <li>
@@ -108,7 +123,11 @@ function ModelRow({ model: m, limits, isDefault, onDefault, onDelete }: { model:
         <h3>{m.name}</h3>
         <span>{formatSize(m.sizeBytes)}</span>
       </div>
-      <FitNote size={m.sizeBytes} limits={limits} />
+      {loaded ? (
+        <p className="fit">{loaded.onGpu >= loaded.size ? t('models.loadedGpu') : t('models.loadedShared', { percent: String(Math.round((100 * loaded.onGpu) / loaded.size)) })}</p>
+      ) : (
+        <FitNote size={m.sizeBytes} limits={limits} />
+      )}
       {asking ? (
         <div className="confirm">
           <p>{t('models.confirm')}</p>
@@ -118,6 +137,7 @@ function ModelRow({ model: m, limits, isDefault, onDefault, onDelete }: { model:
       ) : (
         <div className="actions">
           {isDefault ? <strong>{t('models.default')}</strong> : <button type="button" className="quiet" onClick={onDefault}>{t('models.makeDefault')}</button>}
+          {loading ? <span role="status">{t('models.loading')}</span> : !loaded && onLoad && <button type="button" className="quiet" onClick={onLoad}>{t('models.load')}</button>}
           <button type="button" className="quiet" onClick={() => setAsking(true)}>{t('models.delete')}</button>
         </div>
       )}
