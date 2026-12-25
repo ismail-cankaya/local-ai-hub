@@ -23,7 +23,10 @@ type FilePart struct {
 }
 
 // Attachments mesaja eklenen görsel ve dosyaların kimlikleridir.
-type Attachments struct{ Images, Files []string }
+type Attachments struct {
+	Images, Files []string
+	Web           bool // cevaptan önce internette aranır
+}
 
 const fileColumns = `f.id, f.name, f.size, (SELECT count(*) FROM file_parts WHERE file_id = f.id), f.created_at`
 

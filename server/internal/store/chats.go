@@ -56,6 +56,9 @@ type Message struct {
 	Images   []Image  `json:"images,omitempty"`
 	Files    []File   `json:"files,omitempty"`
 	Sources  []Source `json:"sources,omitempty"`
+	// Web soruda aramanın istendiğini, SearchQuery cevap için dışarı çıkan metni söyler.
+	Web         bool   `json:"web,omitempty"`
+	SearchQuery string `json:"searchQuery,omitempty"`
 }
 
 type Turn struct {
@@ -164,7 +167,7 @@ func (s *Store) PathTo(ctx context.Context, userID, chatID, leafID string) ([]Me
 			SELECT m.id, m.parent_id, depth + 1 FROM messages m JOIN path ON m.id = path.parent_id
 		)
 		SELECT m.id, coalesce(m.parent_id, ''), m.role, m.content, coalesce(r.status, 'complete'),
-		       coalesce(r.error_code, ''), coalesce(r.id, ''), coalesce(r.model, ''), m.created_at,
+		       coalesce(r.error_code, ''), coalesce(r.id, ''), coalesce(r.model, ''), m.created_at, m.web, m.search_query,
 		       (SELECT group_concat(id, ',' ORDER BY created_at, rowid) FROM messages WHERE chat_id = m.chat_id AND parent_id IS m.parent_id),
 		       (SELECT coalesce(group_concat(i.id || ':' || i.width || ':' || i.height, ' ' ORDER BY mi.position), '')
 		        FROM message_images mi JOIN images i ON i.id = mi.image_id WHERE mi.message_id = m.id), `+filesOf+`, `+sourcesOf+`
@@ -178,7 +181,7 @@ func (s *Store) PathTo(ctx context.Context, userID, chatID, leafID string) ([]Me
 	for rows.Next() {
 		var m Message
 		var siblings, images, files, sources string
-		if err := rows.Scan(&m.ID, &m.ParentID, &m.Role, &m.Content, &m.Status, &m.ErrorCode, &m.RunID, &m.Model, &m.CreatedAt, &siblings, &images, &files, &sources); err != nil {
+		if err := rows.Scan(&m.ID, &m.ParentID, &m.Role, &m.Content, &m.Status, &m.ErrorCode, &m.RunID, &m.Model, &m.CreatedAt, &m.Web, &m.SearchQuery, &siblings, &images, &files, &sources); err != nil {
 			return nil, err
 		}
 		if m.Images, err = parseImages(images); err != nil {
@@ -210,7 +213,7 @@ func (s *Store) StartTurnWith(ctx context.Context, userID, chatID, content, mode
 		if err != nil {
 			return "", err
 		}
-		user := Message{ID: rand.Text(), ParentID: c.activeLeafID, Role: "user", Content: content, Status: StatusComplete, CreatedAt: now()}
+		user := Message{ID: rand.Text(), ParentID: c.activeLeafID, Role: "user", Content: content, Status: StatusComplete, CreatedAt: now(), Web: with.Web}
 		if err := insertMessage(ctx, tx, userID, chatID, user); err != nil {
 			return "", err
 		}
@@ -286,8 +289,8 @@ func startRun(ctx context.Context, tx *sql.Tx, userID, chatID, parentID, model s
 }
 
 func insertMessage(ctx context.Context, tx *sql.Tx, userID, chatID string, m Message) error {
-	_, err := tx.ExecContext(ctx, `INSERT INTO messages (id, user_id, chat_id, parent_id, role, content, created_at) VALUES (?, ?, ?, nullif(?, ''), ?, ?, ?)`,
-		m.ID, userID, chatID, m.ParentID, m.Role, m.Content, m.CreatedAt)
+	_, err := tx.ExecContext(ctx, `INSERT INTO messages (id, user_id, chat_id, parent_id, role, content, created_at, web) VALUES (?, ?, ?, nullif(?, ''), ?, ?, ?, ?)`,
+		m.ID, userID, chatID, m.ParentID, m.Role, m.Content, m.CreatedAt, m.Web)
 	return err
 }
 

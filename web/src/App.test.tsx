@@ -129,7 +129,11 @@ test('başka cihazda eklenen mesaj ve sohbet kendiliğinden görünür', async (
   await screen.findByText('cevap')
   server.messages.x!.push(message('u2', 'user', 'telefondan soru'), { ...message('a2', 'assistant', '', 'running'), runId: 'r2' })
   server.addChat('y', [message('u3', 'user', 'yeni sohbet')])
-  const events = FakeEventSource.all.find((e) => e.url.endsWith('/events'))!
+  const events = await waitFor(() => {
+    const es = FakeEventSource.all.find((e) => e.url.endsWith('/events'))
+    expect(es).toBeTruthy()
+    return es!
+  })
   act(() => events.emit('change', { seq: 1, kind: 'chat', id: 'x' }))
   expect(await screen.findByRole('heading', { name: 'telefondan soru' })).toBeTruthy()
   expect(await screen.findByRole('link', { name: 'yeni sohbet' })).toBeTruthy()

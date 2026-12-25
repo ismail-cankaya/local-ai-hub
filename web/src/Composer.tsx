@@ -22,8 +22,9 @@ interface Props {
   model: string
   onModel: (name: string) => void
   canSend: boolean
+  canSearch: boolean
   running: boolean
-  onSend: (text: string, images: string[], files: string[]) => Promise<boolean>
+  onSend: (text: string, images: string[], files: string[], web: boolean) => Promise<boolean>
   onAttach: (file: File) => Promise<Added | null>
   onStop: () => void
 }
@@ -31,11 +32,12 @@ interface Props {
 const MAX_IMAGES = 4
 const MAX_FILES = 5
 
-export function Composer({ prompts, assistants, assistant, onAssistant, collections, collection, onCollection, memoryOff, onMemoryOff, projects, project, onProject, models, model, onModel, canSend, running, onSend, onAttach, onStop }: Props) {
+export function Composer({ prompts, assistants, assistant, onAssistant, collections, collection, onCollection, memoryOff, onMemoryOff, projects, project, onProject, models, model, onModel, canSend, canSearch, running, onSend, onAttach, onStop }: Props) {
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [images, setImages] = useState<Image[]>([])
   const [files, setFiles] = useState<FileInfo[]>([])
+  const [web, setWeb] = useState(false)
   const [adding, setAdding] = useState(false)
   const area = useRef<HTMLTextAreaElement>(null)
   const ready = canSend && !running && !sending && !adding && text.trim() !== ''
@@ -52,10 +54,11 @@ export function Composer({ prompts, assistants, assistant, onAssistant, collecti
   const submit = async () => {
     if (!ready) return
     setSending(true)
-    if (await onSend(text.trim(), images.map((i) => i.id), files.map((f) => f.id))) {
+    if (await onSend(text.trim(), images.map((i) => i.id), files.map((f) => f.id), web && canSearch)) {
       setText('')
       setImages([])
       setFiles([])
+      setWeb(false)
     }
     setSending(false)
     area.current?.focus()
@@ -178,6 +181,7 @@ export function Composer({ prompts, assistants, assistant, onAssistant, collecti
             {prompts.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
           </select>
         )}
+        {canSearch && <label className="toggle" title={t('web.askHelp')}><input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} />{t('web.ask')}</label>}
         {memoryOff !== null && <label className="toggle" title={t('memory.offHelp')}><input type="checkbox" checked={memoryOff} onChange={(e) => onMemoryOff(e.target.checked)} />{t('memory.off')}</label>}
         {running ? (
           <button type="button" className="stop" onClick={onStop}>{t('composer.stop')}</button>

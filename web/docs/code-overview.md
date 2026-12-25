@@ -16,6 +16,7 @@ React 19 arayüzü. Derlemesi servisin içine gömülür (`server/internal/webui
 - **Bilgi havuzu:** `Knowledge.tsx`; cevaptaki [1] numaralarını `citations.ts` düğmeye çevirir.
 - **Proje:** `Projects.tsx`, kalıplar `templates.ts`.
 - **Hafıza:** `Memory.tsx`; öneri kartı sohbetin altında çıkar.
+- **Web araması:** ayar `WebSearch.tsx`, mesaj başına işaret `Composer.tsx`; giden sorgu cevabın altında.
 - **Güvenlik:** Model çıktısında ham HTML işlenmez, görsel yerine bağlantı gösterilir.
 - **Hata metni:** Servis yalnızca kod gönderir; `error.<kod>` anahtarı dil dosyasındadır.
 - **Tasarım:** İznik çinisi renkleri. Soru, cevabının başlığıdır; balon yoktur. Yazı tipi pakete dahildir, dışarıdan yüklenmez.

@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session } from '../api'
+import type { Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session, WebSearch } from '../api'
 
 export class FakeEventSource extends EventTarget {
   static all: FakeEventSource[] = []
@@ -40,6 +40,7 @@ export class FakeServer {
   collections: Collection[] = []
   projects: Project[] = []
   memories: Memory[] = []
+  search: WebSearch = { provider: '', hasKey: false, ready: false }
   items: Item[] = []
   assistants: Assistant[] = []
   prompts: Prompt[] = []
@@ -170,6 +171,11 @@ export class FakeServer {
     if (path === '/pairing/claim') {
       this.session = { local: false, paired: true }
       return [200, { ok: true }]
+    }
+    if (path === '/web-search') {
+      const b = body as { provider?: string; key?: string }
+      if (method === 'POST') this.search = { provider: b.provider ?? '', hasKey: Boolean(b.key), ready: b.provider !== '' }
+      return [200, this.search]
     }
     if (path === '/memories' && method === 'POST') this.memories = [{ id: body.id ?? 'm9', text: body.text ?? '', suggested: false, createdAt: 1 }, ...this.memories.filter((m) => m.id !== body.id)]
     if (path.startsWith('/memories/') && method === 'DELETE') this.memories = this.memories.filter((m) => !path.endsWith(m.id))

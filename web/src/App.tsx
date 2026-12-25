@@ -17,6 +17,7 @@ import { ModelsPage } from './Models'
 import { ProjectPage, ProjectsPage } from './Projects'
 import { ChatList } from './Sidebar'
 import { TrashPage } from './Trash'
+import { WebSearchPage } from './WebSearch'
 
 /** Eşleşmemiş cihaz yalnızca eşleşme ekranını görür. */
 export function App() {
@@ -68,10 +69,10 @@ function Hub({ local }: { local: boolean }) {
   const [projectId, setProjectId] = useState('')
   const [memoryOff, setMemoryOff] = useState(false)
   const [collectionId, setCollectionId] = useState('')
-  const { assistants, prompts, collections } = useLibrary(path, problem !== 'network')
+  const { assistants, prompts, collections, canSearch } = useLibrary(path, problem !== 'network')
   const assistant = assistants.find((a) => a.id === assistantId)
 
-  const send = (text: string, extra?: { editOf?: string; images?: string[]; files?: string[] }) =>
+  const send = (text: string, extra?: { editOf?: string; images?: string[]; files?: string[]; web?: boolean }) =>
     attempt(async () => {
       // Asistanın ya da projenin modeli kurulu değilse seçili model kullanılır.
       const project = projects?.find((p) => p.id === projectId)
@@ -99,7 +100,7 @@ function Hub({ local }: { local: boolean }) {
     ['/memory', 'nav.memory'],
     ['/models', 'nav.models'],
     ['/compare', 'nav.compare'],
-    ...(local ? [['/devices', 'nav.devices'], ['/backups', 'nav.backups']] as const : []),
+    ...(local ? [['/web-search', 'nav.search'], ['/devices', 'nav.devices'], ['/backups', 'nav.backups']] as const : []),
     ['/trash', 'nav.trash'],
   ] as const
   const canSend = problem === null && model !== ''
@@ -125,6 +126,8 @@ function Hub({ local }: { local: boolean }) {
         <ModelsPage models={installed} model={model} onModel={choose} onChanged={refreshModels} problem={problem} />
       ) : path === '/compare' ? (
         <ComparePage models={models} problem={problem} />
+      ) : path === '/web-search' ? (
+        <WebSearchPage />
       ) : path === '/devices' ? (
         <DevicesPage />
       ) : path === '/backups' ? (
@@ -183,8 +186,9 @@ function Hub({ local }: { local: boolean }) {
             model={model}
             onModel={choose}
             canSend={canSend}
+            canSearch={canSearch}
             running={runId !== undefined}
-            onSend={(text, images, files) => send(text, { ...(images.length && { images }), ...(files.length && { files }) })}
+            onSend={(text, images, files, web) => send(text, { ...(images.length && { images }), ...(files.length && { files }), ...(web && { web }) })}
             onAttach={async (file) => {
               let added: Added | null = null
               await attempt(async () => {

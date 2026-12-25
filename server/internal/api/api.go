@@ -13,6 +13,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/library"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/websearch"
 )
 
 type Options struct {
@@ -28,6 +29,7 @@ type Options struct {
 	Evals      *evals.Runner
 	Access     *access.Access
 	Knowledge  *knowledge.Index
+	Search     *websearch.Searcher
 	Restart    func() // servisi süreç içinde yeniden açar
 }
 
@@ -103,6 +105,8 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("POST /api/v1/memories", s.saveMemory)
 	mux.HandleFunc("POST /api/v1/memories/settings", s.setMemorySettings)
 	mux.HandleFunc("DELETE /api/v1/memories/{id}", s.deleteMemory)
+	mux.HandleFunc("GET /api/v1/web-search", s.getWebSearch)
+	mux.HandleFunc("POST /api/v1/web-search", localOnly(s.setWebSearch))
 	mux.HandleFunc("GET /api/v1/events", s.events)
 	mux.HandleFunc("GET /api/v1/runs/{id}/stream", s.streamRun)
 	mux.HandleFunc("POST /api/v1/runs/{id}/cancel", s.cancelRun)

@@ -12,6 +12,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/knowledge"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/websearch"
 )
 
 const maxBody = 1 << 20
@@ -67,6 +68,7 @@ func (s *server) sendMessage(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Content, Model, EditOf string
 		Images, Files          []string
+		Web                    bool
 	}
 	if !readJSON(w, r, &in) || !requireModel(w, in.Model) {
 		return
@@ -84,7 +86,7 @@ func (s *server) sendMessage(w http.ResponseWriter, r *http.Request) {
 	if id := r.PathValue("id"); in.EditOf != "" {
 		turn, err = s.Runs.Edit(r.Context(), store.LocalUserID, id, in.EditOf, in.Content, in.Model)
 	} else {
-		turn, err = s.Runs.SendWith(r.Context(), store.LocalUserID, id, in.Content, in.Model, store.Attachments{Images: in.Images, Files: in.Files})
+		turn, err = s.Runs.SendWith(r.Context(), store.LocalUserID, id, in.Content, in.Model, store.Attachments{Images: in.Images, Files: in.Files, Web: in.Web})
 	}
 	if err != nil {
 		fail(w, err)
@@ -153,7 +155,7 @@ func (s *server) streamRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer sub.Close()
-	if event("snapshot", map[string]any{"content": sub.Snapshot, "queued": sub.Queued, "reading": sub.Reading, "sources": sub.Sources}) != nil {
+	if event("snapshot", map[string]any{"content": sub.Snapshot, "queued": sub.Queued, "reading": sub.Reading, "sources": sub.Sources, "searchQuery": sub.Query}) != nil {
 		return
 	}
 	beat := time.NewTicker(15 * time.Second)
@@ -175,7 +177,7 @@ func (s *server) streamRun(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if ev.Text == "" {
-				if event("state", map[string]any{"queued": ev.Queued, "reading": ev.Reading, "sources": ev.Sources}) != nil {
+				if event("state", map[string]any{"queued": ev.Queued, "reading": ev.Reading, "sources": ev.Sources, "searchQuery": ev.Query}) != nil {
 					return
 				}
 				continue
@@ -231,6 +233,10 @@ func fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, "folder_missing")
 	case errors.Is(err, knowledge.ErrFolderTooBroad):
 		writeError(w, http.StatusBadRequest, "folder_too_broad")
+	case errors.Is(err, websearch.ErrOff):
+		writeError(w, http.StatusBadRequest, "web_search_off")
+	case errors.Is(err, websearch.ErrAddress):
+		writeError(w, http.StatusBadRequest, "web_search_address")
 	case errors.Is(err, runs.ErrClosed):
 		writeError(w, http.StatusServiceUnavailable, "shutting_down")
 	default:
