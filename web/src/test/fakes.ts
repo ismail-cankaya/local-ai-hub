@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { Chat, Message } from '../api'
+import type { Chat, Download, Message } from '../api'
 
 export class FakeEventSource extends EventTarget {
   static all: FakeEventSource[] = []
@@ -22,6 +22,8 @@ export class FakeServer {
   engine = { name: 'ollama', ok: true, version: '0.40.25', errorCode: undefined as string | undefined }
   chats: Chat[] = []
   messages: Record<string, Message[]> = {}
+  models = [{ name: 'qwen3-vl:8b-instruct', sizeBytes: 6 * 2 ** 30 }, { name: 'qwen2.5:7b', sizeBytes: 4 * 2 ** 30 }]
+  downloads: Download[] = []
   calls: string[] = []
   nextError: { status: number; code: string } | null = null
   private n = 0
@@ -41,17 +43,31 @@ export class FakeServer {
     this.messages[id] = messages
   }
 
-  private handle(method: string, path: string, body: { content?: string; model?: string }): [number, unknown] {
+  private handle(method: string, path: string, body: { content?: string; model?: string; name?: string }): [number, unknown] {
     if (path === '/health') return [200, { status: 'ok', version: 't', engine: this.engine }]
-    if (path === '/models') {
+    if (path === '/downloads') return [200, { downloads: this.downloads }]
+    if (path === '/models' && method === 'GET') {
       return this.engine.ok
-        ? [200, { models: [{ name: 'qwen3-vl:8b-instruct', sizeBytes: 6e9 }, { name: 'qwen2.5:7b', sizeBytes: 4e9 }] }]
+        ? [200, { models: this.models }]
         : [503, { error: { code: this.engine.errorCode } }]
     }
     if (method === 'POST' && this.nextError) {
       const e = this.nextError
       this.nextError = null
       return [e.status, { error: { code: e.code } }]
+    }
+    if (path === '/models') {
+      this.downloads = [{ name: body.name ?? '', status: 'running', total: 400, completed: 100 }]
+      return [200, { downloads: this.downloads }]
+    }
+    if (path === '/downloads/cancel') {
+      this.downloads = this.downloads.map((d) => ({ ...d, status: 'cancelled' }))
+      return [200, { downloads: this.downloads }]
+    }
+    if (method === 'DELETE') {
+      const name = new URLSearchParams(path.split('?')[1]).get('name')
+      this.models = this.models.filter((m) => m.name !== name)
+      return [200, { ok: true }]
     }
     if (path === '/chats' && method === 'GET') return [200, { chats: this.chats }]
     if (path === '/chats') {

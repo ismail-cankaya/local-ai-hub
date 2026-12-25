@@ -25,6 +25,14 @@ export interface Model {
   sizeBytes: number
 }
 
+export interface Download {
+  name: string
+  status: 'running' | 'complete' | 'cancelled' | 'failed'
+  errorCode?: string
+  total: number
+  completed: number
+}
+
 export interface Health {
   version: string
   engine: { name: string; ok: boolean; version: string; errorCode?: string }
@@ -38,11 +46,11 @@ export class ApiError extends Error {
 
 export const codeOf = (e: unknown) => (e instanceof ApiError ? e.code : 'unknown')
 
-async function request<T>(path: string, body?: unknown): Promise<T> {
+async function request<T>(path: string, body?: unknown, method = 'POST'): Promise<T> {
   let res: Response
   try {
     res = await fetch(`/api/v1${path}`, body === undefined ? undefined : {
-      method: 'POST',
+      method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     })
@@ -63,6 +71,10 @@ export const api = {
   send: (id: string, content: string, model: string) => request<{ runId: string }>(`/chats/${id}/messages`, { content, model }),
   regenerate: (id: string, messageId: string, model: string) =>
     request<{ runId: string }>(`/chats/${id}/messages/${messageId}/regenerate`, { model }),
+  downloads: () => request<{ downloads: Download[] }>('/downloads').then((r) => r.downloads),
+  download: (name: string) => request<{ downloads: Download[] }>('/models', { name }).then((r) => r.downloads),
+  cancelDownload: (name: string) => request<{ downloads: Download[] }>('/downloads/cancel', { name }).then((r) => r.downloads),
+  deleteModel: (name: string) => request(`/models?name=${encodeURIComponent(name)}`, {}, 'DELETE'),
   cancel: (runId: string) => request(`/runs/${runId}/cancel`, {}),
 }
 

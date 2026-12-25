@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { api, ApiError, codeOf, followRun, type Chat, type Health, type Message, type Model } from './api'
+import { api, ApiError, codeOf, followRun, type Chat, type Download, type Health, type Message, type Model } from './api'
 
 const NAVIGATED = 'hub:navigate'
 
@@ -8,8 +8,8 @@ export function navigate(path: string) {
   dispatchEvent(new Event(NAVIGATED))
 }
 
-export function useChatId(): string | null {
-  const path = useSyncExternalStore(
+export function usePath(): string {
+  return useSyncExternalStore(
     (notify) => {
       addEventListener('popstate', notify)
       addEventListener(NAVIGATED, notify)
@@ -20,7 +20,6 @@ export function useChatId(): string | null {
     },
     () => location.pathname,
   )
-  return /^\/chats\/([^/]+)$/.exec(path)?.[1] ?? null
 }
 
 /** Servis ve motor durumunu izler; kapalıyken daha sık bakar. */
@@ -58,20 +57,16 @@ const MODEL_KEY = 'hub.model'
 export function useModels(ready: boolean) {
   const [models, setModels] = useState<Model[] | null>(null)
   const [chosen, setChosen] = useState(() => localStorage.getItem(MODEL_KEY) ?? '')
+  const refresh = useCallback(() => api.models().then(setModels, () => undefined), [])
   useEffect(() => {
-    if (!ready) return
-    let stopped = false
-    api.models().then((m) => !stopped && setModels(m), () => undefined)
-    return () => {
-      stopped = true
-    }
-  }, [ready])
+    if (ready) void refresh()
+  }, [ready, refresh])
   const model = models?.some((m) => m.name === chosen) ? chosen : (models?.[0]?.name ?? '')
   const choose = useCallback((name: string) => {
     localStorage.setItem(MODEL_KEY, name)
     setChosen(name)
   }, [])
-  return { models, model, choose }
+  return { models, model, choose, refresh }
 }
 
 export function useChats() {
@@ -138,4 +133,23 @@ export function useConversation(id: string | null, connected: boolean) {
   }, [runId, reload])
 
   return { messages, error: state.id === id ? state.error : null, runId, reload }
+}
+
+/** İndirmeleri izler; süren indirme varken saniyede bir bakar. */
+export function useDownloads(onComplete: () => void) {
+  const [downloads, setDownloads] = useState<Download[]>([])
+  const active = downloads.some((d) => d.status === 'running')
+  const wasActive = useRef(false)
+  useEffect(() => {
+    if (wasActive.current && !active) onComplete()
+    wasActive.current = active
+  }, [active, onComplete])
+  useEffect(() => {
+    const load = () => void api.downloads().then(setDownloads, () => undefined)
+    load()
+    if (!active) return
+    const timer = setInterval(load, 1000)
+    return () => clearInterval(timer)
+  }, [active])
+  return { downloads, setDownloads, active }
 }

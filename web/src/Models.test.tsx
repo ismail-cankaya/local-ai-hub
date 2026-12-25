@@ -1,0 +1,51 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, expect, test } from 'vitest'
+import { App } from './App'
+import { FakeServer } from './test/fakes'
+
+let server: FakeServer
+beforeEach(() => {
+  server = new FakeServer().install()
+  history.replaceState(null, '', '/models')
+})
+const row = async (name: string) => (await screen.findByRole('heading', { name })).closest('li')!
+
+test('kurulu modeller boyutuyla listelenir ve varsayılan seçilir', async () => {
+  render(<App />)
+  const li = await row('qwen2.5:7b')
+  expect(li.textContent).toContain('4,0 GB')
+  await userEvent.click(within(li).getByRole('button', { name: 'Varsayılan yap' }))
+  expect(within(li).getByText('Varsayılan')).toBeTruthy()
+  expect(localStorage.getItem('hub.model')).toBe('qwen2.5:7b')
+})
+
+test('silme önce sorar, onaydan sonra siler', async () => {
+  render(<App />)
+  const li = await row('qwen2.5:7b')
+  await userEvent.click(within(li).getByRole('button', { name: 'Sil' }))
+  expect(server.calls.some((c) => c.startsWith('DELETE'))).toBe(false)
+  await userEvent.click(within(li).getByRole('button', { name: 'Modeli sil' }))
+  expect(server.calls).toContain('DELETE /api/v1/models?name=qwen2.5%3A7b')
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'qwen2.5:7b' })).toBeNull())
+})
+
+test('indirme ilerler, iptal edilir ve sürdürülebilir', async () => {
+  render(<App />)
+  await userEvent.type(await screen.findByRole('textbox', { name: 'Model adı' }), 'bge-m3')
+  await userEvent.click(screen.getByRole('button', { name: 'İndir' }))
+  const bar = await screen.findByRole('progressbar')
+  expect(bar.getAttribute('value')).toBe('0.25')
+  await userEvent.click(screen.getByRole('button', { name: 'İndirmeyi durdur' }))
+  expect(await screen.findByText(/İndirme durdu/)).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: 'Sürdür' }))
+  expect(await screen.findByRole('progressbar')).toBeTruthy()
+})
+
+test('geçersiz ad açıklanır', async () => {
+  render(<App />)
+  server.nextError = { status: 400, code: 'bad_model_name' }
+  await userEvent.type(await screen.findByRole('textbox', { name: 'Model adı' }), 'hf.co/a')
+  await userEvent.click(screen.getByRole('button', { name: 'İndir' }))
+  expect((await screen.findByRole('alert')).textContent).toContain('Ollama kitaplığındaki')
+})
