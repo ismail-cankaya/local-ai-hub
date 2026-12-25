@@ -13,6 +13,7 @@ import '../strings.dart';
 import 'chat_list.dart';
 import 'composer.dart';
 import 'conversation.dart';
+import 'talk.dart';
 
 /// Açık sohbet; null: yeni sohbet.
 final openChatProvider = NotifierProvider<OpenChat, String?>(OpenChat.new);
@@ -70,6 +71,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       unawaited(_arrived());
     });
     ref.listenManual(openChatProvider, (_, _) => unawaited(ref.read(speakerProvider.notifier).stop())); // başka sohbete geçince susar
+    ref.listenManual(talkErrorProvider, (_, e) => mounted ? unawaited(attempt(context, () async => throw ApiException(e.$2))) : null);
     ref.listenManual(outboxProvider, (_, _) {}); // sıra, sohbete girilmese de gönderilir
     ref.listenManual(backgroundProvider, (_, _) {}); // denetim uygulama açılınca kurulur
   }
@@ -85,7 +87,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final chatId = ref.watch(openChatProvider);
     final online = ref.watch(liveProvider);
-    final library = ref.watch(libraryProvider);
+    final library = ref.watch(libraryProvider), talk = ref.watch(talkProvider);
     final Chat? chat = library.chats.where((c) => c.id == chatId).firstOrNull;
     final theme = Theme.of(context);
     return PopScope(
@@ -136,7 +138,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
               ),
               if (chatId != null && !(chat?.memoryOff ?? true)) SuggestionCard(library.memories.where((m) => m.suggested).firstOrNull),
-              Composer(key: ValueKey('composer-$chatId'), chatId: chatId),
+              if (talk != null) TalkBar(talk) else Composer(key: ValueKey('composer-$chatId'), chatId: chatId),
             ],
           ),
         ),

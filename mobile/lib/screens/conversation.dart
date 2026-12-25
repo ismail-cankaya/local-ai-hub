@@ -221,7 +221,7 @@ class MessageView extends ConsumerWidget {
                       ? null
                       : () async {
                           final text = await askText(context, t('chat.edit'), m.content, lines: 3);
-                          if (text != null && context.mounted) await act(() => sendQuestion(ref, chatId, text, editOf: m.id));
+                          if (text != null && context.mounted) await act(() => sendQuestion(ref.read, chatId, text, editOf: m.id));
                         },
                 ),
                 ...branches,

@@ -12,6 +12,7 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
 import android.net.Uri
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -43,21 +44,56 @@ class Wav {
     }
 }
 
+@SuppressLint("MissingPermission")
+private fun openMicrophone(source: Int): AudioRecord {
+    val size = maxOf(AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), RATE)
+    val record = AudioRecord(source, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, size)
+    if (record.state == AudioRecord.STATE_INITIALIZED) return record
+    record.release()
+    throw IOException("mikrofon açılamadı")
+}
+
+/** Sesli sohbette mikrofonu sürekli okur, 100 ms'lik parçalar verir. Telefonun kendi sesi yankı olarak ayıklanır. */
+class Listener(private val onSound: (ByteArray) -> Unit) {
+    private val record = openMicrophone(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
+    private val echo = if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(record.audioSessionId)?.apply { enabled = true } else null
+    @Volatile private var open = true
+    private val reader: Thread
+
+    init {
+        record.startRecording()
+        reader = thread {
+            while (open) {
+                val buffer = ByteArray(RATE / 5)
+                var at = 0
+                while (open && at < buffer.size) {
+                    val n = record.read(buffer, at, buffer.size - at)
+                    if (n <= 0) return@thread
+                    at += n
+                }
+                if (open) onSound(buffer)
+            }
+        }
+    }
+
+    fun close() {
+        open = false
+        runCatching { record.stop() }
+        reader.join(2000)
+        echo?.release()
+        record.release()
+    }
+}
+
 /** Mikrofon kaydı. İzin denetimi çağırandadır. */
 class Recorder {
     private var source: AudioRecord? = null
     private var reader: Thread? = null
     private var wav = Wav()
 
-    @SuppressLint("MissingPermission")
     fun start() {
         pause()
-        val size = maxOf(AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), RATE)
-        val record = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, size)
-        if (record.state != AudioRecord.STATE_INITIALIZED) {
-            record.release()
-            throw IOException("mikrofon açılamadı")
-        }
+        val record = openMicrophone(MediaRecorder.AudioSource.VOICE_RECOGNITION)
         val into = Wav()
         wav = into
         source = record
@@ -178,8 +214,12 @@ class Player(context: Context) {
 
     @Volatile private var turn = 0
 
+    /** true iken ses olduğu yerde bekler. */
+    @Volatile var held = false
+
     fun stop() {
         turn++
+        held = false
     }
 
     fun play(wav: ByteArray): Boolean {
@@ -193,13 +233,23 @@ class Player(context: Context) {
         manager.requestAudioFocus(focus)
         try {
             track.play()
-            var at = 44
-            while (at < wav.size && mine == turn) at += track.write(wav, at, minOf(rate / 5 / 2 * 2, wav.size - at)).also { if (it < 0) throw IOException("ses yazılamadı") }
-            track.stop() // tampondaki son parça çalınır
+            val step = rate / 10 * 2
             val frames = (wav.size - 44) / 2
-            val limit = System.nanoTime() + 2_000_000_000
-            while (mine == turn && track.playbackHeadPosition < frames && System.nanoTime() < limit) Thread.sleep(20)
-            if (mine != turn) track.flush()
+            // Sondaki sessizlik tamponu doldurur: kısa ses de çalmaya başlar, son parça da duraklatılabilir.
+            val sound = wav.copyOf(wav.size / 2 * 2 + size)
+            var at = 44
+            while (mine == turn && track.playbackHeadPosition < frames) {
+                if (held) {
+                    track.pause()
+                    while (held && mine == turn) Thread.sleep(20)
+                    if (mine == turn) track.play()
+                    continue
+                }
+                val n = track.write(sound, at, minOf(step, sound.size - at), AudioTrack.WRITE_NON_BLOCKING)
+                if (n < 0) throw IOException("ses yazılamadı")
+                at += n
+                if (n == 0) Thread.sleep(20)
+            }
             return mine == turn
         } finally {
             track.release()

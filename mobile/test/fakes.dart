@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -67,6 +69,30 @@ class FakeDevice extends Device {
   Future<void> silence() async {
     if (playing?.isCompleted ?? true) return;
     playing!.complete(false);
+  }
+
+  void Function(Uint8List)? sound;
+  final holds = <bool>[];
+  @override
+  Future<bool> listen(void Function(Uint8List) onSound, {required void Function() onStop}) async {
+    sound = onSound;
+    return microphone;
+  }
+
+  @override
+  Future<void> deafen() async => sound = null;
+  @override
+  Future<void> hold(bool on) async => holds.add(on);
+
+  /// Mikrofona [ms] boyunca [level] yüksekliğinde ses verir.
+  void hear(double level, int ms) {
+    for (var i = 0; i < ms ~/ 100; i++) {
+      final pcm = Int16List(1600);
+      for (var j = 0; j < pcm.length; j++) {
+        pcm[j] = (level * 32767 * sin(j / 3)).round();
+      }
+      sound?.call(pcm.buffer.asUint8List());
+    }
   }
 
   bool microphone = true;

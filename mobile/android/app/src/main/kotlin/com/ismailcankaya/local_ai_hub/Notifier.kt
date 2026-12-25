@@ -97,6 +97,14 @@ class Notifier(private val context: Context) {
             .setVisibility(Notification.VISIBILITY_PRIVATE).build(),
     )
 
+    fun talking(): Notification {
+        val stop = PendingIntent.getService(context, 1, Intent(context, TalkService::class.java).setAction(TalkService.STOP), PendingIntent.FLAG_IMMUTABLE)
+        return Notification.Builder(context, WORKING).setSmallIcon(R.drawable.ic_notification).setColor(COLOR)
+            .setContentTitle(context.getString(R.string.talking)).setOngoing(true)
+            .setContentIntent(PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
+            .addAction(Notification.Action.Builder(null as Icon?, context.getString(R.string.talk_stop), stop).build()).build()
+    }
+
     fun working(): Notification = Notification.Builder(context, WORKING).setSmallIcon(R.drawable.ic_notification).setColor(COLOR)
         .setContentTitle(context.getString(R.string.working)).setOngoing(true)
         .setContentIntent(PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)).build()

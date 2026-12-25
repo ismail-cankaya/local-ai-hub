@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -171,7 +172,21 @@ func infer(ctx context.Context, base string, wav []byte) (string, error) {
 	if err != nil || resp.StatusCode != http.StatusOK || json.Unmarshal(raw, &out) != nil || out.Text == nil {
 		return "", fmt.Errorf("%w: %s", ErrFailed, resp.Status)
 	}
-	return strings.Join(strings.Fields(*out.Text), " "), nil
+	return clean(*out.Text), nil
+}
+
+var (
+	// Modelin ses yokken yazdığı işaretler ve eğitim altyazılarından kalan cümleler.
+	marks    = regexp.MustCompile(`\[[^\]]*\]|\([^)]*\)|[♪♫]+|\*[^*]*\*`)
+	invented = regexp.MustCompile(`(?i)^(alt ?yazı([ :.].*)?|[iİ]zlediğiniz için teşekkür.*|abone ol.*|bir sonraki videoda görüşmek üzere\.?)$`)
+)
+
+func clean(text string) string {
+	text = strings.Join(strings.Fields(marks.ReplaceAllString(text, " ")), " ")
+	if invented.MatchString(text) || strings.Trim(text, " .,!?…-") == "" {
+		return ""
+	}
+	return text
 }
 
 // duration WAV dosyasını denetler ve süresini saniye olarak döner.

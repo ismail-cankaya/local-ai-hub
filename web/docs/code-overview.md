@@ -22,6 +22,8 @@ React 19 arayüzü. Derlemesi servisin içine gömülür (`server/internal/webui
 
 - **speaker.ts, Voice.tsx:** cevabı sırayla çalma; ses ve hız ayarı.
 
+- **endpointer.ts, talk.ts, TalkBar.tsx:** konuşma algılama, sesli sohbet döngüsü ve çubuğu; `public/capture.js` mikrofonun ham sesini verir.
+
 - **Güvenlik:** Model çıktısında ham HTML işlenmez, görsel yerine bağlantı gösterilir.
 - **Hata metni:** Servis yalnızca kod gönderir; `error.<kod>` anahtarı dil dosyasındadır.
 - **Tasarım:** İznik çinisi renkleri. Soru, cevabının başlığıdır; balon yoktur. Yazı tipi pakete dahildir, dışarıdan yüklenmez.

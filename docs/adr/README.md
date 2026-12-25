@@ -27,5 +27,6 @@
 | [0023](0023-offline.md) | Çevrimdışı okuma ve sıra |
 | [0024](0024-helper-programs.md) | Yardımcı programlar ve sesle yazma |
 | [0025](0025-text-to-speech.md) | Sesli okuma |
+| [0026](0026-voice-conversation.md) | Sesli sohbet |
 
 Kullanıcı 2026-12-25'te teknik seçimlerin sorulmadan yapılmasını istedi. Araç izinleri ve remote-control'den kod alma kararları ilgili sürüm başlarken yazılır.

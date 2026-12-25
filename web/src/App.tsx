@@ -18,7 +18,8 @@ import type { OpenArtifact } from './Markdown'
 import { MemoryPage, Suggestion } from './Memory'
 import { ModelsPage } from './Models'
 import { ProjectPage, ProjectsPage } from './Projects'
-import { speakAnswer, stopSpeaking } from './speaker'
+import { TalkBar, useTalk } from './TalkBar'
+import { speakAnswer } from './speaker'
 import { SpeechPage } from './Speech'
 import { ChatList } from './Sidebar'
 import { TrashPage } from './Trash'
@@ -52,7 +53,6 @@ function Hub({ local }: { local: boolean }) {
     if (id === null || id === chatId) void reload()
   })
   useEffect(() => setFailure(null), [path])
-  useEffect(() => stopSpeaking, [chatId]) // başka sohbete geçince susar
 
   const chat = chats.find((c) => c.id === chatId)
   const title = chat?.title
@@ -78,18 +78,34 @@ function Hub({ local }: { local: boolean }) {
   const { assistants, prompts, collections, canSearch, canDictate, canSpeak } = useLibrary(path, problem !== 'network')
   const assistant = assistants.find((a) => a.id === assistantId)
 
-  const send = (text: string, extra?: { editOf?: string; images?: string[]; files?: string[]; web?: boolean }) =>
+  const ask = async (chat: string | null, text: string, extra?: { editOf?: string; images?: string[]; files?: string[]; web?: boolean; spoken?: boolean }) => {
+    // Asistanın ya da projenin modeli kurulu değilse seçili model kullanılır.
+    const project = projects?.find((p) => p.id === projectId)
+    const installedModel = (name?: string) => (models?.some((m) => m.name === name) ? name : undefined)
+    const own = (chat === null && (installedModel(assistant?.model) ?? installedModel(project?.model))) || model
+    const id = chat ?? (await api.createChat(own, { ...(assistant && { assistantId: assistant.id }), ...(collectionId && { collectionId }), ...(project && { projectId: project.id }), ...(memoryOff && { memoryOff }) })).id
+    const { runId } = await api.send(id, text, own, extra)
+    return { id, runId }
+  }
+
+  const send = (text: string, extra?: Parameters<typeof ask>[2]) =>
     attempt(async () => {
-      // Asistanın ya da projenin modeli kurulu değilse seçili model kullanılır.
-      const project = projects?.find((p) => p.id === projectId)
-      const installedModel = (name?: string) => (models?.some((m) => m.name === name) ? name : undefined)
-      const own = (chatId === null && (installedModel(assistant?.model) ?? installedModel(project?.model))) || model
-      const id = chatId ?? (await api.createChat(own, { ...(assistant && { assistantId: assistant.id }), ...(collectionId && { collectionId }), ...(project && { projectId: project.id }), ...(memoryOff && { memoryOff }) })).id
-      await api.send(id, text, own, extra)
+      const { id } = await ask(chatId, text, extra)
       if (id === chatId) await reload()
       else navigate(`/chats/${id}`)
       void refresh()
     })
+
+  const { talk, startTalk, stopTalk } = useTalk({
+    chatId,
+    ask: (id, text) => ask(id, text, { spoken: true }),
+    onAsked: async (id) => {
+      if (id === chatId) await reload()
+      else navigate(`/chats/${id}`)
+      void refresh()
+    },
+    onError: setFailure,
+  })
 
   const [artifacts, setArtifacts] = useState<Artifact[]>([])
   const [artifactId, setArtifactId] = useState<string | null>(null)
@@ -203,7 +219,8 @@ function Hub({ local }: { local: boolean }) {
         )}
         {messages && !runId && !chat?.memoryOff && <Suggestion memories={memories} onMemories={setMemories} attempt={attempt} />}
         {warning && <p className="warning" role="alert">{errorText(warning)}</p>}
-        {(chatId === null || messages) && (
+        {talk && <TalkBar state={talk} onStop={stopTalk} />}
+        {!talk && (chatId === null || messages) && (
           <Composer
             prompts={prompts}
             assistants={chatId === null ? assistants : []}
@@ -226,6 +243,7 @@ function Hub({ local }: { local: boolean }) {
             canDictate={canDictate}
             onDictate={async (wav) => { let text = ''; await attempt(async () => { text = await api.transcribe(await wav) }); return text }}
             attempt={attempt}
+            onTalk={canDictate && canSpeak && canSend && !runId ? () => void attempt(startTalk) : undefined}
             running={runId !== undefined}
             onSend={(text, images, files, web) => send(text, { ...(images.length && { images }), ...(files.length && { files }), ...(web && { web }) })}
             onAttach={async (file) => {

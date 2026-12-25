@@ -89,7 +89,7 @@ func (m *Manager) SendWith(ctx context.Context, userID, chatID, content, model s
 	}
 	return m.ask(ctx, userID, chatID, content, model, len(with.Images) > 0, func(content, model string) (store.Turn, error) {
 		turn, err := m.store.StartTurnWith(ctx, userID, chatID, content, model, with)
-		turn.Notify = with.Notify
+		turn.Notify, turn.Spoken = with.Notify, with.Spoken
 		return turn, err
 	})
 }
@@ -229,6 +229,9 @@ func (m *Manager) run(ctx context.Context, userID, chatID string, turn store.Tur
 	}
 }
 
+// spokenStyle sesli sohbette cevabın dinlenebilir olmasını ister.
+const spokenStyle = "Kullanıcı seninle sesli konuşuyor ve cevabın yüksek sesle okunacak. Kısa ve konuşur gibi cevap ver. Liste, tablo, başlık, kod ve biçim işareti kullanma."
+
 func (m *Manager) generate(ctx context.Context, userID, chatID string, turn store.Turn) (engine.Result, error) {
 	release, err := m.acquire(ctx, turn.RunID)
 	if err != nil {
@@ -242,6 +245,9 @@ func (m *Manager) generate(ctx context.Context, userID, chatID string, turn stor
 	instructions, err := m.store.Instructions(ctx, userID, chatID)
 	if err != nil {
 		return engine.Result{}, err
+	}
+	if turn.Spoken {
+		instructions = strings.TrimSpace(instructions + "\n" + spokenStyle)
 	}
 	stopFlush := m.flushLoop(turn.RunID)
 	defer stopFlush()

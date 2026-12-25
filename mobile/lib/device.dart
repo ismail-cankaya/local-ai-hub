@@ -36,6 +36,23 @@ class Device {
   Future<bool> play(Uint8List wav) async => await _channel.invokeMethod<bool>('play', wav) ?? false;
   Future<void> silence() => _channel.invokeMethod('silence');
 
+  /// Çalan sesi olduğu yerde bekletir ya da sürdürür.
+  Future<void> hold(bool on) => _channel.invokeMethod('hold', {'on': on});
+
+  /// Mikrofonu sürekli dinler; ekran kapansa da sürer. [onStop] bildirimdeki düğmedir. Açılamadıysa false döner.
+  Future<bool> listen(void Function(Uint8List pcm) onSound, {required void Function() onStop}) async {
+    _onSound = onSound;
+    _onHangup = onStop;
+    _bind();
+    return await _channel.invokeMethod<bool>('listen') ?? false;
+  }
+
+  Future<void> deafen() {
+    _onSound = null;
+    _onHangup = null;
+    return _channel.invokeMethod('deafen');
+  }
+
   /// Süren cevabı arka planda beklemeye başlar; gerekirse bildirim izni ister.
   Future<void> watch() => _channel.invokeMethod('watch');
 
@@ -47,7 +64,23 @@ class Device {
 
   /// Bildirimden gelen, henüz işlenmemiş istek; bir kez okunur.
   Future<Map<Object?, Object?>?> incoming() => _channel.invokeMapMethod('incoming');
-  void onIncoming(void Function()? handler) => _channel.setMethodCallHandler(handler == null ? null : (_) async => handler());
+  void onIncoming(void Function()? handler) {
+    _onIncoming = handler;
+    _bind();
+  }
+
+  static void Function()? _onIncoming, _onHangup;
+  static void Function(Uint8List)? _onSound;
+  void _bind() => _channel.setMethodCallHandler((call) async {
+    switch (call.method) {
+      case 'incoming':
+        _onIncoming?.call();
+      case 'sound':
+        _onSound?.call(call.arguments as Uint8List);
+      case 'hangup':
+        _onHangup?.call();
+    }
+  });
 
   Future<void> openUrl(String url) => _channel.invokeMethod('open', {'url': url});
 
