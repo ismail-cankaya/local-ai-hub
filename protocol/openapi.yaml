@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: local-ai-hub API
-  version: 2.0.1
+  version: 2.1.2
   description: |
     Yalnızca 127.0.0.1 üzerinde sunulur. Gövdeli istekler application/json olmalıdır.
     Uzak cihaz eşleşmeden yalnızca /session ve /pairing/claim uçlarına ulaşır, ötekiler 401 döner.
@@ -190,6 +190,25 @@ paths:
       summary: Dosyanın okunan bölümleri
       parameters: [{ $ref: '#/components/parameters/Id' }]
       responses: { '200': { description: "file ve parts: [{label, text}]" } }
+  /collections:
+    get: { summary: Bilgi havuzları, responses: { '200': { description: collections } } }
+    post:
+      summary: Havuz ekler; gövde {name, folder}. folder yalnızca bilgisayarın kendisinden verilebilir
+      responses: { '200': { description: collection }, '400': { description: "folder_missing, folder_too_broad" }, '403': { description: local_only } }
+  /collections/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: Havuzdaki dosyalar, responses: { '200': { description: items } } }
+    patch: { summary: "Adını değiştirir; gövde {name}", responses: { '200': { description: ok } } }
+    delete: { summary: Havuzu ve dizini siler; klasöre dokunmaz, responses: { '200': { description: ok } } }
+  /collections/{id}/files:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post: { summary: "Dosya ekler; gövde {name, data}", responses: { '200': { description: item } } }
+  /collections/{id}/items/{item}:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { name: item, in: path, required: true, schema: { type: string } }]
+    delete: { summary: Yüklenen dosyayı havuzdan çıkarır, responses: { '200': { description: ok } } }
+  /collections/{id}/search:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { name: q, in: query, required: true, schema: { type: string } }]
+    get: { summary: Soruyla ilgili bölümler, responses: { '200': { description: "hits: [{fileId, name, label, text}]" } } }
   /evals:
     get:
       summary: Son deneme ve modellerin son sınama puanları

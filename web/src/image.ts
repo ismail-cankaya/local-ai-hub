@@ -1,3 +1,5 @@
+export const MAX_FILE_BYTES = 25 * 2 ** 20
+
 export async function toBase64(file: Blob): Promise<string> {
   const url = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader()

@@ -18,7 +18,8 @@ type Model struct {
 	SizeBytes    int64  `json:"sizeBytes"`
 	Parameters   string `json:"parameters"`
 	Quantization string `json:"quantization"`
-	Vision       bool   `json:"vision"` // görsel okuyabilir
+	Vision       bool   `json:"vision"`    // görsel okuyabilir
+	Embedding    bool   `json:"embedding"` // yalnızca arama vektörü üretir, sohbet edemez
 }
 
 type Message struct {
@@ -48,6 +49,11 @@ type Engine interface {
 	Models(ctx context.Context) ([]Model, error)
 	// Chat her metin parçası için onText'i çağırır; üretim bitince döner.
 	Chat(ctx context.Context, req ChatRequest, onText func(string)) (Result, error)
+}
+
+// Embedder metinlerin arama vektörünü çıkarabilen motorların ek arayüzüdür.
+type Embedder interface {
+	Embed(ctx context.Context, model string, texts []string) ([][]float32, error)
 }
 
 // PullProgress tek bir model katmanının indirme durumudur.

@@ -93,7 +93,7 @@ func TestTextEncodingsAndLines(t *testing.T) {
 		t.Fatalf("UTF-16: %q", p[0].Text)
 	}
 	p := read(t, "main.go", []byte(strings.Repeat("satır\n", 130)))
-	if len(p) != 3 || p[2].Label != "satır 121-130" {
+	if len(p) != 7 || p[6].Label != "satır 121-130" {
 		t.Fatalf("%+v", p)
 	}
 }

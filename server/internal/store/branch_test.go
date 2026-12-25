@@ -71,7 +71,7 @@ func TestAssistantInstructionsFollowTheChat(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := must(s.SaveAssistant(ctx, LocalUserID, Assistant{Name: "PHP öğretmeni", Instructions: "PHP anlat.", Model: "m"}))
-	c := must(s.CreateChatWith(ctx, LocalUserID, "m", a.ID))
+	c := must(s.CreateChatWith(ctx, LocalUserID, NewChat{Model: "m", AssistantID: a.ID}))
 	if got := must(s.Instructions(ctx, LocalUserID, c.ID)); got != "Kısa yaz.\n\nPHP anlat." {
 		t.Fatalf("%q", got)
 	}
@@ -80,7 +80,7 @@ func TestAssistantInstructionsFollowTheChat(t *testing.T) {
 	if got := must(s.Instructions(ctx, LocalUserID, c.ID)); got != "Kısa yaz.\n\nPHP 8 anlat." {
 		t.Fatalf("değişiklik eski sohbete işlemedi: %q", got)
 	}
-	if _, err := s.CreateChatWith(ctx, LocalUserID, "m", "yok"); !errors.Is(err, ErrNotFound) {
+	if _, err := s.CreateChatWith(ctx, LocalUserID, NewChat{Model: "m", AssistantID: "yok"}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("%v", err)
 	}
 	if _, err := s.SaveAssistant(ctx, "baska", a); !errors.Is(err, ErrNotFound) {

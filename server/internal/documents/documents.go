@@ -28,7 +28,7 @@ const (
 
 	maxUnzipped = 100 << 20
 	maxText     = 2_000_000 // karakter
-	linesPer    = 60
+	linesPer    = 20
 	rowsPer     = 40
 )
 
@@ -69,14 +69,34 @@ func tidy(parts []Part) ([]Part, error) {
 		if total += utf8.RuneCountInString(p.Text); total > maxText {
 			return nil, ErrTooBig
 		}
-		for _, text := range split(p.Text, MaxPart) {
-			out = append(out, Part{p.Label, text})
-		}
+		out = append(out, p)
 	}
 	if len(out) == 0 {
 		return nil, ErrNoText
 	}
-	return out, nil
+	return Split(out, MaxPart), nil
+}
+
+// Split uzun bölümleri aynı adla, en çok limit karaktere böler.
+func Split(parts []Part, limit int) (out []Part) {
+	for _, p := range parts {
+		for _, text := range split(p.Text, limit) {
+			out = append(out, Part{p.Label, text})
+		}
+	}
+	return out
+}
+
+// Code hatanın arayüzdeki kodudur; bilinmeyen hatada boştur.
+func Code(err error) string {
+	for code, want := range map[string]error{
+		"file_unsupported": ErrUnsupported, "file_broken": ErrBroken, "file_locked": ErrLocked, "file_no_text": ErrNoText, "file_too_big": ErrTooBig,
+	} {
+		if errors.Is(err, want) {
+			return code
+		}
+	}
+	return ""
 }
 
 // split metni en çok limit karakterlik parçalara, olabildiğince satır ya da boşlukta böler.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -33,6 +34,7 @@ type Chat struct {
 	FolderID     string   `json:"folderId,omitempty"`
 	Tags         []string `json:"tags"`
 	AssistantID  string   `json:"assistantId,omitempty"`
+	CollectionID string   `json:"collectionId,omitempty"`
 	DeletedAt    int64    `json:"deletedAt,omitempty"`
 	activeLeafID string
 }
@@ -51,6 +53,7 @@ type Message struct {
 	Siblings []string `json:"siblings,omitempty"`
 	Images   []Image  `json:"images,omitempty"`
 	Files    []File   `json:"files,omitempty"`
+	Sources  []Source `json:"sources,omitempty"`
 }
 
 type Turn struct {
@@ -71,23 +74,28 @@ type RunResult struct {
 func now() int64 { return time.Now().UnixMilli() }
 
 func (s *Store) CreateChat(ctx context.Context, userID, model string) (Chat, error) {
-	return s.CreateChatWith(ctx, userID, model, "")
+	return s.CreateChatWith(ctx, userID, NewChat{Model: model})
 }
 
-func (s *Store) CreateChatWith(ctx context.Context, userID, model, assistantID string) (Chat, error) {
+// NewChat açılacak sohbetin seçimleridir; boş kimlik seçim yok demektir.
+type NewChat struct{ Model, AssistantID, CollectionID string }
+
+func (s *Store) CreateChatWith(ctx context.Context, userID string, n NewChat) (Chat, error) {
 	t := now()
-	c := Chat{ID: rand.Text(), Model: model, CreatedAt: t, UpdatedAt: t, Tags: []string{}, AssistantID: assistantID}
-	return c, oneRow(s.db.ExecContext(ctx, `INSERT INTO chats (id, user_id, title, model, created_at, updated_at, assistant_id)
-		SELECT ?1, ?2, '', ?3, ?4, ?4, nullif(?5, '') WHERE ?5 = '' OR EXISTS (SELECT 1 FROM assistants WHERE id = ?5 AND user_id = ?2)`,
-		c.ID, userID, model, t, assistantID))
+	c := Chat{ID: rand.Text(), Model: n.Model, CreatedAt: t, UpdatedAt: t, Tags: []string{}, AssistantID: n.AssistantID, CollectionID: n.CollectionID}
+	return c, oneRow(s.db.ExecContext(ctx, `INSERT INTO chats (id, user_id, title, model, created_at, updated_at, assistant_id, collection_id)
+		SELECT ?1, ?2, '', ?3, ?4, ?4, nullif(?5, ''), nullif(?6, '')
+		WHERE (?5 = '' OR EXISTS (SELECT 1 FROM assistants WHERE id = ?5 AND user_id = ?2))
+		AND (?6 = '' OR EXISTS (SELECT 1 FROM collections WHERE id = ?6 AND user_id = ?2))`,
+		c.ID, userID, n.Model, t, n.AssistantID, n.CollectionID))
 }
 
 const chatColumns = `c.id, c.title, c.model, c.created_at, c.updated_at, coalesce(c.active_leaf_id, ''), c.pinned, coalesce(c.folder_id, ''),
-	coalesce(c.deleted_at, 0), coalesce(c.assistant_id, ''), (SELECT coalesce(group_concat(tag, ','), '') FROM chat_tags WHERE chat_id = c.id)`
+	coalesce(c.deleted_at, 0), coalesce(c.assistant_id, ''), coalesce(c.collection_id, ''), (SELECT coalesce(group_concat(tag, ','), '') FROM chat_tags WHERE chat_id = c.id)`
 
 func scanChat(row interface{ Scan(...any) error }, extra ...any) (c Chat, err error) {
 	var tags string
-	err = row.Scan(append([]any{&c.ID, &c.Title, &c.Model, &c.CreatedAt, &c.UpdatedAt, &c.activeLeafID, &c.Pinned, &c.FolderID, &c.DeletedAt, &c.AssistantID, &tags}, extra...)...)
+	err = row.Scan(append([]any{&c.ID, &c.Title, &c.Model, &c.CreatedAt, &c.UpdatedAt, &c.activeLeafID, &c.Pinned, &c.FolderID, &c.DeletedAt, &c.AssistantID, &c.CollectionID, &tags}, extra...)...)
 	c.Tags = strings.FieldsFunc(tags, func(r rune) bool { return r == ',' })
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound
@@ -153,7 +161,7 @@ func (s *Store) PathTo(ctx context.Context, userID, chatID, leafID string) ([]Me
 		       coalesce(r.error_code, ''), coalesce(r.id, ''), coalesce(r.model, ''), m.created_at,
 		       (SELECT group_concat(id, ',' ORDER BY created_at, rowid) FROM messages WHERE chat_id = m.chat_id AND parent_id IS m.parent_id),
 		       (SELECT coalesce(group_concat(i.id || ':' || i.width || ':' || i.height, ' ' ORDER BY mi.position), '')
-		        FROM message_images mi JOIN images i ON i.id = mi.image_id WHERE mi.message_id = m.id), `+filesOf+`
+		        FROM message_images mi JOIN images i ON i.id = mi.image_id WHERE mi.message_id = m.id), `+filesOf+`, `+sourcesOf+`
 		FROM path JOIN messages m ON m.id = path.id LEFT JOIN runs r ON r.message_id = m.id
 		ORDER BY depth DESC`, leafID, chatID, userID)
 	if err != nil {
@@ -163,8 +171,8 @@ func (s *Store) PathTo(ctx context.Context, userID, chatID, leafID string) ([]Me
 	out := []Message{}
 	for rows.Next() {
 		var m Message
-		var siblings, images, files string
-		if err := rows.Scan(&m.ID, &m.ParentID, &m.Role, &m.Content, &m.Status, &m.ErrorCode, &m.RunID, &m.Model, &m.CreatedAt, &siblings, &images, &files); err != nil {
+		var siblings, images, files, sources string
+		if err := rows.Scan(&m.ID, &m.ParentID, &m.Role, &m.Content, &m.Status, &m.ErrorCode, &m.RunID, &m.Model, &m.CreatedAt, &siblings, &images, &files, &sources); err != nil {
 			return nil, err
 		}
 		if m.Images, err = parseImages(images); err != nil {
@@ -172,6 +180,11 @@ func (s *Store) PathTo(ctx context.Context, userID, chatID, leafID string) ([]Me
 		}
 		if m.Files, err = parseFiles(files); err != nil {
 			return nil, err
+		}
+		if sources != "[]" {
+			if err := json.Unmarshal([]byte(sources), &m.Sources); err != nil {
+				return nil, err
+			}
 		}
 		m.Siblings = strings.Split(siblings, ",")
 		out = append(out, m)

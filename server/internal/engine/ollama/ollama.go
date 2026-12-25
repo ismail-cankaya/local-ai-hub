@@ -81,7 +81,8 @@ func (c *Client) Models(ctx context.Context) ([]engine.Model, error) {
 		}
 		models = append(models, engine.Model{Name: m.Name, SizeBytes: m.Size,
 			Parameters: m.Details.ParameterSize, Quantization: m.Details.QuantizationLevel,
-			Vision: slices.Contains(m.Capabilities, "vision")})
+			Vision:    slices.Contains(m.Capabilities, "vision"),
+			Embedding: slices.Contains(m.Capabilities, "embedding") && !slices.Contains(m.Capabilities, "completion")})
 	}
 	return models, nil
 }
@@ -146,6 +147,16 @@ func (c *Client) Chat(ctx context.Context, req engine.ChatRequest, onText func(s
 			return res, fmt.Errorf("Ollama akışı yarıda kesildi: %w", readErr)
 		}
 	}
+}
+
+func (c *Client) Embed(ctx context.Context, model string, texts []string) ([][]float32, error) {
+	resp, err := c.send(ctx, http.MethodPost, "/api/embed", map[string]any{"model": model, "input": texts})
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	var out struct{ Embeddings [][]float32 }
+	return out.Embeddings, json.NewDecoder(resp.Body).Decode(&out)
 }
 
 func (c *Client) getJSON(ctx context.Context, path string, out any) error {

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"unicode"
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
@@ -54,9 +53,10 @@ func total(pieces []piece) (n int) {
 	return n
 }
 
-// withFiles son soruyu, sohbetteki dosyalardan gerekenlerle birlikte döner. note cevabın başına yazılır.
-func (m *Manager) withFiles(ctx context.Context, userID, runID, model string, path []store.Message, instructions string) (question, note string, err error) {
-	question = path[len(path)-1].Content
+// withFiles son soruyu, sohbetteki dosyalardan gerekenlerle birlikte döner; en çok budget parça yer kaplar.
+// note cevabın başına yazılır.
+func (m *Manager) withFiles(ctx context.Context, userID, runID, model string, path []store.Message, budget int) (block, note string, err error) {
+	question := path[len(path)-1].Content
 	var pieces []piece
 	seen := map[string]bool{}
 	for _, msg := range path {
@@ -75,17 +75,16 @@ func (m *Manager) withFiles(ctx context.Context, userID, runID, model string, pa
 		}
 	}
 	if len(pieces) == 0 {
-		return question, "", nil
+		return "", "", nil
 	}
-	last := path[len(path)-1]
-	budget := m.opts.ContextTokens - replyReserve - estimateTokens(systemText(instructions)) - messageTokens(last) - estimateTokens(fileRules) - 64
+	budget -= estimateTokens(fileRules) + 64
 	body := render(pieces)
 	if total(pieces) > budget {
 		if body, note, err = m.readLong(ctx, runID, model, question, pieces, budget); err != nil {
 			return "", "", err
 		}
 	}
-	return fileRules + "\n" + body + "\nSoru: " + question, note, nil
+	return fileRules + "\n" + body, note, nil
 }
 
 // readLong bağlama sığmayan bölümleri sırayla modele okutur ve soruyla ilgili notları toplar.
@@ -142,7 +141,7 @@ func group(pieces []piece, room int) (out [][]piece) {
 
 // choose sorunun kelimelerini en çok içeren bölümleri belge sırasıyla döner.
 func choose(pieces []piece, question string, room int) []piece {
-	words := keywords(question)
+	words := store.Keywords(question)
 	type scored struct{ at, score int }
 	all := make([]scored, len(pieces))
 	for i, p := range pieces {
@@ -166,23 +165,6 @@ func choose(pieces []piece, question string, room int) []piece {
 	out := make([]piece, len(at))
 	for i, n := range at {
 		out[i] = pieces[n]
-	}
-	return out
-}
-
-// keywords soru kelimelerinin köklerine yakın başlangıçlarını verir; Türkçe ekler sonda değişir.
-func keywords(question string) (out []string) {
-	for _, w := range strings.FieldsFunc(store.Fold(question), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) }) {
-		r := []rune(w)
-		if len(r) < 3 {
-			continue
-		}
-		if len(r) > 5 {
-			r = r[:5]
-		}
-		if !slices.Contains(out, string(r)) {
-			out = append(out, string(r))
-		}
 	}
 	return out
 }

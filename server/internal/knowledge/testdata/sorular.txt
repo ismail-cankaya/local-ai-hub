@@ -1,0 +1,30 @@
+Işığın kırılması hangi yasayla hesaplanır?|Snell
+Ses havada ne kadar hızlı yayılır?|343 metre
+Kuvveti nasıl buluruz, ivme ve kütle verilmişse?|ikinci yasas
+Sürtünme temas alanına bağlı mı?|temas alanına
+Hücrede enerjiyi üreten yapı hangisi?|Mitokondri
+Fotosentez nerede gerçekleşiyor?|kloroplast
+Alyuvarların ömrü kaç gün?|120 gün
+Kan şekerini düşüren hormon hangi organdan salgılanır?|Pankreas
+Ankara ne zaman başkent oldu?|13 Ekim
+İstanbul'un fethinde kuşatma kaç gün sürmüştü?|53 gün
+Lozan hangi tarihte imzalandı?|24 Temmuz
+Latin alfabesine hangi yılda geçtik?|1928
+İkili aramanın karmaşıklığı nedir?|O(log n)
+Yığında hangi eleman önce çıkar?|son giren
+Rebase geçmişe ne yapar?|yeni bir tabana
+İndeksin yazmaya etkisi ne?|yazmayı yavaşlatır
+Kombi bakımını hangi ay yaptırıyorum?|eylül
+Kirayı ayın kaçında ödüyorum?|beşinde
+Modemin arayüz adresi nedir?|192.168
+Çamaşır makinesi garantisi ne zaman bitiyor?|2028
+Mercimek çorbası kaç dakika pişiyor?|Yirmi beş
+Pilavlık pirinç ne kadar bekletilmeli?|yarım saat ılık
+Keki kaç derecede pişireyim?|170
+Yoğurdu mayalamak için sütü kaç dereceye soğutmalıyım?|45 derece
+Balon turu ne zaman kalkıyor?|gün doğumunda
+Efes hangi ilçede?|Selçuk
+Müzekartın geçerlilik süresi nedir?|bir yıl geçerli
+Sümela'ya gitmek için hangi ilçeye gidilir?|Maçka
+Günde ne kadar su içmeliyim?|iki litre
+D vitaminini yemekle mi almalıyım?|yağda çözünür

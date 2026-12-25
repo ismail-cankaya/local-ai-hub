@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/documents"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/knowledge"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
 )
@@ -34,11 +36,11 @@ func (s *server) listChats(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) createChat(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Model, AssistantID string }
+	var in store.NewChat
 	if !readJSON(w, r, &in) || !requireModel(w, in.Model) {
 		return
 	}
-	chat, err := s.Store.CreateChatWith(r.Context(), store.LocalUserID, in.Model, in.AssistantID)
+	chat, err := s.Store.CreateChatWith(r.Context(), store.LocalUserID, in)
 	if err != nil {
 		fail(w, err)
 		return
@@ -151,7 +153,7 @@ func (s *server) streamRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer sub.Close()
-	if event("snapshot", map[string]any{"content": sub.Snapshot, "queued": sub.Queued, "reading": sub.Reading}) != nil {
+	if event("snapshot", map[string]any{"content": sub.Snapshot, "queued": sub.Queued, "reading": sub.Reading, "sources": sub.Sources}) != nil {
 		return
 	}
 	beat := time.NewTicker(15 * time.Second)
@@ -173,7 +175,7 @@ func (s *server) streamRun(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if ev.Text == "" {
-				if event("state", map[string]any{"queued": ev.Queued, "reading": ev.Reading}) != nil {
+				if event("state", map[string]any{"queued": ev.Queued, "reading": ev.Reading, "sources": ev.Sources}) != nil {
 					return
 				}
 				continue
@@ -210,7 +212,7 @@ func requireModel(w http.ResponseWriter, model string) bool {
 }
 
 func fail(w http.ResponseWriter, err error) {
-	if code, ok := fileError(err); ok {
+	if code := documents.Code(err); code != "" {
 		writeError(w, http.StatusBadRequest, code)
 		return
 	}
@@ -225,6 +227,10 @@ func fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, "message_too_long")
 	case errors.Is(err, runs.ErrNoVision):
 		writeError(w, http.StatusBadRequest, "no_vision_model")
+	case errors.Is(err, knowledge.ErrFolderMissing):
+		writeError(w, http.StatusBadRequest, "folder_missing")
+	case errors.Is(err, knowledge.ErrFolderTooBroad):
+		writeError(w, http.StatusBadRequest, "folder_too_broad")
 	case errors.Is(err, runs.ErrClosed):
 		writeError(w, http.StatusServiceUnavailable, "shutting_down")
 	default:

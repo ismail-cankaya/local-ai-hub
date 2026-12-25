@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { imageUrl, type Message } from './api'
+import { cited } from './citations'
 import { follow } from './hooks'
 import { errorText, t } from './i18n'
 import { CopyButton, Markdown } from './Markdown'
@@ -82,12 +83,33 @@ function Question({ message: m, onEdit, onBranch }: { message: Message; onEdit?:
   )
 }
 
+/** Cevabın dayandığı bölümler; metinde numarası geçen varsa yalnızca onlar. */
+function Sources({ message: m, open, onToggle }: { message: Message; open: number | null; onToggle: (n: number | null) => void }) {
+  if (!m.sources?.length || m.status === 'running') return null
+  const used = cited(m.content)
+  const shown = m.sources.some((s) => used.has(s.n)) ? m.sources.filter((s) => used.has(s.n)) : m.sources
+  return (
+    <section className="sources" aria-label={t('source.title')}>
+      <ol>
+        {shown.map((s) => (
+          <li key={s.n} value={s.n}>
+            <button type="button" className="quiet" aria-expanded={open === s.n} onClick={() => onToggle(open === s.n ? null : s.n)}>{`${s.name}, ${s.label}`}</button>
+            {open === s.n && <blockquote>{s.text}</blockquote>}
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
 function Answer({ message: m, onRegenerate, onBranch }: { message: Message; onRegenerate?: () => void; onBranch?: (id: string) => void }) {
   const text = note(m)
+  const [source, setSource] = useState<number | null>(null)
   return (
     <article className="answer" aria-busy={m.status === 'running'}>
-      {m.content ? <Markdown text={m.content} /> : m.status === 'running' && (m.reading?.total ? <p className="waiting" role="status">{t('answer.reading', { at: String(m.reading.done + 1), total: String(m.reading.total) })}</p> : m.queued ? <p className="waiting" role="status">{t('answer.queued')}</p> : <Waiting />)}
+      {m.content ? <Markdown text={m.content} sources={m.sources?.length} onSource={setSource} /> : m.status === 'running' && (m.reading?.total ? <p className="waiting" role="status">{t('answer.reading', { at: String(m.reading.done + 1), total: String(m.reading.total) })}</p> : m.queued ? <p className="waiting" role="status">{t('answer.queued')}</p> : <Waiting />)}
       {text && <p className={m.status === 'failed' ? 'note failed' : 'note'}>{text}</p>}
+      <Sources message={m} open={source} onToggle={setSource} />
       {m.status !== 'running' && (
         <footer>
           <Branches message={m} onBranch={onBranch} />
