@@ -49,3 +49,13 @@ test('geçersiz ad açıklanır', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'İndir' }))
   expect((await screen.findByRole('alert')).textContent).toContain('Ollama kitaplığındaki')
 })
+
+test('modelin bu bilgisayara uygunluğu ve pil uyarısı görünür', async () => {
+  server.models.push({ name: 'dev:70b', sizeBytes: 40 * 2 ** 30 })
+  render(<App />)
+  await waitFor(async () => expect((await row('qwen2.5:7b')).textContent).toContain('Ekran kartına sığar'))
+  expect((await row('qwen3-vl:8b-instruct')).textContent).toContain('Bir kısmı işlemcide çalışır')
+  expect((await row('dev:70b')).textContent).toContain('Bu bilgisayara büyük')
+  expect(screen.getByText(/Bilgisayar pilde/)).toBeTruthy()
+  expect(screen.getByText(/50,0 GB boş/)).toBeTruthy()
+})

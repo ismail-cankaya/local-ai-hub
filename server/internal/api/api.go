@@ -33,6 +33,7 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("POST /api/v1/models", s.startDownload)
 	mux.HandleFunc("DELETE /api/v1/models", s.deleteModel)
 	mux.HandleFunc("GET /api/v1/downloads", s.listDownloads)
+	mux.HandleFunc("GET /api/v1/system/resources", s.resources)
 	mux.HandleFunc("POST /api/v1/downloads/cancel", s.cancelDownload)
 	mux.HandleFunc("GET /api/v1/chats", s.listChats)
 	mux.HandleFunc("POST /api/v1/chats", s.createChat)

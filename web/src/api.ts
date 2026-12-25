@@ -33,6 +33,19 @@ export interface Download {
   completed: number
 }
 
+export interface Resources {
+  gpus: { name: string; total: number; used: number; powerLimit?: number }[]
+  memory: { total: number; free: number }
+  disk: { path: string; free: number; total: number }
+  limits: { gpu: number; any: number }
+  onBattery: boolean
+}
+
+export type Fit = 'gpu' | 'shared' | 'tooBig'
+
+export const fitOf = (size: number, limits: Resources['limits']): Fit =>
+  size <= limits.gpu ? 'gpu' : size <= limits.any ? 'shared' : 'tooBig'
+
 export interface Health {
   version: string
   engine: { name: string; ok: boolean; version: string; errorCode?: string }
@@ -71,6 +84,7 @@ export const api = {
   send: (id: string, content: string, model: string) => request<{ runId: string }>(`/chats/${id}/messages`, { content, model }),
   regenerate: (id: string, messageId: string, model: string) =>
     request<{ runId: string }>(`/chats/${id}/messages/${messageId}/regenerate`, { model }),
+  resources: () => request<Resources>('/system/resources'),
   downloads: () => request<{ downloads: Download[] }>('/downloads').then((r) => r.downloads),
   download: (name: string) => request<{ downloads: Download[] }>('/models', { name }).then((r) => r.downloads),
   cancelDownload: (name: string) => request<{ downloads: Download[] }>('/downloads/cancel', { name }).then((r) => r.downloads),

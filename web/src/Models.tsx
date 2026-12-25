@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { api, codeOf, type Download, type Model } from './api'
-import { useDownloads } from './hooks'
+import { api, codeOf, fitOf, type Download, type Model, type Resources } from './api'
+import { useDownloads, useResources } from './hooks'
 import { errorText, formatSize, t } from './i18n'
 
 interface Props {
@@ -13,6 +13,7 @@ interface Props {
 
 export function ModelsPage({ models, model, onModel, onChanged, problem }: Props) {
   const { downloads, setDownloads, active } = useDownloads(onChanged)
+  const { resources } = useResources()
   const [name, setName] = useState('')
   const [failure, setFailure] = useState<string | null>(null)
 
@@ -36,6 +37,7 @@ export function ModelsPage({ models, model, onModel, onChanged, problem }: Props
       <div className="column">
         <h1>{t('models.title')}</h1>
         {warning && <p className="warning" role="alert">{errorText(warning)}</p>}
+        {resources && <Hardware resources={resources} />}
         {models && models.length > 0 && (
           <>
             <p className="lead">{t('models.usage', { size: formatSize(models.reduce((n, m) => n + m.sizeBytes, 0)) })}</p>
@@ -44,6 +46,7 @@ export function ModelsPage({ models, model, onModel, onChanged, problem }: Props
                 <ModelRow
                   key={m.name}
                   model={m}
+                  limits={resources?.limits}
                   isDefault={m.name === model}
                   onDefault={() => onModel(m.name)}
                   onDelete={() => attempt(async () => { await api.deleteModel(m.name); onChanged() })}
@@ -63,6 +66,7 @@ export function ModelsPage({ models, model, onModel, onChanged, problem }: Props
             <DownloadRow
               key={d.name}
               download={d}
+              limits={resources?.limits}
               onStop={() => attempt(async () => setDownloads(await api.cancelDownload(d.name)))}
               onResume={() => download(d.name)}
             />
@@ -73,7 +77,30 @@ export function ModelsPage({ models, model, onModel, onChanged, problem }: Props
   )
 }
 
-function ModelRow({ model: m, isDefault, onDefault, onDelete }: { model: Model; isDefault: boolean; onDefault: () => void; onDelete: () => void }) {
+function Hardware({ resources: r }: { resources: Resources }) {
+  const free = (part: { free: number; total: number }) => t('hardware.free', { free: formatSize(part.free), total: formatSize(part.total) })
+  return (
+    <>
+      <dl className="hardware">
+        <div>
+          <dt>{r.gpus[0]?.name ?? t('hardware.gpu')}</dt>
+          <dd>{r.gpus[0] ? free({ free: r.gpus[0].total - r.gpus[0].used, total: r.gpus[0].total }) : t('hardware.none')}</dd>
+        </div>
+        <div><dt>{t('hardware.memory')}</dt><dd>{free(r.memory)}</dd></div>
+        <div><dt>{t('hardware.disk')}</dt><dd>{free(r.disk)}</dd></div>
+      </dl>
+      {r.onBattery && <p className="caution">{t('hardware.battery')}</p>}
+    </>
+  )
+}
+
+function FitNote({ size, limits }: { size: number; limits?: Resources['limits'] }) {
+  if (!limits || !size) return null
+  const fit = fitOf(size, limits)
+  return <p className={`fit ${fit}`}>{t(`fit.${fit}`)}</p>
+}
+
+function ModelRow({ model: m, limits, isDefault, onDefault, onDelete }: { model: Model; limits?: Resources['limits']; isDefault: boolean; onDefault: () => void; onDelete: () => void }) {
   const [asking, setAsking] = useState(false)
   return (
     <li>
@@ -81,6 +108,7 @@ function ModelRow({ model: m, isDefault, onDefault, onDelete }: { model: Model; 
         <h3>{m.name}</h3>
         <span>{formatSize(m.sizeBytes)}</span>
       </div>
+      <FitNote size={m.sizeBytes} limits={limits} />
       {asking ? (
         <div className="confirm">
           <p>{t('models.confirm')}</p>
@@ -97,7 +125,7 @@ function ModelRow({ model: m, isDefault, onDefault, onDelete }: { model: Model; 
   )
 }
 
-function DownloadRow({ download: d, onStop, onResume }: { download: Download; onStop: () => void; onResume: () => void }) {
+function DownloadRow({ download: d, limits, onStop, onResume }: { download: Download; limits?: Resources['limits']; onStop: () => void; onResume: () => void }) {
   const running = d.status === 'running'
   const text = running
     ? d.total ? t('download.progress', { done: formatSize(d.completed), total: formatSize(d.total) }) : t('download.preparing')
@@ -108,6 +136,7 @@ function DownloadRow({ download: d, onStop, onResume }: { download: Download; on
         <h3>{d.name}</h3>
         <span>{text}</span>
       </div>
+      <FitNote size={d.total} limits={limits} />
       {running && <progress aria-label={d.name} value={d.total ? d.completed / d.total : undefined} />}
       {running && <button type="button" className="quiet" onClick={onStop}>{t('download.stop')}</button>}
       {(d.status === 'cancelled' || d.status === 'failed') && <button type="button" className="quiet" onClick={onResume}>{t('download.resume')}</button>}
