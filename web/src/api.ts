@@ -125,6 +125,31 @@ export interface Job {
   review?: { checked: number; weak: string[] }
   steps: { n: number; title: string; status: 'pending' | 'running' | 'done' }[]
   createdAt: number
+  /** Geç başladıysa asıl zamanı. */
+  dueAt?: number
+}
+
+export interface NewSchedule {
+  kind: 'once' | 'weekly' | 'folder'
+  goal: string
+  model: string
+  minutes: number
+  calls: number
+  allowWeb: boolean
+  /** weekly: günün dakikası ve günler (bit 0 pazar). */
+  minute?: number
+  weekdays?: number
+  /** once: çalışacağı an. */
+  nextAt?: number
+  folder?: string
+}
+
+export interface Schedule extends NewSchedule {
+  id: string
+  enabled: boolean
+  /** Son denemede olan: busy, folder_missing ya da hata kodu. */
+  note?: string
+  lastChatId?: string
 }
 
 export interface ToolInfo {
@@ -554,8 +579,12 @@ export const api = {
   claimJob: (id: string) => request<{ job: PythonJob }>(`/sandbox/jobs/${id}/claim`, {}).then((r) => r.job),
   finishJob: (id: string, outcome: PythonOutcome) => request(`/sandbox/jobs/${id}/result`, outcome),
   jobs: () => request<{ jobs: Job[] }>('/jobs').then((r) => r.jobs),
-  createJob: (job: { goal: string; model: string; askPlan: boolean; minutes: number; calls: number }) => request<{ job: Job }>('/jobs', job).then((r) => r.job),
+  createJob: (job: { goal: string; model: string; askPlan: boolean; allowWeb: boolean; minutes: number; calls: number }) => request<{ job: Job }>('/jobs', job).then((r) => r.job),
   decideJob: (id: string, action: JobAction, steps?: string[]) => request(`/jobs/${id}`, { action, ...(steps && { steps }) }),
+  schedules: () => request<{ schedules: Schedule[] }>('/schedules').then((r) => r.schedules),
+  addSchedule: (s: NewSchedule) => request('/schedules', s),
+  enableSchedule: (id: string, enabled: boolean) => request(`/schedules/${id}`, { enabled }, 'PATCH'),
+  deleteSchedule: (id: string) => request(`/schedules/${id}`, {}, 'DELETE'),
   tools: () => request<Tools>('/tools'),
   setTool: (name: string, enabled: boolean) => request<Tools>('/tools', { name, enabled }),
   connections: () => request<{ connections: Connection[] }>('/connections').then(connectionsOf),

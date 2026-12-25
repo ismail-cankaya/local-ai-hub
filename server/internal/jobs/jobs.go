@@ -53,6 +53,18 @@ type New struct {
 	ProjectID, CollectionID string
 	AskPlan                 bool
 	Minutes, Calls          int
+	AllowWeb                bool // web araması baştan izinli; özel içerik girdiyse yine sorulur
+
+	ScheduleID, FileID string `json:"-"`
+	DueAt              int64  `json:"-"`
+}
+
+// Check görevin metnini ve sınırlarını denetler.
+func Check(goal string, minutes, calls int) error {
+	if strings.TrimSpace(goal) == "" || len([]rune(goal)) > maxGoal || minutes < 1 || minutes > 600 || calls < 1 || calls > 500 {
+		return ErrInput
+	}
+	return nil
 }
 
 type Manager struct {
@@ -90,14 +102,21 @@ func (m *Manager) Create(ctx context.Context, userID string, in New) (store.Job,
 	if in.Kind == "" {
 		in.Kind = Task
 	}
-	if in.Goal == "" || len([]rune(in.Goal)) > maxGoal || in.Kind != Task || in.Minutes < 1 || in.Minutes > 600 || in.Calls < 1 || in.Calls > 500 {
+	if err := Check(in.Goal, in.Minutes, in.Calls); err != nil || in.Kind != Task {
 		return store.Job{}, ErrInput
 	}
 	chat, err := m.store.CreateChatWith(ctx, userID, store.NewChat{Model: in.Model, ProjectID: in.ProjectID, CollectionID: in.CollectionID, Title: in.Goal})
 	if err != nil {
 		return store.Job{}, err
 	}
-	j, err := m.store.AddJob(ctx, store.Job{UserID: userID, ChatID: chat.ID, Kind: in.Kind, Goal: in.Goal, Model: in.Model, AskPlan: in.AskPlan, Status: store.JobPlanning, LimitMinutes: in.Minutes, LimitCalls: in.Calls})
+	if in.AllowWeb {
+		for _, name := range []string{"web_search", "open_page"} {
+			if err := m.store.GrantTool(ctx, chat.ID, name); err != nil {
+				return store.Job{}, err
+			}
+		}
+	}
+	j, err := m.store.AddJob(ctx, store.Job{ScheduleID: in.ScheduleID, DueAt: in.DueAt, FileID: in.FileID, UserID: userID, ChatID: chat.ID, Kind: in.Kind, Goal: in.Goal, Model: in.Model, AskPlan: in.AskPlan, Status: store.JobPlanning, LimitMinutes: in.Minutes, LimitCalls: in.Calls})
 	if err != nil {
 		return j, err
 	}
@@ -274,6 +293,9 @@ func sleep(ctx context.Context, d time.Duration) bool {
 }
 
 func (m *Manager) notify(ctx context.Context, j store.Job, body, status string) {
+	if j.Late() {
+		body = "Bilgisayar kapalı ya da uykuda olduğu için geç başladı. Zamanı: " + time.UnixMilli(j.DueAt).Format("02.01.2006 15:04") + ". " + body
+	}
 	if err := m.store.AddNotification(ctx, j.UserID, j.ChatID, body, status, j.Model); err != nil {
 		slog.Error("bildirim kaydedilemedi", "görev", j.ID, "hata", err)
 	}
@@ -378,8 +400,12 @@ func (m *Manager) next(ctx context.Context, j store.Job) error {
 	}
 	step := j.Steps[at]
 	question := fmt.Sprintf("Görev: %s\n\nPlan:\n%s\nŞimdi yalnızca %d. adımı yap: %s\nBulduğunu kısaca yaz, sonraki adımlara geçme.", j.Goal, plan.String(), step.N, step.Title)
+	with := store.Attachments{Tools: m.canUseTools(ctx, j.Model), Quiet: true}
+	if j.FileID != "" {
+		with.Files = []string{j.FileID}
+	}
 	step.Status = "running"
-	if _, err := m.answer(ctx, j, step.MessageID, question, store.Attachments{Tools: m.canUseTools(ctx, j.Model), Quiet: true}, func(messageID string) error {
+	if _, err := m.answer(ctx, j, step.MessageID, question, with, func(messageID string) error {
 		step.MessageID = messageID
 		return m.store.SetJobStep(ctx, j.ID, step)
 	}); err != nil {

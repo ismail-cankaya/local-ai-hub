@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { api, codeOf, type Job, type JobAction, type Model } from './api'
+import { api, codeOf, type Job, type JobAction, type Model, type Schedule } from './api'
 import { follow, navigate } from './hooks'
 import { errorText, t, textOr } from './i18n'
 
@@ -35,6 +35,7 @@ export function JobCard({ job, onChanged }: { job: Job; onChanged: () => void })
   return (
     <section className={asking ? 'job asking' : 'job'} aria-label={t('job.title')}>
       <h3 role="status">{t(`job.${job.status}`)}</h3>
+      {job.dueAt && <p>{t('job.late', { due: moment.format(job.dueAt), started: moment.format(job.createdAt) })}</p>}
       {(job.status === 'paused' || job.status === 'failed') && <p>{reasonText(job)}</p>}
       {plan !== null ? (
         <label>{t('job.planEdit')}<textarea rows={job.steps.length + 1} value={plan} onChange={(e) => setPlan(e.target.value)} /></label>
@@ -64,54 +65,130 @@ export function JobCard({ job, onChanged }: { job: Job; onChanged: () => void })
   )
 }
 
-/** Görevleri listeler ve yenisini başlatır. */
-export function JobsPage({ models, model, onModel, version, onStarted }: { onStarted: () => Promise<void>; models: Model[] | null; model: string; onModel: (name: string) => void; version: number }) {
+type When = 'now' | Schedule['kind']
+
+const week = [1, 2, 3, 4, 5, 6, 0] // pazartesiden
+const dayName = (day: number, weekday: 'long' | 'short') => new Date(2024, 0, 7 + day).toLocaleDateString('tr', { weekday })
+const moment = new Intl.DateTimeFormat('tr', { dateStyle: 'medium', timeStyle: 'short' })
+const clock = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`
+
+function whenText(s: Schedule) {
+  if (s.kind === 'folder') return t('schedule.onFile', { folder: s.folder ?? '' })
+  if (s.kind === 'once') return s.nextAt ? moment.format(s.nextAt) : t('schedule.over')
+  const days = week.filter((d) => ((s.weekdays ?? 0) >> d) & 1)
+  return t('schedule.weekly', { days: days.length === 7 ? t('schedule.everyDay') : days.map((d) => dayName(d, 'long')).join(', '), time: clock(s.minute ?? 0) })
+}
+
+/** Görevleri listeler, yenisini başlatır ya da zamanlar. */
+export function JobsPage({ local, models, model, onModel, version, onStarted }: { local: boolean; onStarted: () => Promise<void>; models: Model[] | null; model: string; onModel: (name: string) => void; version: number }) {
   const [jobs, setJobs] = useState<Job[]>([])
+  const [schedules, setSchedules] = useState<Schedule[]>([])
   const [failure, setFailure] = useState<string | null>(null)
   const [goal, setGoal] = useState('')
   const [askPlan, setAskPlan] = useState(true)
+  const [allowWeb, setAllowWeb] = useState(false)
   const [limit, setLimit] = useState({ minutes: 30, calls: 30 })
-  const load = useCallback(() => api.jobs().then(setJobs, (e: unknown) => setFailure(codeOf(e))), [])
+  const [when, setWhen] = useState<When>('now')
+  const [time, setTime] = useState('08:00')
+  const [days, setDays] = useState(127)
+  const [once, setOnce] = useState('')
+  const [folder, setFolder] = useState('')
+  const load = useCallback(() => Promise.all([api.jobs(), api.schedules()]).then(([j, s]) => { setJobs(j); setSchedules(s) }, (e: unknown) => setFailure(codeOf(e))), [])
   useEffect(() => void load(), [load, version])
-  const start = async (e: FormEvent) => {
-    e.preventDefault()
+  const attempt = async (work: () => Promise<unknown>) => {
     setFailure(null)
     try {
-      const job = await api.createJob({ goal, model, askPlan, ...limit })
-      void onStarted()
-      navigate(`/chats/${job.chatId}`)
-    } catch (x) {
-      setFailure(codeOf(x))
+      await work()
+    } catch (e) {
+      setFailure(codeOf(e))
     }
+  }
+  const start = (e: FormEvent) => {
+    e.preventDefault()
+    void attempt(async () => {
+      if (when === 'now') {
+        const job = await api.createJob({ goal, model, askPlan, allowWeb, ...limit })
+        void onStarted()
+        navigate(`/chats/${job.chatId}`)
+        return
+      }
+      const [hours = 0, mins = 0] = time.split(':').map(Number)
+      await api.addSchedule({
+        kind: when, goal, model, ...limit, allowWeb: allowWeb && when !== 'folder',
+        ...(when === 'weekly' && { minute: hours * 60 + mins, weekdays: days }),
+        ...(when === 'once' && { nextAt: new Date(once).getTime() }),
+        ...(when === 'folder' && { folder: folder.trim().replace(/^"(.*)"$/, '$1') }),
+      })
+      setGoal('')
+      await load()
+    })
   }
   const number = (key: 'minutes' | 'calls', max: number) => (
     <label>{t(`job.${key}`)}<input type="number" min={1} max={max} value={limit[key]} onChange={(e) => setLimit({ ...limit, [key]: e.target.valueAsNumber || 1 })} /></label>
   )
   const tools = models?.find((m) => m.name === model)?.tools
+  const timed = when === 'now' || (when === 'weekly' ? time && days : when === 'once' ? once : folder.trim())
   return (
     <main className="page">
       <div className="column">
         <h1>{t('jobs.title')}</h1>
         <p className="lead">{t('jobs.lead')}</p>
         {failure && <p className="warning" role="alert">{errorText(failure)}</p>}
-        <form className="fields" onSubmit={(e) => void start(e)}>
+        <form className="fields" onSubmit={start}>
           <label>{t('job.goal')}<textarea rows={4} maxLength={4000} value={goal} onChange={(e) => setGoal(e.target.value)} /></label>
+          <label>{t('schedule.when')}
+            <select value={when} onChange={(e) => setWhen(e.target.value as When)}>
+              {(['now', 'once', 'weekly', 'folder'] as const).filter((w) => local || w !== 'folder').map((w) => <option key={w} value={w}>{t(`schedule.kind.${w}`)}</option>)}
+            </select>
+          </label>
+          {when === 'once' && <label>{t('schedule.at')}<input type="datetime-local" value={once} onChange={(e) => setOnce(e.target.value)} /></label>}
+          {when === 'weekly' && (
+            <>
+              <label>{t('schedule.time')}<input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
+              <fieldset className="days">
+                <legend>{t('schedule.days')}</legend>
+                {week.map((d) => <label key={d} className="toggle"><input type="checkbox" aria-label={dayName(d, 'long')} checked={((days >> d) & 1) === 1} onChange={() => setDays(days ^ (1 << d))} />{dayName(d, 'short')}</label>)}
+              </fieldset>
+            </>
+          )}
+          {when === 'folder' && <label>{t('schedule.folder')}<input value={folder} placeholder={t('knowledge.folderHint')} onChange={(e) => setFolder(e.target.value)} /></label>}
+          {when !== 'now' && <p className="help">{t(when === 'folder' ? 'schedule.folderHelp' : 'schedule.help')}</p>}
           <label>{t('composer.model')}
             <select value={model} onChange={(e) => onModel(e.target.value)}>{models?.map((m) => <option key={m.name}>{m.name}</option>)}</select>
           </label>
           {models && !tools && <p className="help">{t('job.noTools')}</p>}
           {number('minutes', 600)}
           {number('calls', 500)}
-          <label className="check"><input type="checkbox" checked={askPlan} onChange={(e) => setAskPlan(e.target.checked)} />{t('job.askPlan')}</label>
-          <div className="buttons"><button type="submit" className="send" disabled={!goal.trim() || !model}>{t('job.start')}</button></div>
+          {when === 'now' && <label className="check"><input type="checkbox" checked={askPlan} onChange={(e) => setAskPlan(e.target.checked)} />{t('job.askPlan')}</label>}
+          {when !== 'folder' && <label className="check"><input type="checkbox" checked={allowWeb} onChange={(e) => setAllowWeb(e.target.checked)} />{t('job.allowWeb')}</label>}
+          <div className="buttons"><button type="submit" className="send" disabled={!goal.trim() || !model || !timed}>{t(when === 'now' ? 'job.start' : 'schedule.save')}</button></div>
         </form>
+        {schedules.length > 0 && (
+          <>
+            <h2>{t('schedule.list')}</h2>
+            <ul className="devices">
+              {schedules.map((s) => (
+                <li key={s.id}>
+                  <strong>{s.goal}</strong>
+                  <p className="help">{whenText(s)}{s.enabled && s.kind === 'weekly' && s.nextAt && ` ${t('schedule.next', { at: moment.format(s.nextAt) })}`}</p>
+                  {s.note && <p className="note failed">{s.note === 'busy' ? t('schedule.busy') : errorText(s.note)}</p>}
+                  <div className="buttons">
+                    {(s.enabled || s.kind !== 'once') && <label className="toggle"><input type="checkbox" checked={s.enabled} onChange={(e) => { const on = e.target.checked; void attempt(async () => { await api.enableSchedule(s.id, on); await load() }) }} />{t('schedule.enabled')}</label>}
+                    {s.lastChatId && <a href={`/chats/${s.lastChatId}`} onClick={follow}>{t('schedule.last')}</a>}
+                    <button type="button" className="quiet" onClick={() => void attempt(async () => { await api.deleteSchedule(s.id); await load() })}>{t('schedule.delete')}</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         <h2>{t('jobs.list')}</h2>
         {jobs.length === 0 && <p className="help">{t('jobs.empty')}</p>}
         <ul className="devices">
           {jobs.map((j) => (
             <li key={j.id}>
               <a href={`/chats/${j.chatId}`} onClick={follow}>{j.goal}</a>
-              <p className="help">{textOr(`job.${j.status}`, j.status)} {j.steps.length > 0 && t('job.progress', { done: j.steps.filter((s) => s.status === 'done').length, total: j.steps.length })} {new Date(j.createdAt).toLocaleString('tr')}</p>
+              <p className="help">{textOr(`job.${j.status}`, j.status)} {j.steps.length > 0 && t('job.progress', { done: j.steps.filter((s) => s.status === 'done').length, total: j.steps.length })} {moment.format(j.createdAt)}</p>
             </li>
           ))}
         </ul>

@@ -29,6 +29,12 @@ class _JobCardState extends ConsumerState<JobCard> {
     if (mounted) setState(() => _busy = false);
   }
 
+  static String _at(int ms) {
+    final d = DateTime.fromMillisecondsSinceEpoch(ms);
+    String two(int n) => '$n'.padLeft(2, '0');
+    return '${two(d.day)}.${two(d.month)}.${d.year} ${two(d.hour)}:${two(d.minute)}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final j = widget.job, theme = Theme.of(context), scheme = theme.colorScheme;
@@ -49,6 +55,7 @@ class _JobCardState extends ConsumerState<JobCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(t('job.${j.status}'), style: theme.textTheme.titleMedium),
+            if (j.dueAt != null) Text(t('job.late', {'due': _at(j.dueAt!), 'started': _at(j.createdAt)})),
             if (j.status == 'failed') Text(errorText(j.reason)),
             if (j.status == 'paused') Text(t('job.reason.${j.reason}', {'minutes': '${j.limitMinutes}', 'calls': '${j.limitCalls}'})),
             const SizedBox(height: 8),
