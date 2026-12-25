@@ -30,6 +30,10 @@ func (s *Store) StartEdit(ctx context.Context, userID, chatID, messageID, conten
 			SELECT ?, image_id, position FROM message_images WHERE message_id = ?`, user.ID, messageID); err != nil {
 			return "", err
 		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO message_files (message_id, file_id, position)
+			SELECT ?, file_id, position FROM message_files WHERE message_id = ?`, user.ID, messageID); err != nil {
+			return "", err
+		}
 		turn, err = startRun(ctx, tx, userID, chatID, user.ID, model)
 		turn.User = &user
 		return chatID, err

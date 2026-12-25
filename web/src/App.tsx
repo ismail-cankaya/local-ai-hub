@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { api, ApiError, codeOf, type Image } from './api'
-import { Composer } from './Composer'
+import { api, ApiError, codeOf } from './api'
+import { Composer, type Added } from './Composer'
 import { Conversation } from './Conversation'
 import { navigate, useChats, useConversation, useHealth, useLibrary, useLiveSync, useModels, usePath, useSession } from './hooks'
 import { AssistantsPage } from './Assistants'
@@ -9,10 +9,13 @@ import { ChatSettings } from './ChatSettings'
 import { ComparePage } from './Compare'
 import { DevicesPage, PairPage } from './Devices'
 import { errorText, t } from './i18n'
-import { shrink } from './image'
+import { FilePage } from './FilePage'
+import { shrink, toBase64 } from './image'
 import { ModelsPage } from './Models'
 import { ChatList } from './Sidebar'
 import { TrashPage } from './Trash'
+
+const MAX_FILE_BYTES = 25 * 2 ** 20
 
 /** Eşleşmemiş cihaz yalnızca eşleşme ekranını görür. */
 export function App() {
@@ -24,6 +27,7 @@ export function App() {
 function Hub({ local }: { local: boolean }) {
   const path = usePath()
   const chatId = /^\/chats\/([^/]+)$/.exec(path)?.[1] ?? null
+  const fileId = /^\/files\/([^/]+)$/.exec(path)?.[1]
   const onModels = path === '/models'
   const { health, problem } = useHealth()
   const { models, model, choose, refresh: refreshModels } = useModels(health !== null && problem === null)
@@ -62,7 +66,7 @@ function Hub({ local }: { local: boolean }) {
   const { assistants, prompts } = useLibrary(path, problem !== 'network')
   const assistant = assistants.find((a) => a.id === assistantId)
 
-  const send = (text: string, extra?: { editOf?: string; images?: string[] }) =>
+  const send = (text: string, extra?: { editOf?: string; images?: string[]; files?: string[] }) =>
     attempt(async () => {
       // Asistanın modeli kurulu değilse seçili model kullanılır.
       const own = chatId === null && models?.some((m) => m.name === assistant?.model) ? assistant!.model : model
@@ -117,6 +121,8 @@ function Hub({ local }: { local: boolean }) {
         <BackupsPage />
       ) : path === '/assistants' ? (
         <AssistantsPage models={models} />
+      ) : fileId ? (
+        <FilePage id={fileId} />
       ) : path === '/trash' ? (
         <TrashPage onChanged={refresh} />
       ) : (
@@ -151,14 +157,19 @@ function Hub({ local }: { local: boolean }) {
             onModel={choose}
             canSend={canSend}
             running={runId !== undefined}
-            onSend={(text, images) => send(text, images.length ? { images } : undefined)}
-            onImage={async (file) => {
-              let image: Image | null = null
+            onSend={(text, images, files) => send(text, { ...(images.length && { images }), ...(files.length && { files }) })}
+            onAttach={async (file) => {
+              let added: Added | null = null
               await attempt(async () => {
-                const data = await shrink(file).catch(() => { throw new ApiError('bad_image') })
-                image = await api.addImage(data)
+                if (file.type.startsWith('image/')) {
+                  const data = await shrink(file).catch(() => { throw new ApiError('bad_image') })
+                  added = { image: await api.addImage(data) }
+                } else {
+                  if (file.size > MAX_FILE_BYTES) throw new ApiError('file_too_big')
+                  added = { file: await api.addFile(file.name, await toBase64(file)) }
+                }
               })
-              return image
+              return added
             }}
             onStop={() => runId && void attempt(() => api.cancel(runId))}
           />

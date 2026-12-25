@@ -43,6 +43,24 @@ export interface Image {
   height: number
 }
 
+export interface FileInfo {
+  id: string
+  name: string
+  size: number
+  parts: number
+  createdAt: number
+}
+
+export interface FilePart {
+  label: string
+  text: string
+}
+
+export interface Reading {
+  done: number
+  total: number
+}
+
 export interface Message {
   id: string
   parentId?: string
@@ -57,6 +75,9 @@ export interface Message {
   /** Aynı yerdeki seçenekler (kendisi dahil), eskiden yeniye. */
   siblings?: string[]
   images?: Image[]
+  files?: FileInfo[]
+  /** Uzun belgenin okunan parçaları; total sıfırsa okuma yok. */
+  reading?: Reading
 }
 
 export interface Model {
@@ -177,8 +198,10 @@ export const api = {
   chats: () => request<{ chats: Chat[] }>('/chats').then((r) => r.chats),
   chat: (id: string) => request<{ chat: Chat; messages: Message[] }>(`/chats/${encodeURIComponent(id)}`),
   createChat: (model: string, assistantId?: string) => request<{ chat: Chat }>('/chats', { model, assistantId }).then((r) => r.chat),
-  send: (id: string, content: string, model: string, extra?: { editOf?: string; images?: string[] }) => request<{ runId: string }>(`/chats/${id}/messages`, { content, model, ...extra }),
+  send: (id: string, content: string, model: string, extra?: { editOf?: string; images?: string[]; files?: string[] }) => request<{ runId: string }>(`/chats/${id}/messages`, { content, model, ...extra }),
   addImage: (data: string) => request<{ image: Image }>('/images', { data }).then((r) => r.image),
+  addFile: (name: string, data: string) => request<{ file: FileInfo }>('/files', { name, data }).then((r) => r.file),
+  file: (id: string) => request<{ file: FileInfo; parts: FilePart[] }>(`/files/${encodeURIComponent(id)}`),
   selectBranch: (id: string, messageId: string) => request(`/chats/${id}/branch`, { messageId }),
   updateChat: (id: string, patch: ChatPatch) => request(`/chats/${id}`, patch, 'PATCH'),
   trashChat: (id: string) => request(`/chats/${id}`, {}, 'DELETE'),
@@ -226,7 +249,7 @@ export const api = {
 
 export interface StreamHandlers {
   onText: (text: string) => void
-  onQueued: (queued: boolean) => void
+  onState: (state: { queued: boolean; reading?: Reading }) => void
   onDone: (status: Status, errorCode?: string) => void
   onLost: () => void
 }
@@ -237,11 +260,11 @@ export function followRun(runId: string, h: StreamHandlers): () => void {
   let text = ''
   const on = <T,>(name: string, fn: (data: T) => void) =>
     es.addEventListener(name, (e) => fn(JSON.parse((e as MessageEvent<string>).data) as T))
-  on<{ content: string; queued?: boolean }>('snapshot', (d) => {
-    h.onQueued(d.queued ?? false)
+  on<{ content: string; queued?: boolean; reading?: Reading }>('snapshot', (d) => {
+    h.onState({ queued: d.queued ?? false, reading: d.reading })
     h.onText((text = d.content))
   })
-  on<{ queued: boolean }>('state', (d) => h.onQueued(d.queued))
+  on<{ queued: boolean; reading?: Reading }>('state', h.onState)
   on<{ text: string }>('delta', (d) => h.onText((text += d.text)))
   on<{ status: Status; errorCode?: string }>('done', (d) => {
     es.close()

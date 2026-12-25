@@ -66,6 +66,9 @@ func foldRune(r rune) rune {
 	return r
 }
 
+// Fold metni aramaya hazırlar: küçük harf, Türkçe harfler sade.
+func Fold(s string) string { return fold(s) }
+
 func fold(s string) string { return strings.Map(foldRune, s) }
 
 // excerpt aranan ilk kelimenin çevresini özgün yazımıyla verir.

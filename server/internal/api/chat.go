@@ -64,7 +64,7 @@ func (s *server) getChat(w http.ResponseWriter, r *http.Request) {
 func (s *server) sendMessage(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Content, Model, EditOf string
-		Images                 []string
+		Images, Files          []string
 	}
 	if !readJSON(w, r, &in) || !requireModel(w, in.Model) {
 		return
@@ -73,12 +73,16 @@ func (s *server) sendMessage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "too_many_images")
 		return
 	}
+	if len(in.Files) > maxFiles {
+		writeError(w, http.StatusBadRequest, "too_many_files")
+		return
+	}
 	var turn store.Turn
 	var err error
 	if id := r.PathValue("id"); in.EditOf != "" {
 		turn, err = s.Runs.Edit(r.Context(), store.LocalUserID, id, in.EditOf, in.Content, in.Model)
 	} else {
-		turn, err = s.Runs.Send(r.Context(), store.LocalUserID, id, in.Content, in.Model, in.Images...)
+		turn, err = s.Runs.SendWith(r.Context(), store.LocalUserID, id, in.Content, in.Model, store.Attachments{Images: in.Images, Files: in.Files})
 	}
 	if err != nil {
 		fail(w, err)
@@ -147,7 +151,7 @@ func (s *server) streamRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer sub.Close()
-	if event("snapshot", map[string]any{"content": sub.Snapshot, "queued": sub.Queued}) != nil {
+	if event("snapshot", map[string]any{"content": sub.Snapshot, "queued": sub.Queued, "reading": sub.Reading}) != nil {
 		return
 	}
 	beat := time.NewTicker(15 * time.Second)
@@ -169,7 +173,7 @@ func (s *server) streamRun(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if ev.Text == "" {
-				if event("state", map[string]bool{"queued": ev.Queued}) != nil {
+				if event("state", map[string]any{"queued": ev.Queued, "reading": ev.Reading}) != nil {
 					return
 				}
 				continue
@@ -206,6 +210,10 @@ func requireModel(w http.ResponseWriter, model string) bool {
 }
 
 func fail(w http.ResponseWriter, err error) {
+	if code, ok := fileError(err); ok {
+		writeError(w, http.StatusBadRequest, code)
+		return
+	}
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found")

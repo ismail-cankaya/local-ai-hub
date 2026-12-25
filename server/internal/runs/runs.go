@@ -31,9 +31,16 @@ type Options struct {
 type Event struct {
 	Text      string
 	Queued    bool // yalnızca Text boş ve Done değilken anlamlı
+	Reading   Reading
 	Done      bool
 	Status    string
 	ErrorCode string
+}
+
+// Reading uzun belgenin kaçıncı parçasının okunduğudur; Total sıfırsa okuma yoktur.
+type Reading struct {
+	Done  int `json:"done"`
+	Total int `json:"total"`
 }
 
 type Manager struct {
@@ -50,10 +57,11 @@ type Manager struct {
 }
 
 type live struct {
-	cancel context.CancelCauseFunc
-	text   strings.Builder
-	queued bool
-	subs   map[chan Event]struct{}
+	cancel  context.CancelCauseFunc
+	text    strings.Builder
+	queued  bool
+	reading Reading
+	subs    map[chan Event]struct{}
 }
 
 func New(s *store.Store, e engine.Engine, o Options) *Manager {
@@ -61,8 +69,12 @@ func New(s *store.Store, e engine.Engine, o Options) *Manager {
 }
 
 func (m *Manager) Send(ctx context.Context, userID, chatID, content, model string, images ...string) (store.Turn, error) {
-	return m.ask(ctx, userID, chatID, content, model, len(images) > 0, func(content, model string) (store.Turn, error) {
-		return m.store.StartTurn(ctx, userID, chatID, content, model, images...)
+	return m.SendWith(ctx, userID, chatID, content, model, store.Attachments{Images: images})
+}
+
+func (m *Manager) SendWith(ctx context.Context, userID, chatID, content, model string, with store.Attachments) (store.Turn, error) {
+	return m.ask(ctx, userID, chatID, content, model, len(with.Images) > 0, func(content, model string) (store.Turn, error) {
+		return m.store.StartTurnWith(ctx, userID, chatID, content, model, with)
 	})
 }
 
@@ -200,6 +212,16 @@ func (m *Manager) generate(ctx context.Context, userID, chatID string, turn stor
 	if err != nil {
 		return engine.Result{}, err
 	}
+	stopFlush := m.flushLoop(turn.RunID)
+	defer stopFlush()
+	question, note, err := m.withFiles(ctx, userID, turn.RunID, turn.Assistant.Model, path, instructions)
+	if err != nil {
+		return engine.Result{}, err
+	}
+	path[len(path)-1].Content = question
+	if note != "" {
+		m.write(turn.RunID, note)
+	}
 	messages, maxTokens := buildContext(path, instructions, m.opts.ContextTokens, func(img store.Image) []byte {
 		_, data, readErr := m.store.ReadImage(ctx, userID, img.ID)
 		err = errors.Join(err, readErr)
@@ -209,17 +231,25 @@ func (m *Manager) generate(ctx context.Context, userID, chatID string, turn stor
 		return engine.Result{}, err
 	}
 
-	stopFlush := m.flushLoop(turn.RunID)
-	defer stopFlush()
 	return m.engine.Chat(ctx, engine.ChatRequest{
 		Model: turn.Assistant.Model, Messages: messages, ContextTokens: m.opts.ContextTokens, MaxTokens: maxTokens,
-	}, func(text string) {
-		m.mu.Lock()
-		defer m.mu.Unlock()
-		l := m.active[turn.RunID]
-		l.text.WriteString(text)
-		l.publish(Event{Text: text})
-	})
+	}, func(text string) { m.write(turn.RunID, text) })
+}
+
+func (m *Manager) write(runID, text string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	l := m.active[runID]
+	l.text.WriteString(text)
+	l.publish(Event{Text: text})
+}
+
+func (m *Manager) setReading(runID string, done, total int) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	l := m.active[runID]
+	l.reading = Reading{done, total}
+	l.publish(Event{Reading: l.reading})
 }
 
 // acquire ekran kartı sırasını bekler; beklemek gerekirse izleyenlere bildirir.
@@ -322,6 +352,7 @@ func (l *live) publish(ev Event) {
 type Subscription struct {
 	Snapshot string
 	Queued   bool
+	Reading  Reading
 	Events   <-chan Event
 	Close    func()
 }
@@ -336,7 +367,7 @@ func (m *Manager) Subscribe(runID string) (*Subscription, bool) {
 	}
 	ch := make(chan Event, 256)
 	l.subs[ch] = struct{}{}
-	return &Subscription{Snapshot: l.text.String(), Queued: l.queued, Events: ch, Close: func() {
+	return &Subscription{Snapshot: l.text.String(), Queued: l.queued, Reading: l.reading, Events: ch, Close: func() {
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		if _, ok := l.subs[ch]; ok {

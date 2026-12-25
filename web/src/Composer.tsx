@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { imageUrl, type Assistant, type Image, type Model, type Prompt } from './api'
+import { imageUrl, type Assistant, type FileInfo, type Image, type Model, type Prompt } from './api'
 import { t } from './i18n'
+
+export type Added = { image: Image } | { file: FileInfo }
 
 interface Props {
   prompts: Prompt[]
@@ -12,20 +14,24 @@ interface Props {
   onModel: (name: string) => void
   canSend: boolean
   running: boolean
-  onSend: (text: string, images: string[]) => Promise<boolean>
-  onImage: (file: File) => Promise<Image | null>
+  onSend: (text: string, images: string[], files: string[]) => Promise<boolean>
+  onAttach: (file: File) => Promise<Added | null>
   onStop: () => void
 }
 
 const MAX_IMAGES = 4
+const MAX_FILES = 5
 
-export function Composer({ prompts, assistants, assistant, onAssistant, models, model, onModel, canSend, running, onSend, onImage, onStop }: Props) {
+export function Composer({ prompts, assistants, assistant, onAssistant, models, model, onModel, canSend, running, onSend, onAttach, onStop }: Props) {
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [images, setImages] = useState<Image[]>([])
+  const [files, setFiles] = useState<FileInfo[]>([])
   const [adding, setAdding] = useState(false)
   const area = useRef<HTMLTextAreaElement>(null)
   const ready = canSend && !running && !sending && !adding && text.trim() !== ''
+
+  const full = adding || (images.length >= MAX_IMAGES && files.length >= MAX_FILES)
 
   useLayoutEffect(() => {
     const el = area.current
@@ -37,21 +43,25 @@ export function Composer({ prompts, assistants, assistant, onAssistant, models, 
   const submit = async () => {
     if (!ready) return
     setSending(true)
-    if (await onSend(text.trim(), images.map((i) => i.id))) {
+    if (await onSend(text.trim(), images.map((i) => i.id), files.map((f) => f.id))) {
       setText('')
       setImages([])
+      setFiles([])
     }
     setSending(false)
     area.current?.focus()
   }
 
-  const add = async (files: FileList | File[] | undefined) => {
-    const chosen = [...(files ?? [])].filter((f) => f.type.startsWith('image/')).slice(0, MAX_IMAGES - images.length)
+  const add = async (picked: FileList | File[] | undefined) => {
+    const all = [...(picked ?? [])]
+    const isImage = (f: File) => f.type.startsWith('image/')
+    const chosen = [...all.filter(isImage).slice(0, MAX_IMAGES - images.length), ...all.filter((f) => !isImage(f)).slice(0, MAX_FILES - files.length)]
     if (!chosen.length) return
     setAdding(true)
     for (const file of chosen) {
-      const image = await onImage(file)
-      if (image) setImages((list) => [...list, image])
+      const added = await onAttach(file)
+      if (added && 'image' in added) setImages((list) => [...list, added.image])
+      else if (added) setFiles((list) => [...list, added.file])
     }
     setAdding(false)
   }
@@ -65,7 +75,9 @@ export function Composer({ prompts, assistants, assistant, onAssistant, models, 
         void add(e.dataTransfer.files)
       }}
       onPaste={(e) => {
-        if (e.clipboardData.files.length) e.preventDefault()
+        // Excel hücreleri hem metin hem resim olarak gelir; metin yeğlenir.
+        if (!e.clipboardData.files.length || e.clipboardData.getData?.('text/plain')) return
+        e.preventDefault()
         void add(e.clipboardData.files)
       }}
       onSubmit={(e) => {
@@ -82,6 +94,16 @@ export function Composer({ prompts, assistants, assistant, onAssistant, models, 
             </span>
           ))}
         </div>
+      )}
+      {files.length > 0 && (
+        <ul className="files">
+          {files.map((f) => (
+            <li key={f.id}>
+              {f.name}
+              <button type="button" aria-label={t('file.remove', { name: f.name })} onClick={() => setFiles(files.filter((x) => x !== f))}>×</button>
+            </li>
+          ))}
+        </ul>
       )}
       <textarea
         ref={area}
@@ -102,14 +124,13 @@ export function Composer({ prompts, assistants, assistant, onAssistant, models, 
         <select aria-label={t('composer.model')} value={model} disabled={!models?.length} onChange={(e) => onModel(e.target.value)}>
           {models?.length ? models.map((m) => <option key={m.name} value={m.name}>{m.name}</option>) : <option value="">{t('composer.noModel')}</option>}
         </select>
-        <label className={images.length >= MAX_IMAGES || adding ? 'attach off' : 'attach'}>
-          {t(adding ? 'image.adding' : 'image.add')}
+        <label className={full ? 'attach off' : 'attach'}>
+          {t(adding ? 'file.adding' : 'file.add')}
           <input
             type="file"
-            accept="image/*"
             multiple
-            aria-label={t('image.add')}
-            disabled={images.length >= MAX_IMAGES || adding}
+            aria-label={t('file.add')}
+            disabled={full}
             onChange={(e) => {
               void add([...(e.target.files ?? [])])
               e.target.value = ''

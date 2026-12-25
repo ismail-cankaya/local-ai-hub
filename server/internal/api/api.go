@@ -84,6 +84,8 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("DELETE /api/v1/prompts/{id}", s.deletePrompt)
 	mux.HandleFunc("POST /api/v1/images", s.addImage)
 	mux.HandleFunc("GET /api/v1/images/{id}", s.readImage)
+	mux.HandleFunc("POST /api/v1/files", s.addFile)
+	mux.HandleFunc("GET /api/v1/files/{id}", s.readFile)
 	mux.HandleFunc("GET /api/v1/events", s.events)
 	mux.HandleFunc("GET /api/v1/runs/{id}/stream", s.streamRun)
 	mux.HandleFunc("POST /api/v1/runs/{id}/cancel", s.cancelRun)

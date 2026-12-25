@@ -84,7 +84,7 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	if err := st.InterruptRunning(ctx); err != nil {
 		return false, err
 	}
-	if err := st.PruneImages(ctx, time.Now().Add(-24*time.Hour)); err != nil {
+	if err := st.PruneUploads(ctx, time.Now().Add(-24*time.Hour)); err != nil {
 		return false, err
 	}
 	go dailyBackups(ctx, st)
