@@ -3,6 +3,7 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 )
@@ -19,6 +20,7 @@ type Model struct {
 	Parameters   string `json:"parameters"`
 	Quantization string `json:"quantization"`
 	Vision       bool   `json:"vision"`    // görsel okuyabilir
+	Tools        bool   `json:"tools"`     // araç çağırabilir
 	Embedding    bool   `json:"embedding"` // yalnızca arama vektörü üretir, sohbet edemez
 }
 
@@ -26,6 +28,21 @@ type Message struct {
 	Role    string
 	Content string
 	Images  [][]byte
+	Calls   []ToolCall // modelin istediği araçlar
+	Tool    string     // Role tool ise sonucu verilen araç
+}
+
+// ToolCall modelin istediği araç çağrısıdır; Arguments her zaman bir JSON nesnesidir.
+type ToolCall struct {
+	Name      string
+	Arguments json.RawMessage
+}
+
+// ToolSpec modele anlatılan araçtır; Parameters JSON Schema'dır.
+type ToolSpec struct {
+	Name        string          `json:"name"`
+	Description string          `json:"description"`
+	Parameters  json.RawMessage `json:"parameters"`
 }
 
 type ChatRequest struct {
@@ -34,6 +51,7 @@ type ChatRequest struct {
 	ContextTokens int
 	MaxTokens     int
 	Temperature   *float64 // nil: modelin varsayılanı
+	Tools         []ToolSpec
 }
 
 type Result struct {
@@ -41,6 +59,7 @@ type Result struct {
 	OutputTokens int
 	Generation   time.Duration // yalnızca üretim; model yükleme ve soru okuma hariç
 	Truncated    bool          // cevap uzunluk sınırında kesildi
+	Calls        []ToolCall
 }
 
 type Engine interface {

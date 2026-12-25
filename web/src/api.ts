@@ -69,6 +69,35 @@ export interface Source {
   url?: string
 }
 
+export type Decision = 'once' | 'chat' | 'deny'
+export type Level = 'read' | 'network' | 'write' | 'execute' | 'danger'
+
+export interface ToolCall {
+  id: string
+  name: string
+  level: Level
+  arguments: Record<string, unknown>
+  status: 'waiting' | 'running' | 'done' | 'denied' | 'failed' | 'cancelled'
+  decision?: Decision
+  result?: string
+  createdAt: number
+  /** Yalnızca beklerken: "bu sohbette hep" denebilir. */
+  canRemember?: boolean
+  /** Yalnızca kayıt listesinde. */
+  chatId?: string
+}
+
+export interface ToolInfo {
+  name: string
+  level: Level
+  enabled: boolean
+}
+
+export interface Tools {
+  tools: ToolInfo[]
+  scores: Score[]
+}
+
 export interface Artifact {
   id: string
   chatId: string
@@ -158,6 +187,9 @@ export interface Message {
   sources?: Source[]
   /** Soruda web araması istendi. */
   web?: boolean
+  /** Soruda araçlar açıktı. */
+  tools?: boolean
+  calls?: ToolCall[]
   /** Cevap için internete giden metin. */
   searchQuery?: string
   /** Uzun belgenin okunan parçaları; total sıfırsa okuma yok. */
@@ -167,6 +199,8 @@ export interface Message {
 export interface Model {
   name: string
   sizeBytes: number
+  /** Araç çağırabilir. */
+  tools?: boolean
   /** Yalnızca arama vektörü üretir, sohbet edemez. */
   embedding?: boolean
 }
@@ -206,9 +240,19 @@ export interface EvalAnswer {
   durationMs: number
 }
 
+export interface Score {
+  model: string
+  passed: number
+  total: number
+  outputTokens: number
+  durationMs: number
+  createdAt: number
+}
+
 export interface Evals {
-  job: { kind: 'exam' | 'compare'; models: string[]; running: boolean; cancelled: boolean; answers: EvalAnswer[] } | null
-  scores: { model: string; passed: number; total: number; outputTokens: number; durationMs: number; createdAt: number }[]
+  job: { kind: 'exam' | 'tools' | 'compare'; models: string[]; running: boolean; cancelled: boolean; answers: EvalAnswer[] } | null
+  scores: Score[]
+  toolScores: Score[]
 }
 
 export interface Session {
@@ -346,7 +390,7 @@ export const api = {
   chats: () => request<{ chats: Chat[] }>('/chats').then((r) => r.chats),
   chat: (id: string) => request<{ chat: Chat; messages: Message[] }>(`/chats/${encodeURIComponent(id)}`),
   createChat: (model: string, choice?: { assistantId?: string; collectionId?: string; projectId?: string; memoryOff?: boolean }) => request<{ chat: Chat }>('/chats', { model, ...choice }).then((r) => r.chat),
-  send: (id: string, content: string, model: string, extra?: { editOf?: string; images?: string[]; files?: string[]; web?: boolean; spoken?: boolean }) => request<{ runId: string }>(`/chats/${id}/messages`, { content, model, ...extra }),
+  send: (id: string, content: string, model: string, extra?: { editOf?: string; images?: string[]; files?: string[]; web?: boolean; tools?: boolean; spoken?: boolean }) => request<{ runId: string }>(`/chats/${id}/messages`, { content, model, ...extra }),
   addImage: (data: string) => request<{ image: Image }>('/images', { data }).then((r) => r.image),
   addFile: (name: string, data: string) => request<{ file: FileInfo }>('/files', { name, data }).then((r) => r.file),
   file: (id: string) => request<{ file: FileInfo; parts: FilePart[] }>(`/files/${encodeURIComponent(id)}`),
@@ -426,18 +470,22 @@ export const api = {
   createBackup: () => request<{ folder: string; backups: Backup[] }>('/backups', {}),
   restoreBackup: (name: string) => request('/backups/restore', { name }),
   evals: () => request<Evals>('/evals'),
-  startEval: (models: string[], prompt?: string) => request<Evals>('/evals', prompt ? { prompt, models } : { models }),
+  startEval: (models: string[], prompt?: string, tools?: boolean) => request<Evals>('/evals', { models, ...(prompt && { prompt }), ...(tools && { tools }) }),
   cancelEval: () => request<Evals>('/evals/cancel', {}),
   downloads: () => request<{ downloads: Download[] }>('/downloads').then((r) => r.downloads),
   download: (name: string) => request<{ downloads: Download[] }>('/models', { name }).then((r) => r.downloads),
   cancelDownload: (name: string) => request<{ downloads: Download[] }>('/downloads/cancel', { name }).then((r) => r.downloads),
   deleteModel: (name: string) => request(`/models?name=${encodeURIComponent(name)}`, {}, 'DELETE'),
   cancel: (runId: string) => request(`/runs/${runId}/cancel`, {}),
+  decide: (runId: string, callId: string, decision: Decision) => request(`/runs/${runId}/calls/${callId}`, { decision }),
+  tools: () => request<Tools>('/tools'),
+  setTool: (name: string, enabled: boolean) => request<Tools>('/tools', { name, enabled }),
+  toolCalls: (before?: number) => request<{ calls: ToolCall[]; more: boolean }>(`/tool-calls${before ? `?before=${before}` : ''}`),
 }
 
 export interface StreamHandlers {
   onText: (text: string) => void
-  onState: (state: { queued: boolean; reading?: Reading; sources?: Source[]; searchQuery?: string }) => void
+  onState: (state: { queued: boolean; reading?: Reading; sources?: Source[]; searchQuery?: string; calls?: ToolCall[] }) => void
   onDone: (status: Status, errorCode?: string) => void
   onLost: () => void
 }
@@ -448,11 +496,11 @@ export function followRun(runId: string, h: StreamHandlers): () => void {
   let text = ''
   const on = <T,>(name: string, fn: (data: T) => void) =>
     es.addEventListener(name, (e) => fn(JSON.parse((e as MessageEvent<string>).data) as T))
-  on<{ content: string; queued?: boolean; reading?: Reading; sources?: Source[]; searchQuery?: string }>('snapshot', (d) => {
-    h.onState({ queued: d.queued ?? false, reading: d.reading, sources: d.sources ?? undefined, searchQuery: d.searchQuery })
+  on<{ content: string; queued?: boolean; reading?: Reading; sources?: Source[]; searchQuery?: string; calls?: ToolCall[] | null }>('snapshot', (d) => {
+    h.onState({ queued: d.queued ?? false, reading: d.reading, sources: d.sources ?? undefined, searchQuery: d.searchQuery, calls: d.calls ?? undefined })
     h.onText((text = d.content))
   })
-  on<{ queued: boolean; reading?: Reading; sources?: Source[]; searchQuery?: string }>('state', (d) => h.onState({ ...d, sources: d.sources ?? undefined }))
+  on<{ queued: boolean; reading?: Reading; sources?: Source[]; searchQuery?: string; calls?: ToolCall[] | null }>('state', (d) => h.onState({ ...d, sources: d.sources ?? undefined, calls: d.calls ?? undefined }))
   on<{ text: string }>('delta', (d) => h.onText((text += d.text)))
   on<{ status: Status; errorCode?: string }>('done', (d) => {
     es.close()

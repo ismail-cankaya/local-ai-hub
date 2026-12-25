@@ -6,6 +6,9 @@ export function t(key: Key, values: Record<string, string | number> = {}): strin
   return tr[key].replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ''))
 }
 
+/** Dil dosyasında olmayabilecek anahtar için. */
+export const textOr = (key: string, fallback: string): string => (key in tr ? tr[key as Key] : fallback)
+
 export function errorText(code: string): string {
   const key = `error.${code}`
   return key in tr ? tr[key as Key] : tr['error.unknown']

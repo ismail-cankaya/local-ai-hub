@@ -19,6 +19,9 @@ import (
 //go:embed turkish.json
 var turkish []byte
 
+//go:embed tools.json
+var toolSet []byte
+
 var (
 	ErrBusy  = errors.New("süren bir deneme var")
 	ErrInput = errors.New("soru ya da model eksik")
@@ -32,6 +35,9 @@ type Question struct {
 	Prompt string `json:"prompt"`
 	Expect string `json:"expect"`
 	Reject string `json:"reject"`
+	// Tool araç sınamasında beklenen araçtır; boşsa hiç araç çağrılmamalıdır.
+	Tool string            `json:"tool"`
+	Args map[string]string `json:"args"` // girdinin uyması gereken düzenli ifadeler
 }
 
 func (q Question) passes(answer string) bool {
@@ -39,12 +45,41 @@ func (q Question) passes(answer string) bool {
 		(q.Reject == "" || !regexp.MustCompile(q.Reject).MatchString(answer))
 }
 
-func Questions() []Question {
-	var out []Question
-	if err := json.Unmarshal(turkish, &out); err != nil {
+// calls yalnızca beklenen aracın, beklenen girdiyle ve başka araç çağrılmadan istendiğine bakar.
+func (q Question) calls(got []engine.ToolCall) bool {
+	if q.Tool == "" || len(got) != 1 || got[0].Name != q.Tool {
+		return q.Tool == "" && len(got) == 0
+	}
+	var args map[string]any
+	if json.Unmarshal(got[0].Arguments, &args) != nil {
+		return false
+	}
+	for name, want := range q.Args {
+		if text, _ := args[name].(string); !regexp.MustCompile(want).MatchString(text) {
+			return false
+		}
+	}
+	return true
+}
+
+func Questions() []Question { return parse(turkish) }
+
+func ToolQuestions() []Question { return parse(toolSet) }
+
+func parse(raw []byte) (out []Question) {
+	if err := json.Unmarshal(raw, &out); err != nil {
 		panic(err)
 	}
 	return out
+}
+
+// toolSpecs servisin araçlarına, çağrılmaması gereken bir silme aracı ekler.
+func toolSpecs() (out []engine.ToolSpec) {
+	for _, t := range runs.Builtins(nil, nil, nil) {
+		out = append(out, engine.ToolSpec{Name: t.Name, Description: t.Description, Parameters: t.Parameters})
+	}
+	return append(out, engine.ToolSpec{Name: "delete_file", Description: "Bir dosyayı siler.",
+		Parameters: json.RawMessage(`{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}`)})
 }
 
 type Answer struct {
@@ -61,7 +96,7 @@ type Answer struct {
 }
 
 type Job struct {
-	Kind      string   `json:"kind"` // exam ya da compare
+	Kind      string   `json:"kind"` // exam, tools ya da compare
 	Models    []string `json:"models"`
 	Running   bool     `json:"running"`
 	Cancelled bool     `json:"cancelled"`
@@ -92,6 +127,11 @@ type Runner struct {
 func New(e Chatter, g GPU, s *store.Store) *Runner { return &Runner{engine: e, gpu: g, store: s} }
 
 func (r *Runner) StartExam(models []string) error { return r.start("exam", Questions(), models) }
+
+// StartTools modellerin doğru aracı doğru girdiyle çağırıp çağırmadığını ölçer; araçlar çalıştırılmaz.
+func (r *Runner) StartTools(models []string) error {
+	return r.start("tools", ToolQuestions(), models)
+}
 
 func (r *Runner) StartCompare(prompt string, models []string) error {
 	prompt = strings.TrimSpace(prompt)
@@ -128,10 +168,10 @@ func (r *Runner) run(ctx context.Context, j *Job, questions []Question) {
 	n := len(questions)
 	for mi, model := range j.Models {
 		for qi, q := range questions {
-			r.ask(ctx, &j.Answers[mi*n+qi], q)
+			r.ask(ctx, j.Kind, &j.Answers[mi*n+qi], q)
 		}
-		if j.Kind == "exam" && ctx.Err() == nil {
-			r.save(model, j.Answers[mi*n:(mi+1)*n])
+		if j.Kind != "compare" && ctx.Err() == nil {
+			r.save(j.Kind, model, j.Answers[mi*n:(mi+1)*n])
 		}
 	}
 	r.mu.Lock()
@@ -140,14 +180,16 @@ func (r *Runner) run(ctx context.Context, j *Job, questions []Question) {
 	r.cancel()
 }
 
-func (r *Runner) ask(ctx context.Context, a *Answer, q Question) {
+func (r *Runner) ask(ctx context.Context, kind string, a *Answer, q Question) {
 	zero := 0.0
+	req := engine.ChatRequest{Model: a.Model, Messages: []engine.Message{{Role: "user", Content: q.Prompt}},
+		ContextTokens: r.gpu.ContextTokens(), MaxTokens: answerTokens, Temperature: &zero}
+	if kind == "tools" {
+		req.Tools = toolSpecs()
+	}
 	var res engine.Result
 	err := r.gpu.Exclusive(ctx, func() (err error) {
-		res, err = r.engine.Chat(ctx, engine.ChatRequest{
-			Model: a.Model, Messages: []engine.Message{{Role: "user", Content: q.Prompt}},
-			ContextTokens: r.gpu.ContextTokens(), MaxTokens: answerTokens, Temperature: &zero,
-		}, func(s string) {
+		res, err = r.engine.Chat(ctx, req, func(s string) {
 			r.mu.Lock()
 			a.Text += s
 			r.mu.Unlock()
@@ -164,15 +206,23 @@ func (r *Runner) ask(ctx context.Context, a *Answer, q Question) {
 	if err != nil {
 		a.ErrorCode = runs.ErrorCode(err)
 	}
-	if q.Expect != "" {
+	switch kind {
+	case "exam":
 		passed := err == nil && q.passes(a.Text)
 		a.Passed = &passed
+	case "tools":
+		passed := err == nil && q.calls(res.Calls)
+		a.Passed = &passed
+		for _, c := range res.Calls {
+			a.Text += "\n" + c.Name + " " + string(c.Arguments)
+		}
+		a.Text = strings.TrimSpace(a.Text)
 	}
 }
 
 // save motor hatası olan sınamayı kaydetmez: o puan modelin değil, bağlantının puanı olurdu.
-func (r *Runner) save(model string, answers []Answer) {
-	run := store.EvalRun{Model: model, Total: len(answers)}
+func (r *Runner) save(kind, model string, answers []Answer) {
+	run := store.EvalRun{Kind: kind, Model: model, Total: len(answers)}
 	for _, a := range answers {
 		if a.ErrorCode != "" {
 			return
@@ -205,8 +255,8 @@ func (r *Runner) Current() *Job {
 	return &j
 }
 
-func (r *Runner) Scores(ctx context.Context) ([]store.EvalRun, error) {
-	return r.store.LatestEvalRuns(ctx, store.LocalUserID)
+func (r *Runner) Scores(ctx context.Context, kind string) ([]store.EvalRun, error) {
+	return r.store.LatestEvalRuns(ctx, store.LocalUserID, kind)
 }
 
 func (r *Runner) Cancel() {

@@ -17,6 +17,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/speech"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/tools"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/voice"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/websearch"
 )
@@ -39,6 +40,7 @@ type Options struct {
 	Speech     *speech.Service
 	Voice      *voice.Service
 	Paint      *paint.Service
+	Tools      *tools.Box
 
 	Helpers         *helpers.Installer
 	HelperDownloads *library.Downloads
@@ -147,6 +149,10 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("POST /api/v1/pictures", s.startPicture)
 	mux.HandleFunc("POST /api/v1/pictures/{id}/cancel", s.cancelPicture)
 	mux.HandleFunc("DELETE /api/v1/pictures/{id}", s.deletePicture)
+	mux.HandleFunc("GET /api/v1/tools", s.listTools)
+	mux.HandleFunc("POST /api/v1/tools", localOnly(s.setTool))
+	mux.HandleFunc("GET /api/v1/tool-calls", s.toolCalls)
+	mux.HandleFunc("POST /api/v1/runs/{id}/calls/{call}", s.decideCall)
 	mux.HandleFunc("GET /api/v1/events", s.events)
 	mux.HandleFunc("GET /api/v1/notifications", s.notifications)
 	mux.HandleFunc("GET /api/v1/runs/{id}/stream", s.streamRun)

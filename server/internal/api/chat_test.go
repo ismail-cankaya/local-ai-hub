@@ -19,6 +19,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/speech"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/tools"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/voice"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/websearch"
 )
@@ -64,11 +65,12 @@ func chatServerIn(t *testing.T, e engine.Engine, notifyAfter time.Duration) (htt
 		t.Fatal(err)
 	}
 	installer := helpers.New(filepath.Join(dir, "helpers"), slices.Concat(speech.Catalog, voice.Catalog, paint.Catalog))
-	m := runs.New(s, e, runs.Options{ContextTokens: 8192, FlushEvery: time.Second, NotifyAfter: notifyAfter})
+	box := tools.NewBox(s, runs.Builtins(s, nil, nil)...)
+	m := runs.New(s, e, runs.Options{ContextTokens: 8192, FlushEvery: time.Second, NotifyAfter: notifyAfter, Tools: box})
 	p := paint.New(s, installer, m.Exclusive, func(context.Context) error { return nil })
 	t.Cleanup(func() { p.Shutdown(); m.Shutdown(); s.Close() })
 	return New(Options{Version: "t", Web: testWeb(), Store: s, Engine: e, Runs: m, Knowledge: knowledge.New(s, e, m.Exclusive), Search: websearch.New(s), Artifacts: artifacts.New(s, e, m.Exclusive, 8192),
-		Helpers: installer, HelperDownloads: library.New(installer, func() (int64, error) { return 1 << 40, nil }), Speech: speech.New(s, installer, filepath.Join(dir, "speech")), Voice: voice.New(s, installer), Paint: p}), dir
+		Helpers: installer, HelperDownloads: library.New(installer, func() (int64, error) { return 1 << 40, nil }), Speech: speech.New(s, installer, filepath.Join(dir, "speech")), Voice: voice.New(s, installer), Paint: p, Tools: box}), dir
 }
 
 func call(t *testing.T, h http.Handler, method, path, body string, wantCode int) map[string]any {
@@ -145,4 +147,23 @@ func TestEngineDownIsReported(t *testing.T) {
 	if code := errorCode(call(t, h, "GET", "/api/v1/models", "", 503)); code != "engine_unavailable" {
 		t.Fatalf("%v", code)
 	}
+}
+
+func TestToolEndpoints(t *testing.T) {
+	h := chatServer(t, echoEngine{})
+	list := call(t, h, "POST", "/api/v1/tools", `{"name":"calculate","enabled":false}`, 200)["tools"].([]any)
+	off := 0
+	for _, x := range list {
+		if x.(map[string]any)["enabled"] == false {
+			off++
+		}
+	}
+	if len(list) != 7 || off != 1 {
+		t.Fatal(list)
+	}
+	call(t, h, "POST", "/api/v1/tools", `{"name":"yok"}`, 404)
+	if got := call(t, h, "GET", "/api/v1/tool-calls", "", 200)["calls"].([]any); len(got) != 0 {
+		t.Fatal(got)
+	}
+	call(t, h, "POST", "/api/v1/runs/yok/calls/x", `{"decision":"once"}`, 404)
 }

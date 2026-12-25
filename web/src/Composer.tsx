@@ -24,6 +24,10 @@ interface Props {
   onModel: (name: string) => void
   canSend: boolean
   canSearch: boolean
+  /** null: seçili model araç çağıramıyor; yoksa söylenecek uyarı ya da boş metin. */
+  toolWarning: string | null
+  tools: boolean
+  onTools: (on: boolean) => void
   canDictate: boolean
   onDictate: (wav: Promise<Blob>) => Promise<string>
   /** Verilmezse sesli sohbet açılamaz. */
@@ -38,7 +42,7 @@ interface Props {
 const MAX_IMAGES = 4
 const MAX_FILES = 5
 
-export function Composer({ prompts, assistants, assistant, onAssistant, collections, collection, onCollection, memoryOff, onMemoryOff, projects, project, onProject, models, model, onModel, canSend, canSearch, canDictate, onDictate, onTalk, attempt, running, onSend, onAttach, onStop }: Props) {
+export function Composer({ prompts, assistants, assistant, onAssistant, collections, collection, onCollection, memoryOff, onMemoryOff, projects, project, onProject, models, model, onModel, canSend, canSearch, toolWarning, tools, onTools, canDictate, onDictate, onTalk, attempt, running, onSend, onAttach, onStop }: Props) {
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [images, setImages] = useState<Image[]>([])
@@ -200,6 +204,7 @@ export function Composer({ prompts, assistants, assistant, onAssistant, collecti
           </select>
         )}
         {canUseWeb && <label className="toggle" title={t(hasLink ? 'web.linkHelp' : 'web.askHelp')}><input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} />{t(hasLink ? 'web.link' : 'web.ask')}</label>}
+        <label className="toggle" title={t(toolWarning === null ? 'tools.unsupported' : 'tools.help')}><input type="checkbox" checked={tools && toolWarning !== null} disabled={toolWarning === null} onChange={(e) => onTools(e.target.checked)} />{t('tools.use')}</label>
         {memoryOff !== null && <label className="toggle" title={t('memory.offHelp')}><input type="checkbox" checked={memoryOff} onChange={(e) => onMemoryOff(e.target.checked)} />{t('memory.off')}</label>}
         {canDictate && (recorder.seconds !== null ? (
           <>
@@ -219,6 +224,7 @@ export function Composer({ prompts, assistants, assistant, onAssistant, collecti
           <button type="submit" className="send" disabled={!ready}>{t('composer.send')}</button>
         )}
       </div>
+      {tools && toolWarning && <p className="help" role="status">{toolWarning}</p>}
     </form>
   )
 }

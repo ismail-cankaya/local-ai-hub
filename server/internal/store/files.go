@@ -27,6 +27,7 @@ type Attachments struct {
 	ID            string // istemcinin ürettiği mesaj kimliği; aynısı ikinci kez kaydedilmez
 	Images, Files []string
 	Web           bool // cevaptan önce internette aranır
+	Tools         bool // model araç çağırabilir
 	Notify        bool // cevap kısa sürse de bildirim bırakır; kaydedilmez
 	Spoken        bool // cevap sesli okunacak; kaydedilmez
 }

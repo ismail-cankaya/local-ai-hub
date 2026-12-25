@@ -72,11 +72,11 @@ class LibraryNotifier extends Notifier<Library> {
     return Library();
   }
 
-  static const _paths = ['/chats', '/folders', '/projects', '/assistants', '/collections', '/memories', '/web-search', '/speech', '/voice'];
+  static const _paths = ['/chats', '/folders', '/projects', '/assistants', '/collections', '/memories', '/web-search', '/speech', '/voice', '/tools'];
   bool _fresh = false, _syncing = false;
   int _asked = 0, _shown = 0;
 
-  Library _library(List<Json> r, List<String> models, String? engineError) => Library(
+  Library _library(List<Json> r, Json models, String? engineError) => Library(
     chats: chatsOf(r[0]),
     folders: namedOf(r[1], 'folders'),
     projects: namedOf(r[2], 'projects'),
@@ -86,7 +86,9 @@ class LibraryNotifier extends Notifier<Library> {
     canSearch: r[6]['ready'] == true,
     canDictate: r[7]['ready'] == true,
     canSpeak: r[8]['ready'] == true,
-    models: models,
+    models: chatModelsOf(models),
+    toolModels: chatModelsOf(models, tools: true),
+    toolScores: toolScoresOf(r[9]),
     engineError: engineError,
   );
 
@@ -98,7 +100,7 @@ class LibraryNotifier extends Notifier<Library> {
       for (final path in [..._paths, '/models']) cache.read(path),
     ]);
     if (!ref.mounted || _fresh || saved.first == null) return;
-    state = _library([for (final j in saved.take(_paths.length)) j ?? const {}], chatModelsOf(saved.last ?? const {}), null);
+    state = _library([for (final j in saved.take(_paths.length)) j ?? const {}], saved.last ?? const {}, null);
   }
 
   Future<void> refresh() async {
@@ -114,7 +116,7 @@ class LibraryNotifier extends Notifier<Library> {
     if (!ref.mounted || turn < _shown) return; // daha yeni bir istek önce döndü
     _shown = turn;
     _fresh = true;
-    state = _library(replies, chatModelsOf(reply ?? const {}), engineError);
+    state = _library(replies, reply ?? const {}, engineError);
     for (final (i, path) in _paths.indexed) {
       unawaited(cache.write(path, replies[i]));
     }
@@ -321,6 +323,7 @@ class ConversationNotifier extends Notifier<Conversation> {
       m.searchQuery = d['searchQuery'] as String? ?? '';
       m.readingDone = (d['reading'] as Map?)?['done'] as int? ?? 0;
       m.readingTotal = (d['reading'] as Map?)?['total'] as int? ?? 0;
+      if (d['calls'] != null) m.calls = callsOf(d);
       if (d['sources'] != null) m.sources = [for (final s in d['sources'] as List) Source((s as Map).cast<String, dynamic>())];
     }
 
@@ -447,7 +450,17 @@ class ChoicesNotifier extends Notifier<Choices> {
 typedef Read = T Function<T>(ProviderListenable<T>);
 
 /// Soruyu gönderir; sohbet yoksa seçimlerle açar. Bağlantı yoksa sıraya koyar; sesli soru sıraya girmez, hata verir. Sohbetin kimliğini döner.
-Future<String> sendQuestion(Read read, String? chatId, String text, {List<String> images = const [], List<String> files = const [], bool web = false, bool spoken = false, String? editOf}) async {
+Future<String> sendQuestion(
+  Read read,
+  String? chatId,
+  String text, {
+  List<String> images = const [],
+  List<String> files = const [],
+  bool web = false,
+  bool tools = false,
+  bool spoken = false,
+  String? editOf,
+}) async {
   final api = read(apiProvider), library = read(libraryProvider), choices = read(choicesProvider), outbox = read(outboxProvider.notifier);
   final online = read(liveProvider), behind = read(outboxProvider).any((o) => o.chatId == chatId);
   var model = read(choicesProvider.notifier).modelFor(library);
@@ -477,6 +490,7 @@ Future<String> sendQuestion(Read read, String? chatId, String text, {List<String
       if (images.isNotEmpty) 'images': images,
       if (files.isNotEmpty) 'files': files,
       if (web) 'web': true,
+      if (tools) 'tools': true,
       if (spoken) 'spoken': true,
       'editOf': ?editOf,
     },

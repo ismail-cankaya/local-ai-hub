@@ -23,6 +23,7 @@ import { TalkBar, useTalk } from './TalkBar'
 import { speakAnswer } from './speaker'
 import { SpeechPage } from './Speech'
 import { ChatList } from './Sidebar'
+import { ToolsPage } from './Tools'
 import { TrashPage } from './Trash'
 import { WebSearchPage } from './WebSearch'
 
@@ -76,10 +77,10 @@ function Hub({ local }: { local: boolean }) {
   const [projectId, setProjectId] = useState('')
   const [memoryOff, setMemoryOff] = useState(false)
   const [collectionId, setCollectionId] = useState('')
-  const { assistants, prompts, collections, canSearch, canDictate, canSpeak } = useLibrary(path, problem !== 'network')
+  const { assistants, prompts, collections, toolScores, canSearch, canDictate, canSpeak } = useLibrary(path, problem !== 'network')
   const assistant = assistants.find((a) => a.id === assistantId)
 
-  const ask = async (chat: string | null, text: string, extra?: { editOf?: string; images?: string[]; files?: string[]; web?: boolean; spoken?: boolean }) => {
+  const ask = async (chat: string | null, text: string, extra?: { editOf?: string; images?: string[]; files?: string[]; web?: boolean; tools?: boolean; spoken?: boolean }) => {
     // Asistanın ya da projenin modeli kurulu değilse seçili model kullanılır.
     const project = projects?.find((p) => p.id === projectId)
     const installedModel = (name?: string) => (models?.some((m) => m.name === name) ? name : undefined)
@@ -145,9 +146,16 @@ function Hub({ local }: { local: boolean }) {
     ['/compare', 'nav.compare'],
     ['/pictures', 'nav.pictures'],
     ['/speech', 'nav.speech'],
+    ['/tools', 'nav.tools'],
     ...(local ? [['/web-search', 'nav.search'], ['/devices', 'nav.devices'], ['/backups', 'nav.backups']] as const : []),
     ['/trash', 'nav.trash'],
   ] as const
+  // Seçim yapılmadıysa sohbetin son sorusu nasılsa öyle sürer.
+  const [toolChoice, setToolChoice] = useState<{ chat: string | null; on: boolean } | null>(null)
+  const tools = toolChoice?.chat === chatId ? toolChoice.on : (messages?.findLast((m) => m.role === 'user')?.tools ?? false)
+  const toolScore = toolScores.find((s) => s.model === model)
+  const toolWarning = !models?.find((m) => m.name === model)?.tools ? null
+    : !toolScore ? t('tools.unmeasured') : toolScore.passed / toolScore.total < 0.8 ? t('tools.weak', { passed: toolScore.passed, total: toolScore.total }) : ''
   const canSend = problem === null && model !== ''
 
   return (
@@ -175,6 +183,8 @@ function Hub({ local }: { local: boolean }) {
         <PicturesPage />
       ) : path === '/speech' ? (
         <SpeechPage />
+      ) : path === '/tools' ? (
+        <ToolsPage local={local} />
       ) : path === '/web-search' ? (
         <WebSearchPage />
       ) : path === '/devices' ? (
@@ -244,12 +254,15 @@ function Hub({ local }: { local: boolean }) {
             onModel={choose}
             canSend={canSend}
             canSearch={canSearch}
+            toolWarning={toolWarning}
+            tools={tools}
+            onTools={(on) => setToolChoice({ chat: chatId, on })}
             canDictate={canDictate}
             onDictate={async (wav) => { let text = ''; await attempt(async () => { text = await api.transcribe(await wav) }); return text }}
             attempt={attempt}
             onTalk={canDictate && canSpeak && canSend && !runId ? () => void attempt(startTalk) : undefined}
             running={runId !== undefined}
-            onSend={(text, images, files, web) => send(text, { ...(images.length && { images }), ...(files.length && { files }), ...(web && { web }) })}
+            onSend={(text, images, files, web) => send(text, { ...(images.length && { images }), ...(files.length && { files }), ...(web && { web }), ...(tools && toolWarning !== null && { tools }) })}
             onAttach={async (file) => {
               let added: Added | null = null
               await attempt(async () => {

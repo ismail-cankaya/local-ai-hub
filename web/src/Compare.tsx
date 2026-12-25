@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, codeOf, type EvalAnswer, type Evals, type Model } from './api'
+import { api, codeOf, type EvalAnswer, type Evals, type Model, type Score } from './api'
 import { errorText, t } from './i18n'
 import { Markdown } from './Markdown'
 
@@ -35,6 +35,8 @@ export function ComparePage({ models, problem }: { models: Model[] | null; probl
   const warning = problem ?? failure
   const done = job?.answers.filter((a) => a.done).length ?? 0
 
+  const capable = models?.filter((m) => m.tools).map((m) => m.name) ?? []
+  const results = job?.models.map((m) => <ExamAnswers key={m} model={m} answers={job.answers.filter((a) => a.model === m && a.done)} />)
   return (
     <main className="page">
       <div className="column wide">
@@ -71,22 +73,32 @@ export function ComparePage({ models, problem }: { models: Model[] | null; probl
         )}
         <h2>{t('exam.title')}</h2>
         <p className="lead">{t('exam.body')}</p>
-        {state && state.scores.length > 0 && (
-          <div className="table">
-            <table>
-              <thead><tr><th>{t('composer.model')}</th><th>{t('exam.score')}</th><th>{t('exam.speed')}</th></tr></thead>
-              <tbody>
-                {state.scores.map((s) => (
-                  <tr key={s.model}><td>{s.model}</td><td>{`${s.passed} / ${s.total}`}</td><td>{speed(s.outputTokens, s.durationMs)}</td></tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {state && <Scores scores={state.scores} />}
         <button type="button" className="release" disabled={!canStart} onClick={() => void run(() => api.startEval(names))}>{t('exam.start')}</button>
-        {job?.kind === 'exam' && job.models.map((m) => <ExamAnswers key={m} model={m} answers={job.answers.filter((a) => a.model === m && a.done)} />)}
+        {job?.kind === 'exam' && results}
+        <h2>{t('toolExam.title')}</h2>
+        <p className="lead">{t('toolExam.body')}</p>
+        {state && <Scores scores={state.toolScores} />}
+        <button type="button" className="release" disabled={!canStart || !capable.length} onClick={() => void run(() => api.startEval(capable, undefined, true))}>{t('toolExam.start')}</button>
+        {job?.kind === 'tools' && results}
       </div>
     </main>
+  )
+}
+
+function Scores({ scores }: { scores: Score[] }) {
+  if (!scores.length) return null
+  return (
+    <div className="table">
+      <table>
+        <thead><tr><th>{t('composer.model')}</th><th>{t('exam.score')}</th><th>{t('exam.speed')}</th></tr></thead>
+        <tbody>
+          {scores.map((s) => (
+            <tr key={s.model}><td>{s.model}</td><td>{`${s.passed} / ${s.total}`}</td><td>{speed(s.outputTokens, s.durationMs)}</td></tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 

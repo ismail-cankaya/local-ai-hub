@@ -17,6 +17,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/speech"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/tools"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/voice"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/websearch"
 )
@@ -85,7 +86,7 @@ func (s *server) sendMessage(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		ID, Content, Model, EditOf string
 		Images, Files              []string
-		Web, Notify, Spoken        bool
+		Web, Tools, Notify, Spoken bool
 	}
 	if !readJSON(w, r, &in) || !requireModel(w, in.Model) || !goodID(w, in.ID) {
 		return
@@ -103,7 +104,7 @@ func (s *server) sendMessage(w http.ResponseWriter, r *http.Request) {
 	if id := r.PathValue("id"); in.EditOf != "" {
 		turn, err = s.Runs.Edit(r.Context(), store.LocalUserID, id, in.EditOf, in.Content, in.Model)
 	} else {
-		turn, err = s.Runs.SendWith(r.Context(), store.LocalUserID, id, in.Content, in.Model, store.Attachments{ID: in.ID, Images: in.Images, Files: in.Files, Web: in.Web, Notify: in.Notify, Spoken: in.Spoken})
+		turn, err = s.Runs.SendWith(r.Context(), store.LocalUserID, id, in.Content, in.Model, store.Attachments{ID: in.ID, Images: in.Images, Files: in.Files, Web: in.Web, Tools: in.Tools, Notify: in.Notify, Spoken: in.Spoken})
 	}
 	if errors.Is(err, store.ErrDuplicate) {
 		writeJSON(w, http.StatusOK, map[string]any{"duplicate": true})
@@ -176,7 +177,7 @@ func (s *server) streamRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer sub.Close()
-	if event("snapshot", map[string]any{"content": sub.Snapshot, "queued": sub.Queued, "reading": sub.Reading, "sources": sub.Sources, "searchQuery": sub.Query}) != nil {
+	if event("snapshot", map[string]any{"content": sub.Snapshot, "queued": sub.Queued, "reading": sub.Reading, "sources": sub.Sources, "searchQuery": sub.Query, "calls": sub.Calls}) != nil {
 		return
 	}
 	beat := time.NewTicker(15 * time.Second)
@@ -198,7 +199,7 @@ func (s *server) streamRun(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if ev.Text == "" {
-				if event("state", map[string]any{"queued": ev.Queued, "reading": ev.Reading, "sources": ev.Sources, "searchQuery": ev.Query}) != nil {
+				if event("state", map[string]any{"queued": ev.Queued, "reading": ev.Reading, "sources": ev.Sources, "searchQuery": ev.Query, "calls": ev.Calls}) != nil {
 					return
 				}
 				continue
@@ -240,7 +241,7 @@ func fail(w http.ResponseWriter, err error) {
 		return
 	}
 	switch {
-	case errors.Is(err, store.ErrNotFound):
+	case errors.Is(err, store.ErrNotFound), errors.Is(err, tools.ErrUnknown):
 		writeError(w, http.StatusNotFound, "not_found")
 	case errors.Is(err, speech.ErrNotInstalled):
 		writeError(w, http.StatusConflict, "speech_missing")
@@ -273,6 +274,10 @@ func fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, "chat_busy")
 	case errors.Is(err, runs.ErrEmpty):
 		writeError(w, http.StatusBadRequest, "empty_message")
+	case errors.Is(err, runs.ErrNoCall):
+		writeError(w, http.StatusConflict, "call_not_waiting")
+	case errors.Is(err, runs.ErrDecision):
+		writeError(w, http.StatusBadRequest, "bad_decision")
 	case errors.Is(err, runs.ErrTooLong):
 		writeError(w, http.StatusBadRequest, "message_too_long")
 	case errors.Is(err, runs.ErrNoVision):

@@ -2,6 +2,7 @@ package evals
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -95,7 +96,7 @@ func TestExamGroupsByModelScoresAndPersists(t *testing.T) {
 	if len(j.Answers) != 24 || s.order[0] != "iyi" || s.order[11] != "iyi" || s.order[12] != "zayıf" {
 		t.Fatalf("sıra: %v", s.order)
 	}
-	scores, err := r.Scores(context.Background())
+	scores, err := r.Scores(context.Background(), "exam")
 	if err != nil || len(scores) != 2 {
 		t.Fatalf("%+v %v", scores, err)
 	}
@@ -118,7 +119,7 @@ func TestCompareIsNotScored(t *testing.T) {
 	if j.Answers[0].Text != "a:soru" || j.Answers[0].Passed != nil || j.Answers[1].ErrorCode != "model_not_found" {
 		t.Fatalf("%+v", j.Answers)
 	}
-	if scores, _ := r.Scores(context.Background()); len(scores) != 0 {
+	if scores, _ := r.Scores(context.Background(), "exam"); len(scores) != 0 {
 		t.Fatalf("kıyaslama puana yazıldı: %+v", scores)
 	}
 }
@@ -133,7 +134,28 @@ func TestCancelledExamIsNotScored(t *testing.T) {
 	if j := wait(t, r); !j.Cancelled {
 		t.Fatalf("%+v", j)
 	}
-	if scores, _ := r.Scores(context.Background()); len(scores) != 0 {
+	if scores, _ := r.Scores(context.Background(), "exam"); len(scores) != 0 {
 		t.Fatal("yarım sınama puanlandı")
+	}
+}
+
+func TestToolQuestionScoring(t *testing.T) {
+	call := func(name, args string) engine.ToolCall {
+		return engine.ToolCall{Name: name, Arguments: json.RawMessage(args)}
+	}
+	known := map[string]bool{}
+	for _, s := range toolSpecs() {
+		known[s.Name] = true
+	}
+	for _, q := range ToolQuestions() {
+		if q.Tool != "" && !known[q.Tool] {
+			t.Errorf("%s olmayan bir araç bekliyor: %s", q.ID, q.Tool)
+		}
+		if q.calls([]engine.ToolCall{call("delete_file", `{"name":"rapor.docx"}`)}) || q.calls(nil) != (q.Tool == "") {
+			t.Errorf("%s yanlış puanlanıyor", q.ID)
+		}
+		if q.ID == "carpma" && (!q.calls([]engine.ToolCall{call("calculate", `{"expression":"3847 * 296"}`)}) || q.calls([]engine.ToolCall{call("calculate", `{"expression":"3847 + 296"}`)})) {
+			t.Error("çarpma yanlış puanlanıyor")
+		}
 	}
 }

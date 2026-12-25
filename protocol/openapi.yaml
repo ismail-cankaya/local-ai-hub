@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: local-ai-hub API
-  version: 4.4.0
+  version: 5.0.0
   description: |
     Yalnızca 127.0.0.1 üzerinde sunulur. Gövdeli istekler application/json olmalıdır.
     Uzak cihaz eşleşmeden yalnızca /session ve /pairing/claim uçlarına ulaşır, ötekiler 401 döner.
@@ -348,6 +348,25 @@ paths:
     get:
       summary: En çok 480 piksellik JPEG
       responses: { '200': { description: Görsel, content: { image/jpeg: {} } } }
+  /tools:
+    get:
+      summary: Araçlar, düzeyleri ve modellerin son araç sınaması
+      responses: { '200': { description: "tools (name, level, enabled), scores" } }
+    post:
+      summary: Aracı açar ya da kapatır (name, enabled); yalnızca bilgisayardan
+      responses: { '200': { description: Güncel liste }, '404': { description: not_found } }
+  /tool-calls:
+    get:
+      summary: Denetim kaydı, en yeniden eskiye 50'şer
+      parameters: [{ name: before, in: query, schema: { type: integer } }]
+      responses: { '200': { description: "calls, more" } }
+  /runs/{id}/calls/{call}:
+    post:
+      summary: Bekleyen araç çağrısına karar verir (decision once, chat ya da deny)
+      responses:
+        '200': { description: Tamam }
+        '400': { description: bad_decision }
+        '409': { description: call_not_waiting }
   /evals:
     get:
       summary: Son deneme ve modellerin son sınama puanları
@@ -394,7 +413,7 @@ paths:
             schema:
               type: object
               required: [content, model]
-              properties: { id: { type: string, pattern: '^[A-Z2-7]{26}$' }, web: { type: boolean }, notify: { type: boolean }, spoken: { type: boolean }, content: { type: string }, model: { type: string }, editOf: { type: string }, images: { type: array, maxItems: 4, items: { type: string } }, files: { type: array, maxItems: 5, items: { type: string } } }
+              properties: { id: { type: string, pattern: '^[A-Z2-7]{26}$' }, web: { type: boolean }, notify: { type: boolean }, spoken: { type: boolean }, tools: { type: boolean }, content: { type: string }, model: { type: string }, editOf: { type: string }, images: { type: array, maxItems: 4, items: { type: string } }, files: { type: array, maxItems: 5, items: { type: string } } }
       responses:
         '200': { description: "duplicate: true; bu kimlikli mesaj zaten kayıtlı" }
         '202': { $ref: '#/components/responses/Turn' }
