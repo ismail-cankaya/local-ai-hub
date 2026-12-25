@@ -72,6 +72,26 @@ export interface Source {
 export type Decision = 'once' | 'chat' | 'deny'
 export type Level = 'read' | 'network' | 'write' | 'execute' | 'danger'
 
+export interface CallFile {
+  id: string
+  name: string
+  mime: string
+  size: number
+}
+
+/** Kapalı ortamda çalıştırılacak Python; dosyalar base64. */
+export interface PythonJob {
+  code: string
+  files: { name: string; data: string }[]
+  packages: string[]
+}
+
+export interface PythonOutcome {
+  output: string
+  error?: string
+  files?: { name: string; data: string }[]
+}
+
 export interface ToolCall {
   id: string
   name: string
@@ -80,6 +100,7 @@ export interface ToolCall {
   status: 'waiting' | 'running' | 'done' | 'denied' | 'failed' | 'cancelled'
   decision?: Decision
   result?: string
+  files?: CallFile[]
   createdAt: number
   /** Yalnızca beklerken: "bu sohbette hep" denebilir. */
   canRemember?: boolean
@@ -336,7 +357,7 @@ export const imageUrl = (image: Image) => `/api/v1/images/${image.id}`
 /** Servis bu cihazı artık tanımadığında yayımlanır. */
 export const UNPAIRED = 'hub:unpaired'
 
-export type HelperKind = 'speech-program' | 'speech-model' | 'voice-program' | 'voice' | 'image-program' | 'image-model' | 'image-upscaler'
+export type HelperKind = 'speech-program' | 'speech-model' | 'voice-program' | 'voice' | 'image-program' | 'image-model' | 'image-upscaler' | 'python-packages'
 
 export interface PictureSettings {
   prompt: string
@@ -370,7 +391,7 @@ export interface Picture extends PictureSettings {
 }
 
 export interface Helpers {
-  items: { id: 'whisper' | 'whisper-turbo' | 'whisper-medium' | 'whisper-small' | 'sherpa' | 'voice-fettah' | 'voice-fahrettin' | 'voice-dfki' | 'sd' | 'flux2-klein' | 'z-image' | 'upscaler'; kind: HelperKind; sizeBytes: number; installed: boolean }[]
+  items: { id: 'whisper' | 'whisper-turbo' | 'whisper-medium' | 'whisper-small' | 'sherpa' | 'voice-fettah' | 'voice-fahrettin' | 'voice-dfki' | 'sd' | 'flux2-klein' | 'z-image' | 'upscaler' | 'python-data'; kind: HelperKind; sizeBytes: number; installed: boolean }[]
   downloads: Download[]
 }
 
@@ -511,6 +532,8 @@ export const api = {
   deleteModel: (name: string) => request(`/models?name=${encodeURIComponent(name)}`, {}, 'DELETE'),
   cancel: (runId: string) => request(`/runs/${runId}/cancel`, {}),
   decide: (runId: string, callId: string, decision: Decision) => request(`/runs/${runId}/calls/${callId}`, { decision }),
+  claimJob: (id: string) => request<{ job: PythonJob }>(`/sandbox/jobs/${id}/claim`, {}).then((r) => r.job),
+  finishJob: (id: string, outcome: PythonOutcome) => request(`/sandbox/jobs/${id}/result`, outcome),
   tools: () => request<Tools>('/tools'),
   setTool: (name: string, enabled: boolean) => request<Tools>('/tools', { name, enabled }),
   connections: () => request<{ connections: Connection[] }>('/connections').then(connectionsOf),

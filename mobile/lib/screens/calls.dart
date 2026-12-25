@@ -18,16 +18,30 @@ String describeArguments(Json args) {
 }
 
 /// Cevap yazılırken çağrılan araçlar; onay bekleyen çağrı düğmeleriyle görünür.
-class CallsView extends StatelessWidget {
+class CallsView extends ConsumerWidget {
   const CallsView(this.message, {super.key});
   final Message message;
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context, WidgetRef ref) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      for (final c in message.calls)
+      for (final c in message.calls) ...[
         if (c.status == 'waiting' && message.running && message.runId != null) ApprovalCard(key: ValueKey(c.id), call: c, runId: message.runId!) else _Entry(c),
+        for (final p in c.pictures)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.network(
+                '${ref.read(apiProvider).uri('/call-files/${p.id}')}',
+                headers: ref.read(apiProvider).headers,
+                semanticLabel: p.name,
+                errorBuilder: (_, _, _) => const Icon(Icons.broken_image_outlined),
+              ),
+            ),
+          ),
+      ],
     ],
   );
 }

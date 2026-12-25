@@ -179,7 +179,7 @@ func (l *toolLoop) call(ctx context.Context, c engine.ToolCall, room int) (strin
 	if err := l.save(ctx, rec); err != nil {
 		return "", err
 	}
-	text, err := l.execute(ctx, l.list[at], c.Arguments, room)
+	text, err := l.execute(ctx, &rec, l.list[at], c.Arguments, room)
 	if ctx.Err() != nil {
 		return "", ctx.Err()
 	}
@@ -193,12 +193,18 @@ func (l *toolLoop) call(ctx context.Context, c engine.ToolCall, room int) (strin
 	return text, l.finish(ctx, rec, text)
 }
 
-func (l *toolLoop) execute(ctx context.Context, t tools.Tool, args json.RawMessage, room int) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, toolTimeout)
+func (l *toolLoop) execute(ctx context.Context, rec *store.ToolCall, t tools.Tool, args json.RawMessage, room int) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, cmp.Or(t.Timeout, toolTimeout))
 	defer cancel()
 	res, err := t.Run(ctx, tools.Call{UserID: l.userID, ChatID: l.chatID, Args: args})
 	if err != nil {
 		return "", err
+	}
+	if len(res.Files) > 0 {
+		if err := l.store.AddCallFiles(ctx, rec.ID, res.Files); err != nil {
+			return "", err
+		}
+		rec.Files = res.Files
 	}
 	var b strings.Builder
 	for i := range res.Sources {

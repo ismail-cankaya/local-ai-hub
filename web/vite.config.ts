@@ -4,10 +4,14 @@ import { defineConfig } from 'vitest/config'
 
 const api = 'http://127.0.0.1:7410'
 
-/** Diyagram kütüphanesi önizleme çerçevesine sabit adresten verilir (ADR-0020). */
+/** Kapalı çerçevelerin kütüphaneleri sabit adresten verilir (ADR-0020). */
 const vendor: Plugin = {
   name: 'vendor',
   async generateBundle() {
+    // Python kapalı çerçeveye bellekten verilir (ADR-0030).
+    for (const name of ['pyodide.mjs', 'pyodide.asm.mjs', 'pyodide.asm.wasm', 'python_stdlib.zip', 'pyodide-lock.json']) {
+      this.emitFile({ type: 'asset', fileName: `vendor/pyodide/${name}`, source: await this.fs.readFile(`node_modules/pyodide/${name}`) })
+    }
     this.emitFile({ type: 'asset', fileName: 'vendor/mermaid.js', source: await this.fs.readFile('node_modules/mermaid/dist/mermaid.min.js') })
   },
 }

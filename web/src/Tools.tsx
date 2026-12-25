@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, codeOf, type ToolCall, type ToolInfo } from './api'
 import { Entry, toolName } from './Calls'
+import { HelperList, useHelpers } from './Helpers'
 import { follow } from './hooks'
 import { errorText, t, textOr } from './i18n'
+
+const nothing = () => {}
 
 /** Hangi araçların açık olduğu ve bugüne kadarki çağrıların kaydı. */
 export function ToolsPage({ local }: { local: boolean }) {
   const [tools, setTools] = useState<ToolInfo[]>([])
   const [log, setLog] = useState<{ calls: ToolCall[]; more: boolean }>({ calls: [], more: false })
+  const helpers = useHelpers(nothing)
   const [failure, setFailure] = useState<string | null>(null)
   const run = useCallback(async (action: () => Promise<void>) => {
     setFailure(null)
@@ -38,6 +42,8 @@ export function ToolsPage({ local }: { local: boolean }) {
           ))}
         </ul>
         {!local && <p className="help">{t('tools.localOnly')}</p>}
+        <h2>{t('tools.packages')}</h2>
+        <HelperList kinds={['python-packages']} state={helpers} onChanged={nothing} />
         <h2>{t('tools.log')}</h2>
         {log.calls.length === 0 && <p className="help">{t('tools.logEmpty')}</p>}
         <ul className="calls">

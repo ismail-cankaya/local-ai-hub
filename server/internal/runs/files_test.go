@@ -34,7 +34,7 @@ func askFile(t *testing.T, question string, parts []store.FilePart, reply func(e
 	m, s, _, chat := setup(t)
 	e := &replyEngine{reply: reply}
 	m.engine = e
-	f, err := s.AddFile(ctx, store.LocalUserID, "ders.pdf", 1, parts)
+	f, err := s.AddFile(ctx, store.LocalUserID, "ders.pdf", 1, parts, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestFileStaysForTheNextQuestion(t *testing.T) {
 	m, s, _, chat := setup(t)
 	e := &replyEngine{reply: func(engine.ChatRequest) string { return "tamam" }}
 	m.engine = e
-	f, _ := s.AddFile(ctx, store.LocalUserID, "a.txt", 1, []store.FilePart{{Label: "satır 1-1", Text: "elma"}})
+	f, _ := s.AddFile(ctx, store.LocalUserID, "a.txt", 1, []store.FilePart{{Label: "satır 1-1", Text: "elma"}}, nil)
 	turn, _ := m.SendWith(ctx, store.LocalUserID, chat, "bir", "m", store.Attachments{Files: []string{f.ID}})
 	waitStatus(t, s, turn.RunID, store.StatusComplete)
 	waitStatus(t, s, send(t, m, chat, "iki").RunID, store.StatusComplete)

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
 )
@@ -33,6 +34,7 @@ type Call struct {
 type Result struct {
 	Text    string
 	Sources []store.Source
+	Files   []store.CallFile // kullanıcıya gösterilir, modele yalnızca adları metinde gider
 }
 
 type Tool struct {
@@ -42,7 +44,9 @@ type Tool struct {
 	Description string
 	Parameters  json.RawMessage // JSON Schema
 	Run         func(ctx context.Context, c Call) (Result, error)
-	Ready       func(ctx context.Context, c Call) bool // nil: her zaman
+	Ready       func(ctx context.Context, c Call) bool   // nil: her zaman
+	Describe    func(ctx context.Context, c Call) string // sohbete göre değişen açıklama
+	Timeout     time.Duration                            // 0: genel sınır
 }
 
 // Info arayüzün gördüğü araçtır.
@@ -122,6 +126,9 @@ func (b *Box) Available(ctx context.Context, c Call) ([]Tool, error) {
 	var out []Tool
 	for _, t := range b.tools {
 		if !slices.Contains(off, t.Name) && (t.Ready == nil || t.Ready(ctx, c)) {
+			if t.Describe != nil {
+				t.Description = t.Describe(ctx, c)
+			}
 			out = append(out, t)
 		}
 	}

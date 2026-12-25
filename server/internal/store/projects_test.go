@@ -10,7 +10,7 @@ func TestProjectKnowledgeStaysInside(t *testing.T) {
 	s, _ := open(t)
 	a := must(s.SaveProject(ctx, LocalUserID, Project{Name: "A", Instructions: "A talimatı"}, ""))
 	b := must(s.SaveProject(ctx, LocalUserID, Project{Name: "B"}, ""))
-	must(s.PutItem(ctx, LocalUserID, a.CollectionID, Item{Name: "a.txt"}, []FilePart{{Label: "satır 1-1", Text: "gizli elma"}}))
+	must(s.PutItem(ctx, LocalUserID, a.CollectionID, Item{Name: "a.txt"}, []FilePart{{Label: "satır 1-1", Text: "gizli elma"}}, nil))
 	inA := must(s.CreateChatWith(ctx, LocalUserID, NewChat{Model: "m", ProjectID: a.ID}))
 	inB := must(s.CreateChatWith(ctx, LocalUserID, NewChat{Model: "m", ProjectID: b.ID}))
 	find := func(chat string) int {
@@ -42,7 +42,7 @@ func TestProjectKnowledgeStaysInside(t *testing.T) {
 func TestDeletingAProjectKeepsItsChats(t *testing.T) {
 	s, _ := open(t)
 	p := must(s.SaveProject(ctx, LocalUserID, Project{Name: "A"}, ""))
-	must(s.PutItem(ctx, LocalUserID, p.CollectionID, Item{Name: "a.txt"}, []FilePart{{Label: "x", Text: "elma"}}))
+	must(s.PutItem(ctx, LocalUserID, p.CollectionID, Item{Name: "a.txt"}, []FilePart{{Label: "x", Text: "elma"}}, nil))
 	c := must(s.CreateChatWith(ctx, LocalUserID, NewChat{Model: "m", ProjectID: p.ID}))
 	if err := s.DeleteCollection(ctx, LocalUserID, p.CollectionID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("proje havuzu tek başına silindi: %v", err)

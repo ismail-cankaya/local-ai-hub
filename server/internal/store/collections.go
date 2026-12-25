@@ -151,7 +151,7 @@ func (s *Store) ListItems(ctx context.Context, userID, collectionID string) ([]I
 }
 
 // PutItem dosyayı havuza koyar; item.ID doluysa eskisinin yerine geçer. Okunamayan dosya bölümsüz ve hata koduyla gelir.
-func (s *Store) PutItem(ctx context.Context, userID, collectionID string, item Item, parts []FilePart) (Item, error) {
+func (s *Store) PutItem(ctx context.Context, userID, collectionID string, item Item, parts []FilePart, data []byte) (Item, error) {
 	err := s.tx(ctx, func(tx *sql.Tx) error {
 		if err := oneRow(tx.ExecContext(ctx, `UPDATE collections SET synced_at = synced_at WHERE id = ? AND user_id = ?`, collectionID, userID)); err != nil {
 			return err
@@ -164,7 +164,7 @@ func (s *Store) PutItem(ctx context.Context, userID, collectionID string, item I
 		item.ID, item.FileID = rand.Text(), ""
 		if len(parts) > 0 {
 			f := File{ID: rand.Text(), Name: item.Name, Size: item.Size, CreatedAt: now()}
-			if err := insertFile(ctx, tx, userID, f, parts); err != nil {
+			if err := insertFile(ctx, tx, userID, f, parts, data); err != nil {
 				return err
 			}
 			if err := indexParts(ctx, tx, f.ID); err != nil {

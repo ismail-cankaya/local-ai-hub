@@ -43,8 +43,14 @@ class ToolCall {
       status = j['status'] as String,
       result = j['result'] as String? ?? '',
       arguments = (j['arguments'] as Map? ?? const {}).cast<String, dynamic>(),
-      canRemember = j['canRemember'] as bool? ?? false;
+      canRemember = j['canRemember'] as bool? ?? false,
+      // Yalnızca resimler gösterilir; SVG'yi Flutter çizemez.
+      pictures = [
+        for (final f in j['files'] as List? ?? const [])
+          if ((f as Map)['mime'] != 'image/svg+xml' && (f['mime'] as String).startsWith('image/')) (id: f['id'] as String, name: f['name'] as String),
+      ];
   final String id, name, level, status, result;
+  final List<({String id, String name})> pictures;
   final Json arguments;
   final bool canRemember;
 }

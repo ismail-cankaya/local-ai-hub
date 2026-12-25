@@ -37,15 +37,21 @@ const fileColumns = `f.id, f.name, f.size, (SELECT count(*) FROM file_parts WHER
 // unusedFile hiçbir yere bağlı olmayan dosyayı tanımlar; dosyayı kullanan her tablo buraya eklenir.
 const unusedFile = `id NOT IN (SELECT file_id FROM message_files) AND id NOT IN (SELECT file_id FROM collection_items WHERE file_id IS NOT NULL)`
 
-func (s *Store) AddFile(ctx context.Context, userID, name string, size int64, parts []FilePart) (File, error) {
+// AddFile dosyayı ekler; data dosyanın aslıdır, nil ise saklanmaz.
+func (s *Store) AddFile(ctx context.Context, userID, name string, size int64, parts []FilePart, data []byte) (File, error) {
 	f := File{ID: rand.Text(), Name: name, Size: size, Parts: len(parts), CreatedAt: now()}
-	return f, s.tx(ctx, func(tx *sql.Tx) error { return insertFile(ctx, tx, userID, f, parts) })
+	return f, s.tx(ctx, func(tx *sql.Tx) error { return insertFile(ctx, tx, userID, f, parts, data) })
 }
 
-func insertFile(ctx context.Context, tx *sql.Tx, userID string, f File, parts []FilePart) error {
+func insertFile(ctx context.Context, tx *sql.Tx, userID string, f File, parts []FilePart, data []byte) error {
 	if _, err := tx.ExecContext(ctx, `INSERT INTO files (id, user_id, name, size, created_at) VALUES (?, ?, ?, ?, ?)`,
 		f.ID, userID, f.Name, f.Size, f.CreatedAt); err != nil {
 		return err
+	}
+	if data != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO file_data (file_id, data) VALUES (?, ?)`, f.ID, data); err != nil {
+			return err
+		}
 	}
 	for i, p := range parts {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO file_parts (file_id, position, label, content) VALUES (?, ?, ?, ?)`, f.ID, i, p.Label, p.Text); err != nil {

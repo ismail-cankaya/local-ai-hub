@@ -27,13 +27,21 @@ func (s *server) addFile(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	f, err := s.Store.AddFile(r.Context(), store.LocalUserID, fileName(in.Name), int64(len(data)), storeParts(parts))
+	f, err := s.Store.AddFile(r.Context(), store.LocalUserID, fileName(in.Name), int64(len(data)), storeParts(parts), original(in.Name, data))
 	respond(w, err, map[string]any{"file": f})
 }
 
 func (s *server) readFile(w http.ResponseWriter, r *http.Request) {
 	f, parts, err := s.Store.ReadFile(r.Context(), store.LocalUserID, r.PathValue("id"))
 	respond(w, err, map[string]any{"file": f, "parts": parts})
+}
+
+// original tablo dosyasının aslıdır; Python onu okur (ADR-0030).
+func original(name string, data []byte) []byte {
+	if documents.Tabular(name) {
+		return data
+	}
+	return nil
 }
 
 func storeParts(parts []documents.Part) []store.FilePart {

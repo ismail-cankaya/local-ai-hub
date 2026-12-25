@@ -1,7 +1,7 @@
 {
   "name": "local-ai-hub-web",
   "private": true,
-  "version": "5.1.0",
+  "version": "5.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,6 +12,7 @@
   "dependencies": {
     "@fontsource-variable/instrument-sans": "^5.3.1",
     "mermaid": "^13.0.0",
+    "pyodide": "314.0.8",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",

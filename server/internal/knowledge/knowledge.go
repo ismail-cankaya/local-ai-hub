@@ -136,11 +136,11 @@ func (x *Index) syncFolder(ctx context.Context, c store.Collection) error {
 			return ctx.Err()
 		}
 		now.ID = was.ID
-		parts, err := readFile(ctx, filepath.Join(c.Folder, filepath.FromSlash(path)), now.Size)
+		parts, data, err := readFile(ctx, filepath.Join(c.Folder, filepath.FromSlash(path)), now.Size)
 		if err != nil {
 			now.ErrorCode = documents.Code(err)
 		}
-		if _, err := x.store.PutItem(ctx, c.UserID, c.ID, now, parts); err != nil {
+		if _, err := x.store.PutItem(ctx, c.UserID, c.ID, now, parts, data); err != nil {
 			return err
 		}
 	}
@@ -195,15 +195,20 @@ func skipped(name string) bool {
 	return strings.HasPrefix(name, ".") || strings.HasPrefix(name, "$") || strings.HasPrefix(name, "~$") || name == "node_modules" || name == "AppData"
 }
 
-func readFile(ctx context.Context, path string, size int64) ([]store.FilePart, error) {
+// readFile bölümleri, tablo dosyasıysa aslını da verir.
+func readFile(ctx context.Context, path string, size int64) (parts []store.FilePart, original []byte, err error) {
 	if size > documents.MaxBytes {
-		return nil, documents.ErrTooBig
+		return nil, nil, documents.ErrTooBig
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, documents.ErrBroken
+		return nil, nil, documents.ErrBroken
 	}
-	return Parts(ctx, filepath.Base(path), data)
+	if documents.Tabular(path) {
+		original = data
+	}
+	parts, err = Parts(ctx, filepath.Base(path), data)
+	return parts, original, err
 }
 
 // Parts dosyayı arama boyundaki bölümlere ayırır.

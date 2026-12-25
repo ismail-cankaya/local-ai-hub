@@ -8,7 +8,7 @@ import (
 func TestDeletingACollectionKeepsChatsAndRemovesTheIndex(t *testing.T) {
 	s, _ := open(t)
 	c := must(s.AddCollection(ctx, LocalUserID, "Notlar", ""))
-	f := must(s.PutItem(ctx, LocalUserID, c.ID, Item{Name: "a.txt", Size: 1}, []FilePart{{Label: "satır 1-1", Text: "elma"}}))
+	f := must(s.PutItem(ctx, LocalUserID, c.ID, Item{Name: "a.txt", Size: 1}, []FilePart{{Label: "satır 1-1", Text: "elma"}}, nil))
 	chat := must(s.CreateChatWith(ctx, LocalUserID, NewChat{Model: "m", CollectionID: c.ID}))
 	if got := must(s.SearchWords(ctx, LocalUserID, []string{c.ID}, []string{"elma"}, 5)); len(got) != 1 || got[0].FileID != f.FileID {
 		t.Fatalf("%+v", got)

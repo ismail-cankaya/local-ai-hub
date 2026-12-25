@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: local-ai-hub API
-  version: 5.1.0
+  version: 5.2.0
   description: |
     Yalnızca 127.0.0.1 üzerinde sunulur. Gövdeli istekler application/json olmalıdır.
     Uzak cihaz eşleşmeden yalnızca /session ve /pairing/claim uçlarına ulaşır, ötekiler 401 döner.
@@ -390,6 +390,26 @@ paths:
     post:
       summary: "Aracı görülen tanımıyla açar. Gövde {name, fingerprint}; boş fingerprint kapatır"
       responses: { '200': { description: connections }, '409': { description: Tanım bu arada değişti } }
+  /sandbox/frame:
+    get:
+      summary: Python'un çalıştığı kapalı sayfa; yalnızca çerçeve içinde açılır
+      responses: { '200': { description: HTML }, '403': { description: frame_only } }
+  /sandbox/jobs/{id}/claim:
+    post:
+      summary: "/events'in python olayıyla duyurduğu işi alır; iş tek ekrana verilir"
+      responses: { '200': { description: "job: code, files (base64), packages" }, '409': { description: job_taken } }
+  /sandbox/jobs/{id}/result:
+    post:
+      summary: "Gövde {output, error?, files?}"
+      responses: { '200': { description: Tamam }, '409': { description: job_taken } }
+  /sandbox/packages/{name}:
+    get:
+      summary: Kurulu Python paketi
+      responses: { '200': { description: Dosya }, '404': { description: Kurulu değil } }
+  /call-files/{id}:
+    get:
+      summary: Aracın ürettiği dosya; resim olmayan yalnızca indirilir
+      responses: { '200': { description: Dosya } }
   /evals:
     get:
       summary: Son deneme ve modellerin son sınama puanları

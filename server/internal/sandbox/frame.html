@@ -1,0 +1,58 @@
+<!doctype html>
+<meta charset="utf-8">
+<script type="text/plain" id="worker">
+'use strict'
+const LIMIT = 20000, HOME = '/home/pyodide'
+const text = (data) => new TextDecoder().decode(data)
+const load = (data) => import(URL.createObjectURL(new Blob([data], { type: 'text/javascript' })))
+onmessage = async ({ data: { core, wheels, files, code } }) => {
+  let output = ''
+  const say = (line) => { if (output.length < LIMIT) output += line + '\n' }
+  // Pyodide kendi parçalarını buradan alır; başka her adres tarayıcı kuralına takılır.
+  const parts = new Map(core.map((f) => ['http://core/' + f.name, f.data]))
+  globalThis.fetch = async (address) => {
+    const body = parts.get(String(address.url ?? address))
+    if (!body) throw new TypeError('Ağ kapalı')
+    return new Response(body, { headers: { 'Content-Type': String(address).endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' } })
+  }
+  try {
+    const { loadPyodide } = await load(parts.get('http://core/pyodide.mjs'))
+    const { default: createPyodideModule } = await load(parts.get('http://core/pyodide.asm.mjs'))
+    const py = await loadPyodide({ indexURL: 'http://core/', packageBaseUrl: 'http://core/', createPyodideModule, env: { HOME, MPLBACKEND: 'Agg' }, stdout: say, stderr: say })
+    for (const w of wheels) py.unpackArchive(w.data, 'wheel')
+    const FS = py.FS
+    for (const f of files) FS.writeFile(`${HOME}/${f.name.replaceAll('/', '_')}`, new Uint8Array(f.data))
+    const list = () => FS.readdir(HOME).filter((n) => !n.startsWith('.')).flatMap((name) => {
+      const s = FS.stat(`${HOME}/${name}`)
+      return FS.isFile(s.mode) ? [{ name, mark: `${s.size} ${+s.mtime}` }] : []
+    })
+    const before = new Map(list().map((f) => [f.name, f.mark]))
+    const changed = () => list().filter((f) => before.get(f.name) !== f.mark).map((f) => f.name)
+    await py.runPythonAsync("import warnings\nwarnings.filterwarnings('ignore', category=DeprecationWarning)")
+    if (wheels.length) await py.runPythonAsync('import matplotlib.pyplot as _p\n_p.show = lambda *a, **k: None\ndel _p')
+    postMessage({ started: true })
+    const last = await py.runPythonAsync(code, { filename: 'kod.py' })
+    if (last !== undefined && last !== null) say(String(last))
+    if (wheels.length && !changed().some((n) => /\.(png|jpe?g|svg)$/i.test(n))) {
+      await py.runPythonAsync("import matplotlib.pyplot as _p\nfor _n in _p.get_fignums(): _p.figure(_n).savefig(f'grafik-{_n}.png', dpi=150, bbox_inches='tight')")
+    }
+    const made = changed().slice(0, 5).map((name) => ({ name, data: FS.readFile(`${HOME}/${name}`) }))
+    postMessage({ output, files: made })
+  } catch (e) {
+    // Pyodide'ın kendi satırları modele yaramaz; kullanıcının kodundan başlatılır.
+    const message = String(e?.message ?? e), at = message.indexOf('  File "kod.py"')
+    postMessage({ output, error: at < 0 ? message : message.slice(at) })
+  }
+}
+</script>
+<script>
+  let worker
+  onmessage = (e) => {
+    if (e.source !== parent || worker) return
+    worker = new Worker(URL.createObjectURL(new Blob([document.getElementById('worker').textContent], { type: 'text/javascript' })))
+    worker.onmessage = (m) => parent.postMessage(m.data, '*')
+    worker.onerror = (m) => parent.postMessage({ output: '', error: m.message || 'Çalıştırma ortamı açılamadı' }, '*')
+    worker.postMessage(e.data)
+  }
+  parent.postMessage({ ready: true }, '*')
+</script>

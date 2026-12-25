@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { api, codeOf, type Decision, type ToolCall } from './api'
-import { errorText, t, textOr } from './i18n'
+import { api, codeOf, type CallFile, type Decision, type ToolCall } from './api'
+import { errorText, formatSize, t, textOr } from './i18n'
 
 export const toolName = (name: string) => textOr(`tool.${name}`, name.replace('__', ': '))
 
@@ -15,8 +15,20 @@ export function describeArguments(args: Record<string, unknown>): string {
 export function Calls({ calls, runId }: { calls: ToolCall[]; runId?: string }) {
   return (
     <ul className="calls" aria-label={t('calls.title')}>
-      {calls.map((c) => <li key={c.id}>{c.status === 'waiting' && runId ? <Approval call={c} runId={runId} /> : <Entry call={c} />}</li>)}
+      {calls.map((c) => <li key={c.id}>{c.status === 'waiting' && runId ? <Approval call={c} runId={runId} /> : <><Entry call={c} /><Made files={c.files} /></>}</li>)}
     </ul>
+  )
+}
+
+/** Aracın ürettiği dosyalar: resimler görünür, ötekiler indirilir. */
+function Made({ files }: { files?: CallFile[] }) {
+  if (!files?.length) return null
+  const address = (f: CallFile) => `/api/v1/call-files/${f.id}`
+  return (
+    <div className="made">
+      {files.filter((f) => f.mime.startsWith('image/')).map((f) => <a key={f.id} href={address(f)} target="_blank" rel="noreferrer"><img src={address(f)} alt={f.name} /></a>)}
+      {files.map((f) => <a key={f.id} href={address(f)} download={f.name}>{t('calls.download', { name: f.name, size: formatSize(f.size) })}</a>)}
+    </div>
   )
 }
 
