@@ -7,7 +7,7 @@ remote-control projesindeki yöntemin sürüm numaralı hâli.
 - Parça bitince `release/X` dalına `--no-ff` ile girer. Sonra kullanıcı onayıyla `test`, yine onayla `main`.
 - Çalışma dallarında commit ve push serbest. `test` ve `main` için açık onay gerekir.
 - Conventional Commits, açıklama Türkçe, kapsam parça adı: `feat(server): …`, `fix(web): …`.
-- Yapay zekâ imzası eklenmez. Testi kırık kod commit edilmez.
+- Yapay zekâ imzası eklenmez. Testi kırık kod commit edilmez: parça `scripts/ship.sh` ile kapatılır, testler geçmezse commit ve push yapmaz.
 
 ## Adım sırası
 1. Sürüm dosyası (`docs/releases/`): amaç, kapsam, kabul ölçütleri.

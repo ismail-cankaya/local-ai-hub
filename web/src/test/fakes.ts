@@ -85,6 +85,10 @@ export class FakeServer {
       return [200, { folder: this.folders.at(-1) }]
     }
     if (path === '/folders') return [200, { folders: this.folders }]
+    if (path.startsWith('/folders/') && method === 'PATCH') {
+      this.folders = this.folders.map((f) => (path.endsWith(f.id) ? { ...f, name: body.name ?? '' } : f))
+      return [200, { ok: true }]
+    }
     if (path.startsWith('/folders/')) {
       this.folders = []
       return [200, { ok: true }]

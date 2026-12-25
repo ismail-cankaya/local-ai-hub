@@ -131,3 +131,27 @@ test('hazır istem mesaja eklenir', async () => {
   await act(async () => undefined)
   expect((screen.getByRole('textbox', { name: 'Mesajın' }) as HTMLTextAreaElement).value).toBe('Şunu özetle: ')
 })
+
+test('klasörün adı değişir', async () => {
+  server.folders = [{ id: 'f1', name: 'Okul' }]
+  render(<App />)
+  const group = await screen.findByRole('group', { name: 'Okul' })
+  await userEvent.click(within(group).getByRole('button', { name: 'Okul klasörünü düzenle' }))
+  const box = within(group).getByRole('textbox', { name: 'Klasörün adı' })
+  await userEvent.clear(box)
+  await userEvent.type(box, 'Üniversite{Enter}')
+  expect(await screen.findByRole('group', { name: 'Üniversite' })).toBeTruthy()
+})
+
+test('klasör onayla silinir, sohbeti listede kalır', async () => {
+  server.folders = [{ id: 'f1', name: 'Okul' }]
+  server.chats[0]!.folderId = 'f1'
+  render(<App />)
+  const group = await screen.findByRole('group', { name: 'Okul' })
+  await userEvent.click(within(group).getByRole('button', { name: 'Okul klasörünü düzenle' }))
+  await userEvent.click(within(group).getByRole('button', { name: 'Klasörü sil' }))
+  expect(server.folders).toHaveLength(1)
+  await userEvent.click(within(group).getByRole('button', { name: 'Sil' }))
+  await waitFor(() => expect(screen.queryByRole('group', { name: 'Okul' })).toBeNull())
+  expect(screen.getByRole('link', { name: 'fil sorusu' })).toBeTruthy()
+})

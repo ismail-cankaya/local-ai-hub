@@ -53,6 +53,12 @@ button:disabled, select:disabled { cursor: default; }
 .side ul { margin: 0; padding: 0; list-style: none; }
 .side .heading { margin: 0.9rem 0 0.2rem; padding: 0 0.75rem; font-size: 0.85rem; font-weight: 600; color: #b9c5f0; }
 .side .list > :first-child .heading { margin-top: 0; }
+.side .heading { display: flex; justify-content: space-between; gap: 0.5rem; }
+.side .heading button, .folder button { padding: 0.2rem 0; border: 0; background: none; color: #dfe6ff; font-size: 0.8rem; font-weight: 400; }
+.side .heading button:hover, .folder button:hover { text-decoration: underline; }
+.folder { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; padding: 0.2rem 0.75rem 0.5rem; font-size: 0.85rem; }
+.folder .search { width: 100%; }
+.folder p { margin: 0; }
 .side small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 0.8rem; color: #b9c5f0; }
 .side [aria-current] small { color: #59627f; }
 .search { padding: 0.45rem 0.75rem; border: 1px solid #ffffff40; border-radius: 6px; background: transparent; color: #fff; font: inherit; font-size: 0.925rem; }

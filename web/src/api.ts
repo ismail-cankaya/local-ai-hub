@@ -188,6 +188,7 @@ export const api = {
   search: (q: string) => request<{ hits: Hit[] }>(`/search?q=${encodeURIComponent(q)}`).then((r) => r.hits),
   folders: () => request<{ folders: Folder[] }>('/folders').then((r) => r.folders),
   addFolder: (name: string) => request<{ folder: Folder }>('/folders', { name }).then((r) => r.folder),
+  renameFolder: (id: string, name: string) => request(`/folders/${id}`, { name }, 'PATCH'),
   deleteFolder: (id: string) => request(`/folders/${id}`, {}, 'DELETE'),
   assistants: () => request<{ assistants: Assistant[] }>('/assistants').then((r) => r.assistants),
   saveAssistant: (a: Omit<Assistant, 'id'> & { id?: string }) => request<{ assistants: Assistant[] }>('/assistants', a).then((r) => r.assistants),

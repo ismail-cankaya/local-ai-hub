@@ -97,7 +97,7 @@ function Hub({ local }: { local: boolean }) {
       </button>
       <nav className={menu ? 'side open' : 'side'} aria-label={t('nav.chats')}>
         <a className="new" href="/" onClick={go('/')}>{t('nav.new')}</a>
-        <ChatList chats={chats} folders={folders} chatId={chatId} go={go} />
+        <ChatList chats={chats} folders={folders} chatId={chatId} go={go} attempt={attempt} onChanged={refresh} />
         <div className="pages">
           {pages.map(([href, label]) => (
             <a key={href} className="page" href={href} aria-current={path === href ? 'page' : undefined} onClick={go(href)}>{t(label)}</a>
