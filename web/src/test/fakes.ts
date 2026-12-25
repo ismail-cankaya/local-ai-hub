@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { Artifact, Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session, Speech, Voice, Helpers, WebSearch } from '../api'
+import type { Artifact, Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session, Speech, Voice, Helpers, WebSearch, Picture } from '../api'
 
 export class FakeEventSource extends EventTarget {
   static all: FakeEventSource[] = []
@@ -48,6 +48,8 @@ export class FakeServer {
   heard = ''
   voice: Voice = { voice: '', speed: 1, ready: false }
   sentences: string[] = []
+  pictures: Picture[] = []
+  pictureModels: string[] = []
   helpers: Helpers['items'] = [{ id: 'whisper', kind: 'speech-program', sizeBytes: 9 * 2 ** 20, installed: false }, { id: 'whisper-turbo', kind: 'speech-model', sizeBytes: 547 * 2 ** 20, installed: false }]
   helperDownloads: Download[] = []
   items: Item[] = []
@@ -201,6 +203,13 @@ export class FakeServer {
       else if (path.endsWith('/edit')) this.editing = true
       else if (/versions\/\d+$/.test(path)) return [200, { version: this.versions[Number(path.split('/').at(-1)) - 1] }]
       return [200, { artifact: this.artifact, versions: this.versions.toReversed(), edit: { running: this.editing } }]
+    }
+    if (path === '/pictures' && method === 'POST') this.pictures.unshift({ ...(body as unknown as Picture), id: `p${this.pictures.length}`, status: 'queued', createdAt: Date.now() + this.pictures.length })
+    if (path.startsWith('/pictures')) {
+      const [, , id, action] = path.split('/')
+      if (method === 'DELETE') this.pictures = this.pictures.filter((p) => p.id !== id)
+      if (action === 'cancel') this.pictures = this.pictures.map((p) => (p.id === id ? { ...p, status: 'cancelled' } : p))
+      return [200, { models: this.pictureModels, pictures: this.pictures, more: false }]
     }
     if (path === '/voice' && method === 'POST') this.voice = { ...this.voice, ...(body as object) }
     if (path === '/voice') return [200, this.voice]

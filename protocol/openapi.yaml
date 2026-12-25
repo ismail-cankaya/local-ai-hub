@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: local-ai-hub API
-  version: 4.2.0
+  version: 4.3.0
   description: |
     Yalnızca 127.0.0.1 üzerinde sunulur. Gövdeli istekler application/json olmalıdır.
     Uzak cihaz eşleşmeden yalnızca /session ve /pairing/claim uçlarına ulaşır, ötekiler 401 döner.
@@ -325,6 +325,29 @@ paths:
         '200': { description: Ses, content: { audio/wav: {} } }
         '204': { description: Okunacak cümle kalmadı }
         '409': { description: voice_missing }
+  /pictures:
+    get:
+      summary: Kurulu görsel modelleri ve galeri; en yeniden eskiye 40'ar
+      parameters: [{ name: before, in: query, schema: { type: integer } }]
+      responses: { '200': { description: "models, pictures (step, steps sürerken), more" } }
+    post:
+      summary: Görseli sıraya koyar (prompt, width, height; model, seed seçimlik)
+      responses:
+        '202': { description: picture }
+        '400': { description: bad_picture_settings }
+        '409': { description: paint_missing ya da pictures_full }
+  /pictures/{id}/cancel:
+    post:
+      summary: Süren ya da bekleyen görseli durdurur
+      responses: { '200': { description: Tamam } }
+  /pictures/{id}:
+    delete:
+      summary: Görseli kalıcı siler
+      responses: { '200': { description: Tamam }, '409': { description: picture_running } }
+  /images/{id}/thumbnail:
+    get:
+      summary: En çok 480 piksellik JPEG
+      responses: { '200': { description: Görsel, content: { image/jpeg: {} } } }
   /evals:
     get:
       summary: Son deneme ve modellerin son sınama puanları
@@ -371,7 +394,7 @@ paths:
             schema:
               type: object
               required: [content, model]
-              properties: { id: { type: string, pattern: '^[A-Z2-7]{26}$' }, web: { type: boolean }, notify: { type: boolean }, content: { type: string }, model: { type: string }, editOf: { type: string }, images: { type: array, maxItems: 4, items: { type: string } }, files: { type: array, maxItems: 5, items: { type: string } } }
+              properties: { id: { type: string, pattern: '^[A-Z2-7]{26}$' }, web: { type: boolean }, notify: { type: boolean }, spoken: { type: boolean }, content: { type: string }, model: { type: string }, editOf: { type: string }, images: { type: array, maxItems: 4, items: { type: string } }, files: { type: array, maxItems: 5, items: { type: string } } }
       responses:
         '200': { description: "duplicate: true; bu kimlikli mesaj zaten kayıtlı" }
         '202': { $ref: '#/components/responses/Turn' }

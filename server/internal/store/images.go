@@ -31,9 +31,11 @@ func (s *Store) ReadImage(ctx context.Context, userID, id string) (mime string, 
 	return mime, data, err
 }
 
-// PruneImages verilen andan önce yüklenip hiçbir mesaja eklenmemiş görselleri siler.
+const unusedImage = `id NOT IN (SELECT image_id FROM message_images) AND id NOT IN (SELECT image_id FROM pictures WHERE image_id IS NOT NULL)`
+
+// PruneImages verilen andan önce yüklenip hiçbir mesajda ve galeride kullanılmayan görselleri siler.
 func (s *Store) PruneImages(ctx context.Context, before time.Time) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM images WHERE created_at < ? AND id NOT IN (SELECT image_id FROM message_images)`, before.UnixMilli())
+	_, err := s.db.ExecContext(ctx, `DELETE FROM images WHERE created_at < ? AND `+unusedImage, before.UnixMilli())
 	return err
 }
 

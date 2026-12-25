@@ -17,6 +17,7 @@ import { KnowledgePage } from './Knowledge'
 import type { OpenArtifact } from './Markdown'
 import { MemoryPage, Suggestion } from './Memory'
 import { ModelsPage } from './Models'
+import { PicturesPage } from './Pictures'
 import { ProjectPage, ProjectsPage } from './Projects'
 import { TalkBar, useTalk } from './TalkBar'
 import { speakAnswer } from './speaker'
@@ -142,6 +143,7 @@ function Hub({ local }: { local: boolean }) {
     ['/memory', 'nav.memory'],
     ['/models', 'nav.models'],
     ['/compare', 'nav.compare'],
+    ['/pictures', 'nav.pictures'],
     ['/speech', 'nav.speech'],
     ...(local ? [['/web-search', 'nav.search'], ['/devices', 'nav.devices'], ['/backups', 'nav.backups']] as const : []),
     ['/trash', 'nav.trash'],
@@ -169,6 +171,8 @@ function Hub({ local }: { local: boolean }) {
         <ModelsPage models={installed} model={model} onModel={choose} onChanged={refreshModels} problem={problem} />
       ) : path === '/compare' ? (
         <ComparePage models={models} problem={problem} />
+      ) : path === '/pictures' ? (
+        <PicturesPage />
       ) : path === '/speech' ? (
         <SpeechPage />
       ) : path === '/web-search' ? (

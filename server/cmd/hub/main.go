@@ -18,12 +18,14 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/api"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/artifacts"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/config"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine/ollama"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/evals"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/hardware"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/helpers"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/knowledge"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/library"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/paint"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/speech"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
@@ -79,11 +81,12 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	})
 
 	helperDir := filepath.Join(cfg.DataDir, "helpers")
-	installer := helpers.New(helperDir, slices.Concat(speech.Catalog, voice.Catalog))
+	installer := helpers.New(helperDir, slices.Concat(speech.Catalog, voice.Catalog, paint.Catalog))
 	helperDownloads := library.New(installer, func() (int64, error) {
 		d, err := hardware.ReadDisk(helperDir)
 		return d.Free, err
 	})
+	pictures := paint.New(st, installer, manager.Exclusive, func(ctx context.Context) error { return engine.UnloadAll(ctx, eng) })
 	dictation := speech.New(st, installer, filepath.Join(cfg.DataDir, "speech"))
 
 	ctx, stop := context.WithCancel(parent)
@@ -92,7 +95,7 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	srv := &http.Server{
 		Handler: api.New(api.Options{Version: version, Port: port, Web: webui.FS(), Store: st, Engine: eng, Runs: manager,
 			ModelStore: eng, Downloads: downloads, Evals: exams, Knowledge: index, Search: search, Artifacts: editor, Access: access.New(st),
-			Speech: dictation, Voice: voice.New(st, installer), Helpers: installer, HelperDownloads: helperDownloads, Restart: stop}),
+			Speech: dictation, Voice: voice.New(st, installer), Paint: pictures, Helpers: installer, HelperDownloads: helperDownloads, Restart: stop}),
 		// Kapanışta açık akışlar bu bağlamla biter; yoksa kapanış onları beklerdi.
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 		ReadHeaderTimeout: 10 * time.Second,
@@ -124,6 +127,7 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	downloads.Shutdown()
 	helperDownloads.Shutdown()
 	dictation.Shutdown()
+	pictures.Shutdown()
 	exams.Shutdown()
 	editor.Shutdown()
 	manager.Shutdown() // akışlar da böylece kapanır

@@ -13,6 +13,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/documents"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/helpers"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/knowledge"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/paint"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/speech"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
@@ -254,6 +255,12 @@ func fail(w http.ResponseWriter, err error) {
 	case errors.Is(err, speech.ErrFailed), errors.Is(err, voice.ErrFailed), errors.Is(err, helpers.ErrStart):
 		slog.Error("yardımcı program işi yapamadı", "hata", err)
 		writeError(w, http.StatusBadGateway, "helper_failed")
+	case errors.Is(err, paint.ErrNotInstalled):
+		writeError(w, http.StatusConflict, "paint_missing")
+	case errors.Is(err, paint.ErrInput):
+		writeError(w, http.StatusBadRequest, "bad_picture_settings")
+	case errors.Is(err, paint.ErrFull):
+		writeError(w, http.StatusConflict, "pictures_full")
 	case errors.Is(err, store.ErrStale):
 		writeError(w, http.StatusConflict, "artifact_changed")
 	case errors.Is(err, artifacts.ErrBusy):
@@ -278,7 +285,7 @@ func fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, "web_search_off")
 	case errors.Is(err, websearch.ErrAddress):
 		writeError(w, http.StatusBadRequest, "web_search_address")
-	case errors.Is(err, runs.ErrClosed):
+	case errors.Is(err, runs.ErrClosed), errors.Is(err, paint.ErrClosed):
 		writeError(w, http.StatusServiceUnavailable, "shutting_down")
 	default:
 		slog.Error("istek başarısız", "hata", err)

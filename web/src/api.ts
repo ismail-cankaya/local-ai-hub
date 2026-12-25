@@ -259,10 +259,30 @@ export const imageUrl = (image: Image) => `/api/v1/images/${image.id}`
 /** Servis bu cihazı artık tanımadığında yayımlanır. */
 export const UNPAIRED = 'hub:unpaired'
 
-export type HelperKind = 'speech-program' | 'speech-model' | 'voice-program' | 'voice'
+export type HelperKind = 'speech-program' | 'speech-model' | 'voice-program' | 'voice' | 'image-program' | 'image-model'
+
+export interface PictureSettings {
+  prompt: string
+  model: string
+  width: number
+  height: number
+  /** Sıfır: rastgele. */
+  seed: number
+}
+
+export interface Picture extends PictureSettings {
+  id: string
+  status: Status | 'queued'
+  imageId?: string
+  errorCode?: string
+  durationMs?: number
+  createdAt: number
+  step?: number
+  steps?: number
+}
 
 export interface Helpers {
-  items: { id: 'whisper' | 'whisper-turbo' | 'whisper-medium' | 'whisper-small' | 'sherpa' | 'voice-fettah' | 'voice-fahrettin' | 'voice-dfki'; kind: HelperKind; sizeBytes: number; installed: boolean }[]
+  items: { id: 'whisper' | 'whisper-turbo' | 'whisper-medium' | 'whisper-small' | 'sherpa' | 'voice-fettah' | 'voice-fahrettin' | 'voice-dfki' | 'sd' | 'flux2-klein' | 'z-image'; kind: HelperKind; sizeBytes: number; installed: boolean }[]
   downloads: Download[]
 }
 
@@ -342,6 +362,10 @@ export const api = {
   transcribe: (wav: Blob) => request<{ text: string }>('/speech/transcribe', wav).then((r) => r.text),
   recordSentence: (n: number, wav: Blob) => request<Speech>(`/speech/test/${n}`, wav),
   measureSpeech: (model: string) => request<Speech>('/speech/test', { model }),
+  pictures: (before?: number) => request<{ models: string[]; pictures: Picture[]; more: boolean }>(`/pictures${before ? `?before=${before}` : ''}`),
+  startPicture: (settings: PictureSettings) => request<unknown>('/pictures', settings),
+  cancelPicture: (id: string) => request<unknown>(`/pictures/${id}/cancel`, {}),
+  deletePicture: (id: string) => request<unknown>(`/pictures/${id}`, {}, 'DELETE'),
   voice: () => request<Voice>('/voice'),
   setVoice: (v: { voice: string; speed: number }) => request<Voice>('/voice', v),
   sampleVoice: (signal: AbortSignal) => sound('/voice/sample', signal),
