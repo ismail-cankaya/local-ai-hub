@@ -485,6 +485,18 @@ export interface Device {
   userId?: string
 }
 
+export interface Update {
+  version: string
+  enabled: boolean
+  latest?: string
+  checked: boolean
+  phase: '' | 'downloading' | 'waiting' | 'switching'
+  done: number
+  total: number
+  errorCode?: string
+  failed?: { version: string; at: number }
+}
+
 export interface Backup {
   name: string
   kind: 'gunluk' | 'elle' | 'guncelleme-oncesi' | 'geri-yukleme-oncesi'
@@ -703,6 +715,9 @@ export const api = {
   share: (chatId: string, days: number) => request<{ path: string; url?: string }>(`/chats/${chatId}/share`, { days }),
   unshare: (id: string) => request(`/shares/${id}`, {}, 'DELETE'),
   shared: (token: string) => request<SharedChat>(`/shared/${token}`),
+  update: () => request<Update>('/update'),
+  checkUpdate: () => request<Update>('/update/check', {}),
+  installUpdate: () => request<Update>('/update/install', {}),
   backups: () => request<{ folder: string; backups: Backup[] }>('/backups'),
   createBackup: () => request<{ folder: string; backups: Backup[] }>('/backups', {}),
   restoreBackup: (name: string) => request('/backups/restore', { name }),

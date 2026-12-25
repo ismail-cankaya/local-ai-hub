@@ -101,6 +101,17 @@ class DeviceChannel(private val activity: Activity, messenger: BinaryMessenger) 
                     CheckJob.schedule(activity, call.argument<Boolean>("on")!!)
                     result.success(null)
                 }
+                "version" -> result.success(activity.packageManager.getPackageInfo(activity.packageName, 0).versionName)
+                "install" -> speaker.execute {
+                    // Android paketi yalnızca aynı anahtarla imzalıysa kurar ve son onayı kendisi sorar.
+                    val out = runCatching {
+                        val apk = File(activity.cacheDir, "update/app.apk")
+                        HubApi(vault).download("/app/file", apk)
+                        val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.files", apk)
+                        activity.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                    }
+                    main.post { out.fold({ result.success(null) }) { result.error("device", it.javaClass.simpleName, null) } }
+                }
                 "open" -> {
                     val uri = Uri.parse(call.argument("url"))
                     if (uri.scheme == "https" || uri.scheme == "http") runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, uri)) }

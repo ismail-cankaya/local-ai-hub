@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, codeOf, type Job, type JobAction, type Model, type Schedule } from './api'
 import { follow, navigate } from './hooks'
-import { errorText, t, textOr } from './i18n'
+import { errorText, locale, t, textOr } from './i18n'
 
 const minutes = (ms: number) => Math.round(ms / 60_000)
 
@@ -70,8 +70,8 @@ export function JobCard({ job, onChanged, onReport }: { job: Job; onChanged: () 
 type When = 'now' | Schedule['kind']
 
 const week = [1, 2, 3, 4, 5, 6, 0] // pazartesiden
-const dayName = (day: number, weekday: 'long' | 'short') => new Date(2024, 0, 7 + day).toLocaleDateString('tr', { weekday })
-const moment = new Intl.DateTimeFormat('tr', { dateStyle: 'medium', timeStyle: 'short' })
+const dayName = (day: number, weekday: 'long' | 'short') => new Date(2024, 0, 7 + day).toLocaleDateString(locale, { weekday })
+const moment = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
 const clock = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`
 
 function whenText(s: Schedule) {

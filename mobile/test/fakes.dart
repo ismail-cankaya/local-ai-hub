@@ -15,6 +15,13 @@ import 'package:local_ai_hub/state.dart';
 import 'package:local_ai_hub/strings.dart';
 
 class FakeDevice extends Device {
+  int installs = 0;
+  bool canInstall = true;
+  @override
+  Future<String> version() async => '6.3.0';
+  @override
+  Future<void> installApp() async => canInstall ? installs++ : throw PlatformException(code: 'device');
+
   final vault = <String, String>{};
   List<PickedFile> files = [];
   final opened = <String>[];
@@ -117,6 +124,8 @@ class _Bundle extends CachingAssetBundle {
 /// Servisin sözleşmesini bellekte uygular.
 class FakeServer extends http.BaseClient {
   bool guest = false;
+  Map<String, dynamic> update = {'version': '6.3.0', 'enabled': true, 'checked': false, 'phase': '', 'done': 0, 'total': 0};
+  String app = '';
   bool canDictate = false;
   List<String> sentences = [];
   String heard = '';
@@ -219,6 +228,21 @@ class FakeServer extends http.BaseClient {
             ],
           },
         );
+      case '/update':
+        return guest
+            ? (
+                403,
+                {
+                  'error': {'code': 'not_allowed'},
+                },
+              )
+            : (200, update);
+      case '/update/check':
+        return (200, update = {...update, 'checked': true, 'latest': '6.4.0'});
+      case '/update/install':
+        return (200, update = {...update, 'phase': 'switching'});
+      case '/app':
+        return (200, {'version': app, 'sizeBytes': 1});
       case '/tools':
         return (200, {'tools': const <Object>[], 'scores': const <Object>[]});
       case '/web-search':
@@ -264,8 +288,8 @@ class FakeServer extends http.BaseClient {
 Map<String, dynamic> message(String id, String role, String content, {Map<String, dynamic> more = const {}}) => {'id': id, 'role': role, 'content': content, 'status': 'complete', ...more};
 
 /// Uygulamayı eşleşmiş ya da eşleşmemiş olarak açar.
-Future<void> openApp(WidgetTester tester, FakeServer server, FakeDevice device, {bool paired = true}) async {
-  await loadStrings(_Bundle());
+Future<void> openApp(WidgetTester tester, FakeServer server, FakeDevice device, {bool paired = true, String language = 'tr'}) async {
+  await loadStrings(from: _Bundle(), language: language);
   if (paired) device.vault['connection'] = jsonEncode({'base': 'https://pc.ts.net', 'token': 'anahtar'});
   await tester.pumpWidget(ProviderScope(retry: (_, _) => null, overrides: [deviceProvider.overrideWithValue(device), httpProvider.overrideWithValue(server)], child: const HubApp()));
   await settle(tester);

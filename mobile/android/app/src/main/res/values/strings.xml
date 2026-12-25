@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_label">Yerel asistan</string>
     <string name="channel_results">Biten cevaplar</string>
     <string name="channel_working">Süren iş</string>
     <string name="answer_ready">Cevap hazır</string>

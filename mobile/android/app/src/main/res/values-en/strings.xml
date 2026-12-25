@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_label">Local assistant</string>
+    <string name="channel_results">Finished answers</string>
+    <string name="channel_working">Work in progress</string>
+    <string name="answer_ready">Your answer is ready</string>
+    <string name="answer_failed">The answer could not be written</string>
+    <string name="answer_waiting">Waiting for your decision</string>
+    <string name="reply">Write a reply</string>
+    <string name="reply_sent">Your question was sent</string>
+    <string name="reply_failed">Not sent. Try again in the app</string>
+    <string name="working">The computer is preparing the answer</string>
+    <string name="talking">Voice chat is on, the microphone is open</string>
+    <string name="talk_stop">End the chat</string>
+    <string name="share_label">Ask the assistant</string>
+    <string name="ask">Write your question</string>
+    <string name="ask_short">New question</string>
+    <string name="camera">Take a photo and ask</string>
+    <string name="camera_short">Take a photo</string>
+</resources>

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"slices"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -36,13 +38,15 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/speech"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/tools"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/update"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/voice"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/websearch"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/webui"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/workspace"
 )
 
-var version = "dev"
+// Derlenirken konur; updateKey boşsa program kendini güncellemez.
+var version, updateKey = "dev", ""
 
 func main() {
 	if err := start(); err != nil && !errors.Is(err, flag.ErrHelp) {
@@ -58,20 +62,54 @@ func start() error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	dir := update.NewDir(cfg.DataDir)
+	if !cfg.Worker {
+		l := &update.Launcher{Dir: dir, Version: version, Addr: cfg.Addr, Args: os.Args[1:], Self: func(ctx context.Context, undoSince int64) (bool, error) {
+			return serve(ctx, cfg, dir, undoSince)
+		}}
+		return l.Run(ctx)
+	}
+	// Başlatıcı kapanınca ya da ölünce girdi kapanır; alt süreç yalnız kalmaz.
+	go func() {
+		_, _ = io.Copy(io.Discard, os.Stdin)
+		stop()
+	}()
+	again, err := serve(ctx, cfg, dir, cfg.UndoSince)
+	if again && err == nil {
+		os.Exit(update.SwitchCode)
+	}
+	return err
+}
+
+// serve servisi çalıştırır; geri yüklemede yeniden açar. again, başka bir sürüme geçileceğini söyler.
+func serve(ctx context.Context, cfg config.Config, dir *update.Dir, undoSince int64) (again bool, err error) {
+	if undoSince != 0 {
+		if err := store.UndoUpgrade(ctx, filepath.Join(cfg.DataDir, "hub.db"), time.UnixMilli(undoSince)); err != nil {
+			return false, err
+		}
+	}
 	for {
-		restart, err := run(ctx, cfg)
-		if err != nil || !restart {
-			return err
+		end, err := run(ctx, cfg, dir)
+		if err != nil || end != endRestart {
+			return end == endSwitch, err
 		}
 		slog.Info("servis yeniden açılıyor")
 	}
 }
 
-// run servisi kapanana kadar çalıştırır; restart geri yükleme gibi bir iş yeniden açılış istediğinde doğrudur.
-func run(parent context.Context, cfg config.Config) (restart bool, err error) {
+type ending int
+
+const (
+	endStop    ending = iota
+	endRestart        // geri yükleme gibi bir iş yeniden açılış istedi
+	endSwitch         // başka bir sürüm çalışacak
+)
+
+// run servisi kapanana kadar çalıştırır.
+func run(parent context.Context, cfg config.Config, dir *update.Dir) (end ending, err error) {
 	st, err := store.Open(filepath.Join(cfg.DataDir, "hub.db"))
 	if err != nil {
-		return false, err
+		return endStop, err
 	}
 	defer st.Close()
 	_, port, _ := net.SplitHostPort(cfg.Addr) // config denetledi
@@ -109,10 +147,13 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	ctx, stop := context.WithCancel(parent)
 	defer stop()
 
+	var switching atomic.Bool
+	updater := update.NewUpdater(dir, version, cfg.Updates, updateKey, func() bool { return manager.Active() || background.Active() }, func() { switching.Store(true); stop() })
+	defer updater.Shutdown()
 	srv := &http.Server{
 		Handler: api.New(api.Options{Version: version, Port: port, Web: webui.FS(), Store: st, Engine: eng, Runs: manager,
 			ModelStore: eng, Downloads: downloads, Evals: exams, Knowledge: index, Search: search, Artifacts: editor, Access: access.New(st),
-			Speech: dictation, Voice: voice.New(st, installer), Paint: pictures, Tools: toolbox, Connections: connected, Bridge: computer, Sandbox: python, Jobs: background, Schedules: timetable, Workspaces: projects, WorkspaceEnv: closed, Apps: apps.New(st, eng, manager, index), Helpers: installer, HelperDownloads: helperDownloads, Restart: stop}),
+			Speech: dictation, Voice: voice.New(st, installer), Paint: pictures, Tools: toolbox, Connections: connected, Bridge: computer, Sandbox: python, Jobs: background, Schedules: timetable, Workspaces: projects, WorkspaceEnv: closed, Apps: apps.New(st, eng, manager, index), Helpers: installer, HelperDownloads: helperDownloads, Updates: updater, Restart: stop}),
 		// Kapanışta açık akışlar bu bağlamla biter; yoksa kapanış onları beklerdi.
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 		ReadHeaderTimeout: 10 * time.Second,
@@ -120,19 +161,19 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	// Kapı önce alınır: ikinci kopya, çalışan servisin üretimlerini "yarıda kaldı" yapamaz.
 	ln, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {
-		return false, err
+		return endStop, err
 	}
 	if err := st.InterruptRunning(ctx); err != nil {
-		return false, err
+		return endStop, err
 	}
 	if err := st.PruneUploads(ctx, time.Now().Add(-24*time.Hour)); err != nil {
-		return false, err
+		return endStop, err
 	}
 	if err := projects.Prune(ctx); err != nil {
 		slog.Error("eski proje kopyaları silinemedi", "hata", err)
 	}
 	if err := background.Resume(ctx); err != nil {
-		return false, err
+		return endStop, err
 	}
 	go dailyBackups(ctx, st)
 	indexing := make(chan struct{})
@@ -145,7 +186,7 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 
 	select {
 	case err := <-failed:
-		return false, err
+		return endStop, err
 	case <-ctx.Done():
 	}
 	<-indexing
@@ -167,7 +208,13 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 		slog.Warn("bağlantılar beklenmeden kapatıldı", "hata", err)
 		srv.Close()
 	}
-	return parent.Err() == nil, nil
+	switch {
+	case parent.Err() != nil:
+		return endStop, nil
+	case switching.Load():
+		return endSwitch, nil
+	}
+	return endRestart, nil
 }
 
 // dailyBackups saat başı bakar; bilgisayar uykudan kalkınca da o günün yedeği alınır.

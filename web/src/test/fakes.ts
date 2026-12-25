@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { BridgeState, Skill, App as LocalApp, Artifact, Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Person, Share, Download, Evals, Message, Remote, Resources, Session, Speech, Voice, Helpers, WebSearch, Picture, Model, Job, Schedule, WorkspaceEnv, WorkspaceState, Connection, ToolCall, ToolInfo } from '../api'
+import type { BridgeState, Skill, App as LocalApp, Artifact, Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Person, Share, Download, Evals, Message, Remote, Resources, Session, Speech, Voice, Helpers, WebSearch, Picture, Model, Job, Schedule, WorkspaceEnv, WorkspaceState, Connection, ToolCall, ToolInfo, Update } from '../api'
 
 export class FakeEventSource extends EventTarget {
   static all: FakeEventSource[] = []
@@ -61,6 +61,7 @@ export class FakeServer {
   skills: Skill[] = []
   bridge: BridgeState = { paired: false }
   instructions = ''
+  update: Update = { version: '6.3.0', enabled: true, checked: false, phase: '', done: 0, total: 0 }
   backups: Backup[] = []
   remote: Remote = { host: '', port: '7410', tailscale: { installed: true, running: true, host: 'pc.tail1.ts.net', https: true, serving: true, funnel: false } }
   job: Evals['job'] = null
@@ -153,6 +154,7 @@ export class FakeServer {
       this.chats = this.chats.filter((c) => c.id !== own)
       return [200, { ok: true }]
     }
+    if (path === '/update') return [200, this.update]
     if (path === '/backups') {
       if (method === 'POST') this.backups = [{ name: 'elle-1.db', kind: 'elle', sizeBytes: 5 * 2 ** 20, createdAt: 1 }, ...this.backups]
       return [200, { folder: 'C:\\veri\\backups', backups: this.backups }]
@@ -228,6 +230,8 @@ export class FakeServer {
       this.nextError = null
       return [e.status, { error: { code: e.code } }]
     }
+    if (path === '/update/check') return [200, (this.update = { ...this.update, checked: true, latest: '6.4.0' })]
+    if (path === '/update/install') return [200, (this.update = { ...this.update, phase: 'downloading', done: 5 * 2 ** 20, total: 20 * 2 ** 20 })]
     if (path === '/backups/restore') return [200, { ok: true }]
     if (path === '/models') {
       this.downloads = [{ name: body.name ?? '', status: 'running', total: 400, completed: 100 }]

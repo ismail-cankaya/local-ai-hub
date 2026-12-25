@@ -1,14 +1,16 @@
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 
 Map<String, String> _texts = const {};
 
-/// Web'in dil dosyasını ve uygulamaya özel metinleri yükler.
-Future<void> loadStrings([AssetBundle? from]) async {
+/// Web'in dil dosyasını ve uygulamaya özel metinleri yükler. Dil telefonunkidir; İngilizce değilse Türkçe.
+Future<void> loadStrings({AssetBundle? from, String? language}) async {
   final bundle = from ?? rootBundle;
+  final name = (language ?? WidgetsBinding.instance.platformDispatcher.locale.languageCode) == 'en' ? 'en' : 'tr';
   _texts = {
-    for (final name in ['assets/tr.json', 'assets/tr_mobile.json']) ...(jsonDecode(await bundle.loadString(name)) as Map<String, dynamic>).cast<String, String>(),
+    for (final file in ['assets/$name.json', 'assets/${name}_mobile.json']) ...(jsonDecode(await bundle.loadString(file)) as Map<String, dynamic>).cast<String, String>(),
   };
 }
 

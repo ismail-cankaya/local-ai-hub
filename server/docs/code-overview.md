@@ -47,6 +47,7 @@ Tek Go programı. API'yi ve web arayüzünü sunar, veriyi SQLite'ta tutar.
 - **Uygulamalara açık API (`apps/`, `store/apps.go`, `api/apps.go`):** `/v1` ve `/mcp`, `guard` içinde cihaz denetiminden önce ayrılır ve yalnızca uygulama anahtarıyla açılır (ADR-0036).
 - **Beceriler (`store/skills.go`, `runs/skills.go`):** adımlar mesajla birlikte kopyalanır; `use_skill` yalnızca izin verilenleri gösterir (ADR-0037).
 - **remote-control köprüsü (`bridge/`):** `client.go` protokolü, `bridge.go` eşleşmeyi, `tools.go` beş aracı tutar (ADR-0038).
+- **update, cmd/release:** İmzalı sürüm bildirimi, indirme, başlatıcı ve geri dönme (ADR-0039). `main` önce başlatıcıdır; kurulu daha yeni sürümü `-worker` ile alt süreçte açar, yoksa servisi kendisi çalıştırır.
 - **engine, engine/ollama:** Motor arayüzü ve Ollama uygulaması (ADR-0003). Her çağrıdan önce sürüm denetlenir. `done` gelmeden biten akış hata sayılır.
 - **runs:** Üretimi yürütür (ADR-0005). Sıra önemlidir: önce sonuç kaydedilir, sonra `done` yayımlanır. `context.go` geçmişi bağlama sığdırır; parça sayısı tahminîdir ve bilerek yüksektir.
 - **Açılış sırası:** Kapı alınmadan eski üretimler `interrupted` yapılmaz, yoksa ikinci kopya çalışan servisi bozardı.

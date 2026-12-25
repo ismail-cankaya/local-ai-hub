@@ -3,7 +3,7 @@ import { api, codeOf, type ToolCall, type ToolInfo } from './api'
 import { Entry, toolName } from './Calls'
 import { HelperList, useHelpers } from './Helpers'
 import { follow } from './hooks'
-import { errorText, t, textOr } from './i18n'
+import { errorText, locale, t, textOr } from './i18n'
 
 const nothing = () => {}
 
@@ -50,7 +50,7 @@ export function ToolsPage({ local }: { local: boolean }) {
           {log.calls.map((c) => (
             <li key={c.id}>
               <Entry call={c} />
-              <p className="help">{new Date(c.createdAt).toLocaleString('tr')}{c.decision && ` ${t(`decision.${c.decision}`)}`} <a href={`/chats/${c.chatId}`} onClick={follow}>{t('tools.openChat')}</a></p>
+              <p className="help">{new Date(c.createdAt).toLocaleString(locale)}{c.decision && ` ${t(`decision.${c.decision}`)}`} <a href={`/chats/${c.chatId}`} onClick={follow}>{t('tools.openChat')}</a></p>
             </li>
           ))}
         </ul>

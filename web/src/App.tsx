@@ -11,7 +11,7 @@ import { BackupsPage } from './Backups'
 import { ChatSettings } from './ChatSettings'
 import { ComparePage } from './Compare'
 import { DevicesPage, PairPage } from './Devices'
-import { errorText, t } from './i18n'
+import { errorText, language, languages, setLanguage, t } from './i18n'
 import { CodePage, WorkspaceCard } from './Code'
 import { JobCard, JobsPage } from './Jobs'
 import { FilePage } from './FilePage'
@@ -30,6 +30,7 @@ import { ChatList } from './Sidebar'
 import { ToolsPage } from './Tools'
 import { TrashPage } from './Trash'
 import { AppsPage } from './Apps'
+import { UpdatesPage } from './Updates'
 import { UsersPage } from './Users'
 import { WebSearchPage } from './WebSearch'
 
@@ -168,7 +169,7 @@ function Hub({ local, role }: { local: boolean; role: Person['role'] }) {
   // Seyrek açılan sayfalar kapalı durur ki sohbet listesine yer kalsın.
   const settings = [
     ...(guest ? [] : [['/memory', 'nav.memory']] as const),
-    ...(role === 'owner' ? [['/models', 'nav.models'], ['/compare', 'nav.compare'], ['/speech', 'nav.speech']] as const : []),
+    ...(role === 'owner' ? [['/models', 'nav.models'], ['/compare', 'nav.compare'], ['/speech', 'nav.speech'], ['/update', 'nav.update']] as const : []),
     ...(guest ? [] : [['/tools', 'nav.tools']] as const),
     ...(local ? [['/users', 'nav.users'], ['/apps', 'nav.apps'], ['/connections', 'nav.connections'], ['/web-search', 'nav.search'], ['/devices', 'nav.devices'], ['/backups', 'nav.backups']] as const : []),
     ['/trash', 'nav.trash'],
@@ -198,6 +199,7 @@ function Hub({ local, role }: { local: boolean; role: Person['role'] }) {
           <details key={String(inSettings)} open={inSettings}>
             <summary className="page">{t('nav.settings')}</summary>
             {settings.map(page)}
+            <label className="language">{t('nav.language')} <select value={language} onChange={(e) => setLanguage(e.target.value)}>{Object.entries(languages).map(([k, name]) => <option key={k} value={k}>{name}</option>)}</select></label>
           </details>
         </div>
         <p className={problem ? 'engine down' : 'engine'}>
@@ -210,6 +212,8 @@ function Hub({ local, role }: { local: boolean; role: Person['role'] }) {
         <ComparePage models={models} problem={problem} />
       ) : path === '/jobs' ? (
         <JobsPage local={local} models={models} model={model} onModel={choose} version={version} onStarted={refresh} />
+      ) : path === '/update' && role === 'owner' ? (
+        <UpdatesPage />
       ) : path === '/users' && local ? (
         <UsersPage models={models} />
       ) : path === '/apps' && local ? (

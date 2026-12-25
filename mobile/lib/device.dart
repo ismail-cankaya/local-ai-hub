@@ -82,6 +82,11 @@ class Device {
     }
   });
 
+  Future<String> version() async => await _channel.invokeMethod<String>('version') ?? '';
+
+  /// Bilgisayardaki uygulamayı indirir ve Android'in kurma ekranını açar; olmazsa PlatformException.
+  Future<void> installApp() => _channel.invokeMethod('install');
+
   Future<void> openUrl(String url) => _channel.invokeMethod('open', {'url': url});
 
   static List<PickedFile> filesOf(Object? raw) => _files((raw as List?)?.cast<Map<Object?, Object?>>());

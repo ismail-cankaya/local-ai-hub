@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { api, codeOf, type Share, type SharedChat } from './api'
-import { errorText, t } from './i18n'
+import { errorText, locale, t } from './i18n'
 import { Markdown } from './Markdown'
 
-const day = new Intl.DateTimeFormat('tr', { dateStyle: 'medium' })
+const day = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' })
 
 /** Sohbetin salt okunur kopyasını paylaşır ve açık paylaşımları gösterir. */
 export function ShareControls({ chatId, attempt }: { chatId: string; attempt: (action: () => Promise<unknown>) => Promise<boolean> }) {

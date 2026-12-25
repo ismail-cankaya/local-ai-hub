@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, codeOf, type HelperId, type Voice } from './api'
 import { HelperList, type useHelpers } from './Helpers'
-import { errorText, t } from './i18n'
+import { errorText, locale, t } from './i18n'
 import { playAll, stopSpeaking, useSpeaking } from './speaker'
 
 const speeds = [0.8, 1, 1.2, 1.4, 1.7]
@@ -32,7 +32,7 @@ export function VoiceSettings({ helpers, changes }: { helpers: ReturnType<typeof
         <div className="actions">
           <label>{t('voice.speed')}{' '}
             <select value={voice.speed} onChange={(e) => save({ speed: Number(e.target.value) })}>
-              {speeds.map((s) => <option key={s} value={s}>{t('voice.times', { n: s.toLocaleString('tr') })}</option>)}
+              {speeds.map((s) => <option key={s} value={s}>{t('voice.times', { n: s.toLocaleString(locale) })}</option>)}
             </select>
           </label>
           <button type="button" className="quiet" onClick={playing ? stopSpeaking : sample}>{t(playing ? 'voice.stop' : 'voice.sample')}</button>

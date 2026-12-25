@@ -183,13 +183,59 @@ func applyRestore(path string) error {
 			return fmt.Errorf("geri yüklemeden önce yedek alınamadı: %w", err)
 		}
 	}
+	return replaceDatabase(pending, path)
+}
+
+// UndoUpgrade denenip geri alınan bir sürüm şemayı ilerlettiyse, onun şema değişikliğinden önce aldığı yedeği yerine koyar.
+// İlerlemiş veritabanı da yedek olarak saklanır. Şema bu programın tanıdığı gibiyse hiçbir şey yapmaz.
+func UndoUpgrade(ctx context.Context, path string, since time.Time) error {
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	s, err := connect(path)
+	if err != nil {
+		return err
+	}
+	defer s.Close()
+	schema, err := s.SchemaVersion(ctx)
+	if err != nil || schema <= len(migrationFiles()) {
+		return err
+	}
+	list, err := s.Backups()
+	if err != nil {
+		return err
+	}
+	// En eskisi: denemenin ilk açılışında, veri değişmeden alınan.
+	i := -1
+	for n, b := range list {
+		if b.Kind == BackupSchema && b.CreatedAt >= since.UnixMilli() {
+			i = n
+		}
+	}
+	if i < 0 {
+		return errors.New("geri dönülecek yedek bulunamadı")
+	}
+	partial := path + ".undo"
+	if err := copyFile(filepath.Join(s.BackupDir(), list[i].Name), partial); err != nil {
+		return err
+	}
+	if _, err := s.Backup(ctx, BackupRestore); err != nil {
+		return err
+	}
+	if err := s.Close(); err != nil {
+		return err
+	}
+	return replaceDatabase(partial, path)
+}
+
+func replaceDatabase(from, path string) error {
 	// Eski günlük dosyaları yeni veritabanına uygulanmamalı.
 	for _, suffix := range []string{"-wal", "-shm"} {
 		if err := os.Remove(path + suffix); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
 	}
-	return os.Rename(pending, path)
+	return os.Rename(from, path)
 }
 
 func copyFile(from, to string) error {

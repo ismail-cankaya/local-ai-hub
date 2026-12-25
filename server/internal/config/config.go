@@ -16,6 +16,9 @@ type Config struct {
 	DataDir   string
 	OwnData   bool // varsayılan veri klasörü
 	OllamaURL string
+	Updates   string // yeni sürümlerin yayımlandığı sayfa
+	Worker    bool   // başlatıcının açtığı alt süreç
+	UndoSince int64  // geri alınan denemenin başladığı an, ms
 }
 
 func Parse(args []string) (Config, error) {
@@ -24,6 +27,9 @@ func Parse(args []string) (Config, error) {
 	fs.StringVar(&c.Addr, "addr", "127.0.0.1:7410", "dinlenecek yerel adres")
 	fs.StringVar(&c.DataDir, "data", "", "veri klasörü (varsayılan: %LOCALAPPDATA%\\local-ai-hub)")
 	fs.StringVar(&c.OllamaURL, "ollama", "http://127.0.0.1:11434", "Ollama adresi")
+	fs.StringVar(&c.Updates, "updates", "https://github.com/ismail-cankaya/local-ai-hub/releases", "yeni sürümlerin sayfası")
+	fs.BoolVar(&c.Worker, "worker", false, "başlatıcı kullanır")
+	fs.Int64Var(&c.UndoSince, "undo-since", 0, "başlatıcı kullanır")
 	if err := fs.Parse(args); err != nil {
 		return c, err
 	}
@@ -37,6 +43,9 @@ func Parse(args []string) (Config, error) {
 	u, err := url.Parse(c.OllamaURL)
 	if err != nil || u.Scheme != "http" || !isLoopback(u.Hostname()) {
 		return c, errors.New("Ollama adresi http://127.0.0.1:<port> biçiminde olmalı")
+	}
+	if u, err := url.Parse(c.Updates); err != nil || u.Scheme != "https" && !(u.Scheme == "http" && isLoopback(u.Hostname())) {
+		return c, errors.New("güncelleme sayfası https olmalı")
 	}
 	if c.DataDir == "" {
 		base, err := os.UserCacheDir() // Windows'ta %LOCALAPPDATA%
