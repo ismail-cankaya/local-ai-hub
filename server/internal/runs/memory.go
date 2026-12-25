@@ -85,7 +85,7 @@ func (m *Manager) suggest(ctx context.Context, userID, chatID string, turn store
 	if turn.User == nil || remembered(turn.User.Content) != "" || !personal(turn.User.Content) {
 		return
 	}
-	off, err := m.store.Setting(ctx, store.SuggestionsOffKey)
+	off, err := m.store.UserSetting(ctx, userID, store.SuggestionsOffKey)
 	if err != nil || off != "" {
 		return
 	}

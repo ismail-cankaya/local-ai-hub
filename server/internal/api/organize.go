@@ -26,28 +26,28 @@ func (s *server) updateChat(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	respond(w, s.Store.UpdateChat(r.Context(), store.LocalUserID, r.PathValue("id"), in), done)
+	respond(w, s.Store.UpdateChat(r.Context(), userOf(r).ID, r.PathValue("id"), in), done)
 }
 
 func (s *server) trashChat(w http.ResponseWriter, r *http.Request) {
-	respond(w, s.Store.TrashChat(r.Context(), store.LocalUserID, r.PathValue("id")), done)
+	respond(w, s.Store.TrashChat(r.Context(), userOf(r).ID, r.PathValue("id")), done)
 }
 
 func (s *server) restoreChat(w http.ResponseWriter, r *http.Request) {
-	respond(w, s.Store.RestoreChat(r.Context(), store.LocalUserID, r.PathValue("id")), done)
+	respond(w, s.Store.RestoreChat(r.Context(), userOf(r).ID, r.PathValue("id")), done)
 }
 
 func (s *server) deleteChat(w http.ResponseWriter, r *http.Request) {
-	respond(w, s.Store.DeleteChat(r.Context(), store.LocalUserID, r.PathValue("id")), done)
+	respond(w, s.Store.DeleteChat(r.Context(), userOf(r).ID, r.PathValue("id")), done)
 }
 
 func (s *server) listTrash(w http.ResponseWriter, r *http.Request) {
-	chats, err := s.Store.ListTrash(r.Context(), store.LocalUserID)
+	chats, err := s.Store.ListTrash(r.Context(), userOf(r).ID)
 	respond(w, err, map[string]any{"chats": chats})
 }
 
 func (s *server) search(w http.ResponseWriter, r *http.Request) {
-	hits, err := s.Store.Search(r.Context(), store.LocalUserID, r.URL.Query().Get("q"))
+	hits, err := s.Store.Search(r.Context(), userOf(r).ID, r.URL.Query().Get("q"))
 	respond(w, err, map[string]any{"hits": hits})
 }
 
@@ -56,18 +56,18 @@ func (s *server) selectBranch(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	respond(w, s.Store.SelectBranch(r.Context(), store.LocalUserID, r.PathValue("id"), in.MessageID), done)
+	respond(w, s.Store.SelectBranch(r.Context(), userOf(r).ID, r.PathValue("id"), in.MessageID), done)
 }
 
 // exportChat ekranda görünen dalı Markdown dosyası olarak verir.
 func (s *server) exportChat(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	chat, err := s.Store.GetChat(r.Context(), store.LocalUserID, id)
+	chat, err := s.Store.GetChat(r.Context(), userOf(r).ID, id)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	path, err := s.Store.ActivePath(r.Context(), store.LocalUserID, id)
+	path, err := s.Store.ActivePath(r.Context(), userOf(r).ID, id)
 	if err != nil {
 		fail(w, err)
 		return
@@ -94,7 +94,7 @@ func (s *server) exportChat(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) listFolders(w http.ResponseWriter, r *http.Request) {
-	folders, err := s.Store.ListFolders(r.Context(), store.LocalUserID)
+	folders, err := s.Store.ListFolders(r.Context(), userOf(r).ID)
 	respond(w, err, map[string]any{"folders": folders})
 }
 
@@ -103,7 +103,7 @@ func (s *server) addFolder(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) || !requireText(w, 60, in.Name) {
 		return
 	}
-	folder, err := s.Store.AddFolder(r.Context(), store.LocalUserID, in.Name)
+	folder, err := s.Store.AddFolder(r.Context(), userOf(r).ID, in.Name)
 	respond(w, err, map[string]any{"folder": folder})
 }
 
@@ -112,9 +112,9 @@ func (s *server) renameFolder(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) || !requireText(w, 60, in.Name) {
 		return
 	}
-	respond(w, s.Store.RenameFolder(r.Context(), store.LocalUserID, r.PathValue("id"), in.Name), done)
+	respond(w, s.Store.RenameFolder(r.Context(), userOf(r).ID, r.PathValue("id"), in.Name), done)
 }
 
 func (s *server) deleteFolder(w http.ResponseWriter, r *http.Request) {
-	respond(w, s.Store.DeleteFolder(r.Context(), store.LocalUserID, r.PathValue("id")), done)
+	respond(w, s.Store.DeleteFolder(r.Context(), userOf(r).ID, r.PathValue("id")), done)
 }

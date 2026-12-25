@@ -116,6 +116,7 @@ class _Bundle extends CachingAssetBundle {
 
 /// Servisin sözleşmesini bellekte uygular.
 class FakeServer extends http.BaseClient {
+  bool guest = false;
   bool canDictate = false;
   List<String> sentences = [];
   String heard = '';
@@ -176,6 +177,14 @@ class FakeServer extends http.BaseClient {
 
   (int, Object) handle(String method, String path, Map<String, dynamic> body) {
     final part = path.split('/');
+    if (guest && const ['/projects', '/assistants', '/collections', '/memories', '/web-search', '/tools'].contains(path)) {
+      return (
+        403,
+        {
+          'error': {'code': 'not_allowed'},
+        },
+      );
+    }
     switch (path) {
       case '/pairing/claim':
         return body['code'] == '123456'

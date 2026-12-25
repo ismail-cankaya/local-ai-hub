@@ -69,6 +69,7 @@ type Manager struct {
 }
 
 type live struct {
+	userID  string
 	cancel  context.CancelCauseFunc
 	text    strings.Builder
 	queued  bool
@@ -125,7 +126,7 @@ func (m *Manager) ask(ctx context.Context, userID, chatID, content, model string
 	if err := m.remember(ctx, userID, chatID, content); err != nil {
 		return store.Turn{}, err
 	}
-	return m.begin(userID, chatID, func() (store.Turn, error) { return start(content, model) })
+	return m.begin(userID, chatID, model, func() (store.Turn, error) { return start(content, model) })
 }
 
 func (m *Manager) Regenerate(ctx context.Context, userID, chatID, messageID, model string) (store.Turn, error) {
@@ -133,14 +134,14 @@ func (m *Manager) Regenerate(ctx context.Context, userID, chatID, messageID, mod
 	if err != nil {
 		return store.Turn{}, err
 	}
-	return m.begin(userID, chatID, func() (store.Turn, error) {
+	return m.begin(userID, chatID, model, func() (store.Turn, error) {
 		return m.store.StartRegenerate(ctx, userID, chatID, messageID, model)
 	})
 }
 
 // Redo görevin yarım kalan adımını, bitince haber vermeden yeniden üretir.
 func (m *Manager) Redo(ctx context.Context, userID, chatID, messageID, model string, ready *store.Ready) (store.Turn, error) {
-	return m.begin(userID, chatID, func() (store.Turn, error) {
+	return m.begin(userID, chatID, model, func() (store.Turn, error) {
 		turn, err := m.store.StartRegenerate(ctx, userID, chatID, messageID, model)
 		turn.Quiet, turn.Ready = true, ready
 		return turn, err
@@ -159,6 +160,10 @@ func (m *Manager) route(ctx context.Context, userID, chatID, model string, withI
 	if !withImage {
 		return model, nil
 	}
+	user, err := m.store.User(ctx, userID)
+	if err != nil {
+		return "", err
+	}
 	models, err := m.engine.Models(ctx)
 	if err != nil {
 		return model, nil // motor kapalıysa üretim kendi hatasını verir
@@ -168,7 +173,7 @@ func (m *Manager) route(ctx context.Context, userID, chatID, model string, withI
 		if x.Vision && x.Name == model {
 			return model, nil
 		}
-		if x.Vision && other == "" {
+		if x.Vision && other == "" && user.MayUse(x.Name) {
 			other = x.Name
 		}
 	}
@@ -178,18 +183,25 @@ func (m *Manager) route(ctx context.Context, userID, chatID, model string, withI
 	return other, nil
 }
 
-func (m *Manager) begin(userID, chatID string, start func() (store.Turn, error)) (store.Turn, error) {
+// begin üretimi başlatan tek yerdir; kişinin izni ve sınırı burada denetlenir.
+func (m *Manager) begin(userID, chatID, model string, start func() (store.Turn, error)) (store.Turn, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.closed {
 		return store.Turn{}, ErrClosed
 	}
+	if err := m.store.Allow(context.Background(), userID, model); err != nil {
+		return store.Turn{}, err
+	}
 	turn, err := start()
 	if err != nil {
 		return turn, err
 	}
+	if err := m.store.Count(context.Background(), userID); err != nil {
+		slog.Error("günlük sayım yazılamadı", "hata", err)
+	}
 	ctx, cancel := context.WithCancelCause(context.Background())
-	m.active[turn.RunID] = &live{cancel: cancel, subs: map[chan Event]struct{}{}}
+	m.active[turn.RunID] = &live{userID: userID, cancel: cancel, subs: map[chan Event]struct{}{}}
 	m.wg.Add(1)
 	go m.run(ctx, userID, chatID, turn)
 	return turn, nil
@@ -434,6 +446,18 @@ func (m *Manager) Waiting(runID string) bool {
 	return l != nil && l.pending != nil
 }
 
+// ActiveFor kişinin süren cevabı olup olmadığını söyler.
+func (m *Manager) ActiveFor(userID string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, l := range m.active {
+		if l.userID == userID {
+			return true
+		}
+	}
+	return false
+}
+
 // Active süren sohbet cevabı olup olmadığını söyler.
 func (m *Manager) Active() bool {
 	m.mu.Lock()
@@ -568,6 +592,12 @@ func (m *Manager) Shutdown() {
 // ErrorCode motor hatasını arayüzün dil dosyasındaki koda çevirir.
 func ErrorCode(err error) string {
 	switch {
+	case errors.Is(err, store.ErrExpired):
+		return "access_expired"
+	case errors.Is(err, store.ErrModel):
+		return "model_not_allowed"
+	case errors.Is(err, store.ErrDailyLimit):
+		return "daily_limit"
 	case errors.Is(err, engine.ErrUnavailable):
 		return "engine_unavailable"
 	case errors.Is(err, ErrNoTools):

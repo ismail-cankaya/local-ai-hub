@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { api, codeOf, type Device, type Pairing, type Remote } from './api'
+import { api, codeOf, type Device, type Pairing, type Person, type Remote } from './api'
 import { navigate } from './hooks'
 import { errorText, t } from './i18n'
 
@@ -8,6 +8,8 @@ const time = new Intl.DateTimeFormat('tr', { dateStyle: 'medium', timeStyle: 'sh
 export function DevicesPage() {
   const [remote, setRemote] = useState<Remote | null>(null)
   const [devices, setDevices] = useState<Device[]>([])
+  const [people, setPeople] = useState<Person[]>([])
+  const [userId, setUserId] = useState('')
   const [pairing, setPairing] = useState<Pairing | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   const [test, setTest] = useState<'running' | 'ok' | null>(null)
@@ -23,6 +25,7 @@ export function DevicesPage() {
   const load = useCallback(() => attempt(async () => {
     setRemote(await api.remote())
     setDevices(await api.devices())
+    setPeople(await api.users())
   }), [attempt])
   useEffect(() => void load(), [load])
 
@@ -61,7 +64,7 @@ export function DevicesPage() {
           <>
             {devices.length ? (
               <ul className="devices">
-                {devices.map((d) => <DeviceRow key={d.id} device={d} onRevoke={() => attempt(async () => setDevices(await api.revoke(d.id)))} />)}
+                {devices.map((d) => <DeviceRow key={d.id} device={d} owner={people.length > 1 ? people.find((p) => p.id === d.userId)?.name : undefined} onRevoke={() => attempt(async () => setDevices(await api.revoke(d.id)))} />)}
               </ul>
             ) : <p>{t('devices.none')}</p>}
             {pairing ? (
@@ -74,7 +77,16 @@ export function DevicesPage() {
                 </div>
               </div>
             ) : (
-              <button type="button" className="send" onClick={() => attempt(async () => setPairing(await api.startPairing()))}>{t('devices.add')}</button>
+              <>
+                {people.length > 1 && (
+                  <label>{t('devices.whose')}{' '}
+                    <select value={userId} onChange={(e) => setUserId(e.target.value)}>
+                      {people.map((p) => <option key={p.id} value={p.role === 'owner' ? '' : p.id}>{p.role === 'owner' ? t('users.me') : p.name}</option>)}
+                    </select>
+                  </label>
+                )}
+                <div className="buttons"><button type="button" className="send" onClick={() => attempt(async () => setPairing(await api.startPairing(userId)))}>{t('devices.add')}</button></div>
+              </>
             )}
           </>
         )}
@@ -114,11 +126,11 @@ function RemoteSetup({ remote }: { remote: Remote }) {
   )
 }
 
-function DeviceRow({ device: d, onRevoke }: { device: Device; onRevoke: () => void }) {
+function DeviceRow({ device: d, owner, onRevoke }: { device: Device; owner?: string; onRevoke: () => void }) {
   const [asking, setAsking] = useState(false)
   return (
     <li>
-      <div className="row"><h3>{d.name}</h3><span>{t('devices.seen', { time: time.format(d.lastSeenAt) })}</span></div>
+      <div className="row"><h3>{owner ? `${d.name} (${owner})` : d.name}</h3><span>{t('devices.seen', { time: time.format(d.lastSeenAt) })}</span></div>
       {asking ? (
         <div className="confirm">
           <p>{t('devices.revokeConfirm')}</p>

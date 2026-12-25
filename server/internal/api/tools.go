@@ -3,8 +3,6 @@ package api
 import (
 	"net/http"
 	"strconv"
-
-	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
 )
 
 func (s *server) listTools(w http.ResponseWriter, r *http.Request) {
@@ -13,7 +11,7 @@ func (s *server) listTools(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	scores, err := s.Store.LatestEvalRuns(r.Context(), store.LocalUserID, "tools")
+	scores, err := s.Store.LatestEvalRuns(r.Context(), userOf(r).ID, "tools")
 	if err != nil {
 		fail(w, err)
 		return
@@ -39,7 +37,7 @@ func (s *server) setTool(w http.ResponseWriter, r *http.Request) {
 func (s *server) toolCalls(w http.ResponseWriter, r *http.Request) {
 	const page = 50
 	before, _ := strconv.ParseInt(r.URL.Query().Get("before"), 10, 64)
-	calls, err := s.Store.ToolCalls(r.Context(), store.LocalUserID, before, page+1)
+	calls, err := s.Store.ToolCalls(r.Context(), userOf(r).ID, before, page+1)
 	if err != nil {
 		fail(w, err)
 		return
@@ -53,7 +51,7 @@ func (s *server) decideCall(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	run, err := s.Store.GetRun(r.Context(), store.LocalUserID, r.PathValue("id"))
+	run, err := s.Store.GetRun(r.Context(), userOf(r).ID, r.PathValue("id"))
 	if err == nil {
 		err = s.Runs.Decide(run.ID, r.PathValue("call"), in.Decision)
 	}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, ApiError, codeOf, type Artifact } from './api'
+import { api, ApiError, codeOf, type Artifact, type Person } from './api'
 import { ArtifactPanel } from './Artifact'
 import { Composer, type Added } from './Composer'
 import { ConnectionsPage } from './Connections'
@@ -25,19 +25,28 @@ import { ProjectPage, ProjectsPage } from './Projects'
 import { TalkBar, useTalk } from './TalkBar'
 import { speakAnswer } from './speaker'
 import { SpeechPage } from './Speech'
+import { SharedPage } from './Share'
 import { ChatList } from './Sidebar'
 import { ToolsPage } from './Tools'
 import { TrashPage } from './Trash'
+import { UsersPage } from './Users'
 import { WebSearchPage } from './WebSearch'
 
 /** Eşleşmemiş cihaz yalnızca eşleşme ekranını görür. */
 export function App() {
-  const { session, recheck } = useSession()
-  if (session && !session.paired) return <PairPage onPaired={recheck} />
-  return <Hub local={session?.local ?? false} />
+  const shared = /^\/shared\/([A-Z2-7]+)$/.exec(usePath())?.[1]
+  return shared ? <SharedPage token={shared} /> : <Known />
 }
 
-function Hub({ local }: { local: boolean }) {
+function Known() {
+  const { session, recheck } = useSession()
+  if (session?.expired) return <main className="pair"><h1>{t('users.expired')}</h1><p>{t('users.expiredBody')}</p></main>
+  if (session && !session.paired) return <PairPage onPaired={recheck} />
+  return <Hub local={session?.local ?? false} role={session?.user?.role ?? 'owner'} />
+}
+
+function Hub({ local, role }: { local: boolean; role: Person['role'] }) {
+  const guest = role === 'guest'
   const path = usePath()
   const chatId = /^\/chats\/([^/]+)$/.exec(path)?.[1] ?? null
   const fileId = /^\/files\/([^/]+)$/.exec(path)?.[1]
@@ -147,9 +156,9 @@ function Hub({ local }: { local: boolean }) {
   }
 
   const warning = problem ?? failure ?? (models?.length === 0 ? 'no_models' : null)
-  const pages = [
+  const pages = guest ? [] : [
     ['/jobs', 'nav.jobs'],
-    ['/code', 'nav.code'],
+    ...(local ? [['/code', 'nav.code']] as const : []),
     ['/projects', 'nav.projects'],
     ['/assistants', 'nav.assistants'],
     ['/knowledge', 'nav.knowledge'],
@@ -157,12 +166,10 @@ function Hub({ local }: { local: boolean }) {
   ] as const
   // Seyrek açılan sayfalar kapalı durur ki sohbet listesine yer kalsın.
   const settings = [
-    ['/memory', 'nav.memory'],
-    ['/models', 'nav.models'],
-    ['/compare', 'nav.compare'],
-    ['/speech', 'nav.speech'],
-    ['/tools', 'nav.tools'],
-    ...(local ? [['/connections', 'nav.connections'], ['/web-search', 'nav.search'], ['/devices', 'nav.devices'], ['/backups', 'nav.backups']] as const : []),
+    ...(guest ? [] : [['/memory', 'nav.memory']] as const),
+    ...(role === 'owner' ? [['/models', 'nav.models'], ['/compare', 'nav.compare'], ['/speech', 'nav.speech']] as const : []),
+    ...(guest ? [] : [['/tools', 'nav.tools']] as const),
+    ...(local ? [['/users', 'nav.users'], ['/connections', 'nav.connections'], ['/web-search', 'nav.search'], ['/devices', 'nav.devices'], ['/backups', 'nav.backups']] as const : []),
     ['/trash', 'nav.trash'],
   ] as const
   const inSettings = settings.some(([href]) => href === path)
@@ -173,7 +180,7 @@ function Hub({ local }: { local: boolean }) {
   const [toolChoice, setToolChoice] = useState<{ chat: string | null; on: boolean } | null>(null)
   const tools = toolChoice?.chat === chatId ? toolChoice.on : (messages?.findLast((m) => m.role === 'user')?.tools ?? Boolean(workspaceId))
   const toolScore = toolScores.find((s) => s.model === model)
-  const toolWarning = !models?.find((m) => m.name === model)?.tools ? null
+  const toolWarning = guest || !models?.find((m) => m.name === model)?.tools ? null
     : !toolScore ? t('tools.unmeasured') : toolScore.passed / toolScore.total < 0.8 ? t('tools.weak', { passed: toolScore.passed, total: toolScore.total }) : ''
   const canSend = problem === null && model !== ''
 
@@ -202,6 +209,8 @@ function Hub({ local }: { local: boolean }) {
         <ComparePage models={models} problem={problem} />
       ) : path === '/jobs' ? (
         <JobsPage local={local} models={models} model={model} onModel={choose} version={version} onStarted={refresh} />
+      ) : path === '/users' && local ? (
+        <UsersPage models={models} />
       ) : path === '/code' ? (
         <CodePage local={local} models={models} model={model} onModel={choose} onStarted={refresh} />
       ) : path === '/pictures' ? (
@@ -245,7 +254,7 @@ function Hub({ local }: { local: boolean }) {
             onSpeak={canSpeak ? (id) => void attempt(() => speakAnswer(chatId, id)) : undefined}
             header={chat && (
               <>
-                <ChatSettings key={chat.id} chat={chat} folders={folders} collections={collections} projects={projects ?? []} attempt={attempt} onChanged={refresh} onTrashed={() => { navigate('/'); void refresh() }} />
+                <ChatSettings key={chat.id} canShare={!guest} chat={chat} folders={folders} collections={collections} projects={projects ?? []} attempt={attempt} onChanged={refresh} onTrashed={() => { navigate('/'); void refresh() }} />
                 {artifacts.length > 0 && <p className="artifacts">{t('artifact.list')} {artifacts.map((a) => <button key={a.id} type="button" className="quiet" onClick={() => setArtifactId(a.id)}>{a.title}</button>)}</p>}
               </>
             )}
@@ -271,7 +280,7 @@ function Hub({ local }: { local: boolean }) {
             collections={chatId === null ? collections : []}
             collection={collectionId}
             onCollection={setCollectionId}
-            memoryOff={chatId === null ? memoryOff : null}
+            memoryOff={chatId === null && !guest ? memoryOff : null}
             onMemoryOff={setMemoryOff}
             projects={chatId === null ? (projects ?? []) : []}
             project={projectId}
@@ -281,6 +290,7 @@ function Hub({ local }: { local: boolean }) {
             model={model}
             onModel={choose}
             canSend={canSend}
+            limited={guest}
             canSearch={canSearch}
             toolWarning={toolWarning}
             tools={tools}

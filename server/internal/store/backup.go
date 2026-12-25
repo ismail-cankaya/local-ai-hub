@@ -157,7 +157,12 @@ func cleanForRestore(ctx context.Context, path string) error {
 		return fmt.Errorf("denetim=%s şema=%d", state, schema)
 	}
 	if devices > 0 {
-		_, err = db.ExecContext(ctx, `DELETE FROM devices`)
+		if _, err := db.ExecContext(ctx, `DELETE FROM devices`); err != nil {
+			return err
+		}
+	}
+	if schema >= 25 { // geri alınmış paylaşım yedekle birlikte açılmasın
+		_, err = db.ExecContext(ctx, `DELETE FROM shares`)
 	}
 	return err
 }

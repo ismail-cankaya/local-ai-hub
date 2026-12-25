@@ -352,3 +352,8 @@ progress { display: block; width: 100%; height: 0.5rem; margin-block: 0.5rem; ac
 .diff .gap { color: var(--muted); }
 .job .commands { margin-top: 0.8rem; }
 .job .commands summary { cursor: pointer; }
+.shared { max-width: 44rem; margin: 0 auto; padding: 3rem 1.25rem; }
+.shared h1 { margin: 0; color: var(--question); }
+.shared h2 { margin: 2.5rem 0 0.75rem; font-size: 1.25rem; color: var(--question); white-space: pre-wrap; }
+.fields fieldset { margin: 1rem 0 0; padding: 0; border: 0; }
+.fields legend { padding: 0; font-weight: 600; }

@@ -3,7 +3,7 @@
 # Kullanım: scripts/ship.sh "<commit iletisi>" "<birleştirme iletisi>" [sürüm dalı]
 set -euo pipefail
 cd "$(dirname "$0")/.."
-branch=$(git branch --show-current); release=${3:-release/5}
+branch=$(git branch --show-current); release=${3:-release/6}
 case "$branch" in feature/*|fix/*) ;; *) echo "çalışma dalında değilsin: $branch"; exit 1;; esac
 case "$release" in release/*) ;; *) echo "yalnızca release dallarına alınır"; exit 1;; esac
 logs=$(mktemp -d)

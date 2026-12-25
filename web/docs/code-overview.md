@@ -34,6 +34,7 @@ React 19 arayüzü. Derlemesi servisin içine gömülür (`server/internal/webui
 - **Python:** `python.ts` duyurulan işi alır, Pyodide'ı kapalı çerçeveye bellekten verir, süre dolunca çerçeveyi kaldırır.
 - **Jobs.tsx:** Görevler sayfası ve sohbetin sonundaki görev kartı.
 - **Kod (`Code.tsx`):** çalışma açma formu, kapalı ortamın kurulumu ve sohbetteki değişiklik kartı. Onay, görülen farkın özetiyle gider.
+- **Kişiler ve paylaşım (`Users.tsx`, `Share.tsx`):** kişi yönetimi yalnızca bilgisayarda; `/shared/…` sayfası oturum açmadan önce çizilir. Yetkisiz alanlar `allowed()` ile boş görünür.
 - **Güvenlik:** Model çıktısında ham HTML işlenmez, görsel yerine bağlantı gösterilir.
 - **Hata metni:** Servis yalnızca kod gönderir; `error.<kod>` anahtarı dil dosyasındadır.
 - **Tasarım:** İznik çinisi renkleri. Soru, cevabının başlığıdır; balon yoktur. Yazı tipi pakete dahildir, dışarıdan yüklenmez.

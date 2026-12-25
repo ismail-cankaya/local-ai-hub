@@ -12,6 +12,8 @@ type Device struct {
 	Name       string `json:"name"`
 	CreatedAt  int64  `json:"createdAt"`
 	LastSeenAt int64  `json:"lastSeenAt"`
+	UserID     string `json:"userId"`
+	User       User   `json:"-"`
 }
 
 func (s *Store) AddDevice(ctx context.Context, userID, name, tokenHash string) error {
@@ -23,10 +25,10 @@ func (s *Store) AddDevice(ctx context.Context, userID, name, tokenHash string) e
 
 // DeviceByToken iptal edilmemiş cihazı bulur; son görülme zamanını dakikada en çok bir kez yazar.
 func (s *Store) DeviceByToken(ctx context.Context, tokenHash string) (d Device, err error) {
-	err = s.db.QueryRowContext(ctx, `SELECT id, name, created_at, last_seen_at FROM devices WHERE token_hash = ? AND revoked_at IS NULL`, tokenHash).
-		Scan(&d.ID, &d.Name, &d.CreatedAt, &d.LastSeenAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return d, ErrNotFound
+	user, err := scanUser(s.db.QueryRowContext(ctx, `SELECT `+userColumns+`, d.id, d.name, d.created_at, d.last_seen_at FROM devices d JOIN users u ON u.id = d.user_id WHERE d.token_hash = ? AND d.revoked_at IS NULL`, today(), tokenHash),
+		&d.ID, &d.Name, &d.CreatedAt, &d.LastSeenAt)
+	if d.UserID, d.User = user.ID, user; errors.Is(err, ErrNotFound) {
+		return d, err
 	}
 	if t := now(); err == nil && t-d.LastSeenAt > 60_000 {
 		_, err = s.db.ExecContext(ctx, `UPDATE devices SET last_seen_at = ? WHERE id = ?`, t, d.ID)
@@ -34,9 +36,10 @@ func (s *Store) DeviceByToken(ctx context.Context, tokenHash string) (d Device, 
 	return d, err
 }
 
-func (s *Store) ListDevices(ctx context.Context, userID string) ([]Device, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, name, created_at, last_seen_at FROM devices
-		WHERE user_id = ? AND revoked_at IS NULL ORDER BY created_at DESC, rowid DESC`, userID)
+// ListDevices herkesin bağlı cihazlarını verir; yalnızca bilgisayarın ekranında görünür.
+func (s *Store) ListDevices(ctx context.Context) ([]Device, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, name, created_at, last_seen_at, user_id FROM devices
+		WHERE revoked_at IS NULL ORDER BY created_at DESC, rowid DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -44,7 +47,7 @@ func (s *Store) ListDevices(ctx context.Context, userID string) ([]Device, error
 	out := []Device{}
 	for rows.Next() {
 		var d Device
-		if err := rows.Scan(&d.ID, &d.Name, &d.CreatedAt, &d.LastSeenAt); err != nil {
+		if err := rows.Scan(&d.ID, &d.Name, &d.CreatedAt, &d.LastSeenAt, &d.UserID); err != nil {
 			return nil, err
 		}
 		out = append(out, d)
@@ -52,8 +55,8 @@ func (s *Store) ListDevices(ctx context.Context, userID string) ([]Device, error
 	return out, rows.Err()
 }
 
-func (s *Store) RevokeDevice(ctx context.Context, userID, id string) error {
-	res, err := s.db.ExecContext(ctx, `UPDATE devices SET revoked_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL`, now(), id, userID)
+func (s *Store) RevokeDevice(ctx context.Context, id string) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE devices SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL`, now(), id)
 	if err != nil {
 		return err
 	}

@@ -7,11 +7,13 @@ import (
 	"log/slog"
 	"net/http"
 	"regexp"
+	"slices"
 	"time"
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/artifacts"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/connections"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/documents"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/helpers"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/jobs"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/knowledge"
@@ -36,11 +38,13 @@ func (s *server) models(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, runs.ErrorCode(err))
 		return
 	}
+	user := userOf(r)
+	models = slices.DeleteFunc(slices.Clone(models), func(m engine.Model) bool { return !user.MayUse(m.Name) })
 	writeJSON(w, http.StatusOK, map[string]any{"models": models})
 }
 
 func (s *server) listChats(w http.ResponseWriter, r *http.Request) {
-	chats, err := s.Store.ListChats(r.Context(), store.LocalUserID)
+	chats, err := s.Store.ListChats(r.Context(), userOf(r).ID)
 	if err != nil {
 		fail(w, err)
 		return
@@ -64,7 +68,7 @@ func (s *server) createChat(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) || !requireModel(w, in.Model) || !goodID(w, in.ID) {
 		return
 	}
-	chat, err := s.Store.CreateChatWith(r.Context(), store.LocalUserID, in)
+	chat, err := s.Store.CreateChatWith(r.Context(), userOf(r).ID, in)
 	if err != nil {
 		fail(w, err)
 		return
@@ -74,22 +78,22 @@ func (s *server) createChat(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) getChat(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	chat, err := s.Store.GetChat(r.Context(), store.LocalUserID, id)
+	chat, err := s.Store.GetChat(r.Context(), userOf(r).ID, id)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	messages, err := s.Store.ActivePath(r.Context(), store.LocalUserID, id)
+	messages, err := s.Store.ActivePath(r.Context(), userOf(r).ID, id)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	job, err := s.Store.ChatJob(r.Context(), store.LocalUserID, id)
+	job, err := s.Store.ChatJob(r.Context(), userOf(r).ID, id)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	space, err := s.Store.ChatWorkspace(r.Context(), store.LocalUserID, id)
+	space, err := s.Store.ChatWorkspace(r.Context(), userOf(r).ID, id)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		fail(w, err)
 		return
@@ -106,6 +110,10 @@ func (s *server) sendMessage(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) || !requireModel(w, in.Model) || !goodID(w, in.ID) {
 		return
 	}
+	if (in.Web || in.Tools) && userOf(r).Role == store.RoleGuest {
+		writeError(w, http.StatusForbidden, "not_allowed")
+		return
+	}
 	if len(in.Images) > maxImages {
 		writeError(w, http.StatusBadRequest, "too_many_images")
 		return
@@ -117,9 +125,9 @@ func (s *server) sendMessage(w http.ResponseWriter, r *http.Request) {
 	var turn store.Turn
 	var err error
 	if id := r.PathValue("id"); in.EditOf != "" {
-		turn, err = s.Runs.Edit(r.Context(), store.LocalUserID, id, in.EditOf, in.Content, in.Model)
+		turn, err = s.Runs.Edit(r.Context(), userOf(r).ID, id, in.EditOf, in.Content, in.Model)
 	} else {
-		turn, err = s.Runs.SendWith(r.Context(), store.LocalUserID, id, in.Content, in.Model, store.Attachments{ID: in.ID, Images: in.Images, Files: in.Files, Web: in.Web, Tools: in.Tools, Notify: in.Notify, Spoken: in.Spoken})
+		turn, err = s.Runs.SendWith(r.Context(), userOf(r).ID, id, in.Content, in.Model, store.Attachments{ID: in.ID, Images: in.Images, Files: in.Files, Web: in.Web, Tools: in.Tools, Notify: in.Notify, Spoken: in.Spoken})
 	}
 	if errors.Is(err, store.ErrDuplicate) {
 		writeJSON(w, http.StatusOK, map[string]any{"duplicate": true})
@@ -137,7 +145,7 @@ func (s *server) regenerate(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) || !requireModel(w, in.Model) {
 		return
 	}
-	turn, err := s.Runs.Regenerate(r.Context(), store.LocalUserID, r.PathValue("id"), r.PathValue("message"), in.Model)
+	turn, err := s.Runs.Regenerate(r.Context(), userOf(r).ID, r.PathValue("id"), r.PathValue("message"), in.Model)
 	if err != nil {
 		fail(w, err)
 		return
@@ -146,7 +154,7 @@ func (s *server) regenerate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) cancelRun(w http.ResponseWriter, r *http.Request) {
-	run, err := s.Store.GetRun(r.Context(), store.LocalUserID, r.PathValue("id"))
+	run, err := s.Store.GetRun(r.Context(), userOf(r).ID, r.PathValue("id"))
 	if err != nil {
 		fail(w, err)
 		return
@@ -158,7 +166,7 @@ func (s *server) cancelRun(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) streamRun(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if _, err := s.Store.GetRun(r.Context(), store.LocalUserID, id); err != nil {
+	if _, err := s.Store.GetRun(r.Context(), userOf(r).ID, id); err != nil {
 		fail(w, err)
 		return
 	}
@@ -182,7 +190,7 @@ func (s *server) streamRun(w http.ResponseWriter, r *http.Request) {
 
 	sub, ok := s.Runs.Subscribe(id)
 	if !ok { // bitmiş: sonuç veritabanında
-		run, err := s.Store.GetRun(r.Context(), store.LocalUserID, id)
+		run, err := s.Store.GetRun(r.Context(), userOf(r).ID, id)
 		if err != nil || run.Status == store.StatusRunning {
 			return // istemci yeniden bağlanır
 		}
@@ -258,6 +266,12 @@ func fail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, store.ErrNotFound), errors.Is(err, tools.ErrUnknown):
 		writeError(w, http.StatusNotFound, "not_found")
+	case errors.Is(err, store.ErrExpired):
+		writeError(w, http.StatusForbidden, "access_expired")
+	case errors.Is(err, store.ErrModel):
+		writeError(w, http.StatusForbidden, "model_not_allowed")
+	case errors.Is(err, store.ErrDailyLimit):
+		writeError(w, http.StatusTooManyRequests, "daily_limit")
 	case errors.Is(err, speech.ErrNotInstalled):
 		writeError(w, http.StatusConflict, "speech_missing")
 	case errors.Is(err, voice.ErrNotInstalled):

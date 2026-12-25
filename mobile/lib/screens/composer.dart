@@ -129,7 +129,7 @@ class _ComposerState extends ConsumerState<Composer> {
     return _canUseTools && (_tools ?? last?.tools ?? false);
   }
 
-  bool get _canUseWeb => ref.read(libraryProvider).canSearch || _link.hasMatch(_text.text);
+  bool get _canUseWeb => !ref.read(libraryProvider).limited && (ref.read(libraryProvider).canSearch || _link.hasMatch(_text.text));
 
   Future<void> _send() async {
     final text = _text.text.trim();

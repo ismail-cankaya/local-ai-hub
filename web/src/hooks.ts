@@ -78,13 +78,16 @@ export function useModels(ready: boolean) {
   return { models: chat, installed: models, model, choose, refresh }
 }
 
+/** Kişinin yetkisi olmayan alan boş görünür. */
+const allowed = <T,>(ask: Promise<T>, none: T) => ask.catch((e: unknown) => { if (e instanceof ApiError && e.code === 'not_allowed') return none; throw e })
+
 export function useChats() {
   const [chats, setChats] = useState<Chat[]>([])
   const [folders, setFolders] = useState<Folder[]>([])
   const [projects, setProjects] = useState<Project[] | null>(null)
   const [memories, setMemories] = useState<Memories>({ memories: [], suggest: true })
   const refresh = useCallback(async () => {
-    await Promise.all([api.chats().then(setChats), api.folders().then(setFolders), api.projects().then(setProjects), api.memories().then(setMemories)]).catch(() => undefined)
+    await Promise.all([api.chats().then(setChats), api.folders().then(setFolders), allowed(api.projects(), []).then(setProjects), allowed(api.memories(), { memories: [], suggest: false }).then(setMemories)]).catch(() => undefined)
   }, [])
   return { chats, folders, projects, memories, setMemories, refresh }
 }
@@ -94,7 +97,7 @@ export function useLibrary(path: string, connected: boolean) {
   const [library, setLibrary] = useState<{ assistants: Assistant[]; prompts: Prompt[]; collections: Collection[]; toolScores: Score[]; canSearch: boolean; canDictate: boolean; canSpeak: boolean }>({ assistants: [], prompts: [], collections: [], toolScores: [], canSearch: false, canDictate: false, canSpeak: false })
   useEffect(() => {
     if (!connected) return
-    Promise.all([api.assistants(), api.prompts(), api.collections(), api.webSearch(), api.speech(), api.voice(), api.tools()]).then(([assistants, prompts, collections, search, speech, voice, tools]) => setLibrary({ assistants, prompts, collections, toolScores: tools.scores, canSearch: search.ready, canDictate: speech.ready, canSpeak: voice.ready }), () => undefined)
+    Promise.all([allowed(api.assistants(), []), allowed(api.prompts(), []), allowed(api.collections(), []), allowed(api.webSearch().then((x) => x.ready), false), api.speech(), api.voice(), allowed(api.tools().then((x) => x.scores), [])]).then(([assistants, prompts, collections, canSearch, speech, voice, toolScores]) => setLibrary({ assistants, prompts, collections, toolScores, canSearch, canDictate: speech.ready, canSpeak: voice.ready }), () => undefined)
   }, [path, connected])
   return library
 }

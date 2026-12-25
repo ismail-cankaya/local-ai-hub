@@ -40,6 +40,7 @@ type Access struct {
 	mu       sync.Mutex
 	host     string
 	code     string // boşsa açık eşleşme yok
+	user     string // kodun açtığı kişi
 	expires  time.Time
 	attempts int
 	streams  map[string]map[*context.CancelFunc]struct{}
@@ -55,38 +56,39 @@ func New(s *store.Store) *Access {
 	return a
 }
 
-// NewCode yeni kod üretir; önceki kod geçersiz olur.
-func (a *Access) NewCode() (code string, expires time.Time) {
+// NewCode kişinin cihazı için yeni kod üretir; önceki kod geçersiz olur.
+func (a *Access) NewCode(userID string) (code string, expires time.Time) {
 	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
 	if err != nil {
 		panic(err) // işletim sisteminin rastgele kaynağı yok
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.code, a.expires, a.attempts = fmt.Sprintf("%06d", n), a.now().Add(codeLifetime), 0
+	a.code, a.user, a.expires, a.attempts = fmt.Sprintf("%06d", n), userID, a.now().Add(codeLifetime), 0
 	return a.code, a.expires
 }
 
-func (a *Access) redeem(code string) bool {
+func (a *Access) redeem(code string) (userID string, ok bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.code == "" || a.now().After(a.expires) {
 		a.code = ""
-		return false
+		return "", false
 	}
 	if subtle.ConstantTimeCompare([]byte(code), []byte(a.code)) != 1 {
 		if a.attempts++; a.attempts >= maxAttempts {
 			a.code = ""
 		}
-		return false
+		return "", false
 	}
 	a.code = ""
-	return true
+	return a.user, true
 }
 
 // Claim doğru kod karşılığında cihazın uzun ömürlü anahtarını verir.
 func (a *Access) Claim(ctx context.Context, code, name string) (token string, err error) {
-	if !a.redeem(code) {
+	userID, ok := a.redeem(code)
+	if !ok {
 		return "", ErrBadCode
 	}
 	name = strings.TrimSpace(name)
@@ -97,14 +99,14 @@ func (a *Access) Claim(ctx context.Context, code, name string) (token string, er
 		name = "Adsız cihaz"
 	}
 	token = rand.Text() + rand.Text()
-	return token, a.store.AddDevice(ctx, store.LocalUserID, name, hash(token))
+	return token, a.store.AddDevice(ctx, userID, name, Hash(token))
 }
 
 func (a *Access) Authenticate(ctx context.Context, token string) (store.Device, error) {
 	if token == "" {
 		return store.Device{}, ErrUnauthorized
 	}
-	d, err := a.store.DeviceByToken(ctx, hash(token))
+	d, err := a.store.DeviceByToken(ctx, Hash(token))
 	if errors.Is(err, store.ErrNotFound) {
 		err = ErrUnauthorized
 	}
@@ -133,11 +135,11 @@ func (a *Access) Bind(ctx context.Context, deviceID string) (context.Context, fu
 }
 
 func (a *Access) Devices(ctx context.Context) ([]store.Device, error) {
-	return a.store.ListDevices(ctx, store.LocalUserID)
+	return a.store.ListDevices(ctx)
 }
 
 func (a *Access) Revoke(ctx context.Context, id string) error {
-	if err := a.store.RevokeDevice(ctx, store.LocalUserID, id); err != nil {
+	if err := a.store.RevokeDevice(ctx, id); err != nil {
 		return err
 	}
 	a.mu.Lock()
@@ -146,6 +148,22 @@ func (a *Access) Revoke(ctx context.Context, id string) error {
 		(*cancel)()
 	}
 	return nil
+}
+
+// RevokeUser kişinin bütün cihazlarının bağlantısını keser.
+func (a *Access) RevokeUser(ctx context.Context, userID string) error {
+	a.mu.Lock()
+	if a.user == userID {
+		a.code = ""
+	}
+	a.mu.Unlock()
+	list, err := a.Devices(ctx)
+	for _, d := range list {
+		if d.UserID == userID {
+			err = errors.Join(err, a.Revoke(ctx, d.ID))
+		}
+	}
+	return err
 }
 
 // RemoteHost izin verilen tek uzak addır; boşsa uzaktan erişim kapalıdır.
@@ -176,7 +194,8 @@ func (a *Access) SetRemoteHost(ctx context.Context, host string) error {
 	return nil
 }
 
-func hash(token string) string {
+// Hash anahtarın saklanan özetidir.
+func Hash(token string) string {
 	sum := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(sum[:])
 }

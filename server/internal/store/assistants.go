@@ -57,7 +57,7 @@ func (s *Store) ListAssistants(ctx context.Context, userID string) ([]Assistant,
 
 // Instructions sohbette geçerli talimatı verir: hafıza, genel, projenin, sonra asistanın kendisininki.
 func (s *Store) Instructions(ctx context.Context, userID, chatID string) (string, error) {
-	general, err := s.Setting(ctx, InstructionsKey)
+	general, err := s.UserSetting(ctx, userID, InstructionsKey)
 	if err != nil {
 		return "", err
 	}

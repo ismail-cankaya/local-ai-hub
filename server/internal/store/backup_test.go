@@ -33,7 +33,7 @@ func TestBackupAndRestoreBringChatsBack(t *testing.T) {
 	if len(chats) != 1 || chats[0].ID != c.ID {
 		t.Fatalf("%+v", chats)
 	}
-	if d := must(s.ListDevices(ctx, LocalUserID)); len(d) != 0 {
+	if d := must(s.ListDevices(ctx)); len(d) != 0 {
 		t.Fatalf("eski cihaz geri geldi: %+v", d)
 	}
 	kinds := ""

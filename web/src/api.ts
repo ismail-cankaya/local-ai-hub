@@ -392,6 +392,36 @@ export interface Evals {
 export interface Session {
   local: boolean
   paired: boolean
+  /** Süresi biten kişi hiçbir şey açamaz. */
+  expired?: boolean
+  user?: Person
+}
+
+export interface Person {
+  id: string
+  name: string
+  role: 'owner' | 'member' | 'guest'
+  /** Boş: bütün modeller. */
+  models: string[]
+  dailyLimit: number
+  /** 0: süresiz. */
+  expiresAt: number
+  usedToday: number
+}
+
+export interface Share {
+  id: string
+  chatId: string
+  title: string
+  createdAt: number
+  expiresAt: number
+}
+
+export interface SharedChat {
+  title: string
+  createdAt: number
+  expiresAt: number
+  messages: { role: string; content: string }[]
 }
 
 export interface Device {
@@ -399,6 +429,7 @@ export interface Device {
   name: string
   createdAt: number
   lastSeenAt: number
+  userId?: string
 }
 
 export interface Backup {
@@ -434,7 +465,7 @@ export class ApiError extends Error {
 
 export const imageUrl = (image: Image) => `/api/v1/images/${image.id}`
 
-/** Servis bu cihazı artık tanımadığında yayımlanır. */
+/** Servis bu cihazı artık tanımadığında ya da süresi dolduğunda yayımlanır. */
 export const UNPAIRED = 'hub:unpaired'
 
 export type HelperKind = 'speech-program' | 'speech-model' | 'voice-program' | 'voice' | 'image-program' | 'image-model' | 'image-upscaler' | 'python-packages'
@@ -505,7 +536,7 @@ async function request<T>(path: string, body?: unknown, method = 'POST'): Promis
     throw new ApiError('network')
   }
   const data = await res.json().catch(() => null)
-  if (res.status === 401) dispatchEvent(new Event(UNPAIRED))
+  if (res.status === 401 || data?.error?.code === 'access_expired') dispatchEvent(new Event(UNPAIRED))
   if (!res.ok || data === null) throw new ApiError(data?.error?.code ?? 'unknown')
   return data as T
 }
@@ -599,7 +630,15 @@ export const api = {
   remote: () => request<Remote>('/remote'),
   setRemote: (host: string) => request<Remote>('/remote', { host }),
   testRemote: () => request('/remote/test', {}),
-  startPairing: () => request<Pairing>('/pairing', {}),
+  startPairing: (userId = '') => request<Pairing>('/pairing', { userId }),
+  users: () => request<{ users: Person[] }>('/users').then((r) => r.users),
+  saveUser: (p: { id?: string; name: string; role: string; models: string[]; dailyLimit: number; days?: number }) => request<{ users: Person[] }>('/users', p).then((r) => r.users),
+  closeUser: (id: string) => request<{ users: Person[] }>(`/users/${id}/close`, {}).then((r) => r.users),
+  deleteUser: (id: string) => request<{ users: Person[] }>(`/users/${id}`, {}, 'DELETE').then((r) => r.users),
+  shares: () => request<{ shares: Share[] }>('/shares').then((r) => r.shares),
+  share: (chatId: string, days: number) => request<{ path: string; url?: string }>(`/chats/${chatId}/share`, { days }),
+  unshare: (id: string) => request(`/shares/${id}`, {}, 'DELETE'),
+  shared: (token: string) => request<SharedChat>(`/shared/${token}`),
   backups: () => request<{ folder: string; backups: Backup[] }>('/backups'),
   createBackup: () => request<{ folder: string; backups: Backup[] }>('/backups', {}),
   restoreBackup: (name: string) => request('/backups/restore', { name }),

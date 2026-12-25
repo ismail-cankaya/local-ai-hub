@@ -8,7 +8,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/artifacts"
-	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
 )
 
 const (
@@ -24,25 +23,30 @@ func (s *server) addArtifact(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) || !requireText(w, maxArtifact, in.Content) || !requireText(w, 200, in.Title) || !requireText(w, 40, in.Language) {
 		return
 	}
-	a, err := s.Store.AddArtifact(r.Context(), store.LocalUserID, in.ChatID, in.Title, in.Language, in.Content)
+	a, err := s.Store.AddArtifact(r.Context(), userOf(r).ID, in.ChatID, in.Title, in.Language, in.Content)
 	respond(w, err, map[string]any{"artifact": a})
 }
 
 func (s *server) listArtifacts(w http.ResponseWriter, r *http.Request) {
-	list, err := s.Store.ListArtifacts(r.Context(), store.LocalUserID, r.PathValue("id"))
+	c, err := s.Store.GetChat(r.Context(), userOf(r).ID, r.PathValue("id"))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	list, err := s.Store.ListArtifacts(r.Context(), userOf(r).ID, c.ID)
 	respond(w, err, map[string]any{"artifacts": list})
 }
 
 func (s *server) getArtifact(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	edit := s.Artifacts.State(id) // önce durum: bitmiş görünen düzenlemenin sürümü de okunur
-	a, versions, err := s.Store.GetArtifact(r.Context(), store.LocalUserID, id)
+	a, versions, err := s.Store.GetArtifact(r.Context(), userOf(r).ID, id)
 	respond(w, err, map[string]any{"artifact": a, "versions": versions, "edit": edit})
 }
 
 func (s *server) getVersion(w http.ResponseWriter, r *http.Request) {
 	n, _ := strconv.Atoi(r.PathValue("n"))
-	v, err := s.Store.GetVersion(r.Context(), store.LocalUserID, r.PathValue("id"), n)
+	v, err := s.Store.GetVersion(r.Context(), userOf(r).ID, r.PathValue("id"), n)
 	respond(w, err, map[string]any{"version": v})
 }
 
@@ -58,7 +62,7 @@ func (s *server) addVersion(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "text_too_long")
 		return
 	}
-	if _, err := s.Store.AddVersion(r.Context(), store.LocalUserID, r.PathValue("id"), in.Base, in.Content, in.Note); err != nil {
+	if _, err := s.Store.AddVersion(r.Context(), userOf(r).ID, r.PathValue("id"), in.Base, in.Content, in.Note); err != nil {
 		fail(w, err)
 		return
 	}
@@ -70,16 +74,21 @@ func (s *server) editArtifact(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) || !requireModel(w, in.Model) || !requireText(w, maxArtifactRequest, in.Request) {
 		return
 	}
-	if err := s.Artifacts.Start(r.Context(), store.LocalUserID, r.PathValue("id"), in); err != nil {
+	if err := s.Store.Allow(r.Context(), userOf(r).ID, in.Model); err != nil {
 		fail(w, err)
 		return
 	}
+	if err := s.Artifacts.Start(r.Context(), userOf(r).ID, r.PathValue("id"), in); err != nil {
+		fail(w, err)
+		return
+	}
+	s.count(r)
 	s.getArtifact(w, r)
 }
 
 func (s *server) cancelEdit(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if _, _, err := s.Store.GetArtifact(r.Context(), store.LocalUserID, id); err != nil {
+	if _, _, err := s.Store.GetArtifact(r.Context(), userOf(r).ID, id); err != nil {
 		fail(w, err)
 		return
 	}
@@ -88,7 +97,7 @@ func (s *server) cancelEdit(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) deleteArtifact(w http.ResponseWriter, r *http.Request) {
-	respond(w, s.Store.DeleteArtifact(r.Context(), store.LocalUserID, r.PathValue("id")), map[string]any{"ok": true})
+	respond(w, s.Store.DeleteArtifact(r.Context(), userOf(r).ID, r.PathValue("id")), map[string]any{"ok": true})
 }
 
 // previewArtifact modelin yazdığı sayfayı yalnızca çerçeve içinde ve kapalı kipte açar.
@@ -98,13 +107,13 @@ func (s *server) previewArtifact(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
-	a, _, err := s.Store.GetArtifact(r.Context(), store.LocalUserID, id)
+	a, _, err := s.Store.GetArtifact(r.Context(), userOf(r).ID, id)
 	if err != nil {
 		fail(w, err)
 		return
 	}
 	n, _ := strconv.Atoi(r.URL.Query().Get("v"))
-	v, err := s.Store.GetVersion(r.Context(), store.LocalUserID, id, n)
+	v, err := s.Store.GetVersion(r.Context(), userOf(r).ID, id, n)
 	if err != nil {
 		fail(w, err)
 		return

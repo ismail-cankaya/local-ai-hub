@@ -7,8 +7,6 @@ import (
 	_ "image/jpeg"
 	_ "image/png"
 	"net/http"
-
-	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
 )
 
 const (
@@ -32,12 +30,12 @@ func (s *server) addImage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "bad_image")
 		return
 	}
-	img, err := s.Store.AddImage(r.Context(), store.LocalUserID, "image/"+format, info.Width, info.Height, data)
+	img, err := s.Store.AddImage(r.Context(), userOf(r).ID, "image/"+format, info.Width, info.Height, data)
 	respond(w, err, map[string]any{"image": img})
 }
 
 func (s *server) readImage(w http.ResponseWriter, r *http.Request) {
-	mime, data, err := s.Store.ReadImage(r.Context(), store.LocalUserID, r.PathValue("id"))
+	mime, data, err := s.Store.ReadImage(r.Context(), userOf(r).ID, r.PathValue("id"))
 	if err != nil {
 		fail(w, err)
 		return

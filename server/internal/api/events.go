@@ -6,8 +6,6 @@ import (
 	"net/http"
 	"strconv"
 	"time"
-
-	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
 )
 
 // events sohbetlerdeki değişiklikleri akıtır. Tarayıcı yeniden bağlanınca Last-Event-ID
@@ -38,7 +36,7 @@ func (s *server) events(w http.ResponseWriter, r *http.Request) {
 	beat := time.NewTicker(25 * time.Second)
 	defer beat.Stop()
 	for {
-		changes, err := s.Store.ChangesAfter(r.Context(), store.LocalUserID, after)
+		changes, err := s.Store.ChangesAfter(r.Context(), userOf(r).ID, after)
 		if err != nil {
 			return
 		}
@@ -47,7 +45,7 @@ func (s *server) events(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprintf(w, "id: %d\nevent: change\ndata: %s\n\n", c.Seq, body)
 			after = c.Seq
 		}
-		for _, id := range s.Sandbox.Waiting(store.LocalUserID) {
+		for _, id := range s.Sandbox.Waiting(userOf(r).ID) {
 			fmt.Fprintf(w, "event: python\ndata: {\"id\":%q}\n\n", id)
 		}
 		if flush.Flush() != nil {

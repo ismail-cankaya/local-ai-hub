@@ -83,6 +83,7 @@ type Manager struct {
 }
 
 type worker struct {
+	userID string
 	cancel context.CancelCauseFunc
 	done   chan struct{}
 }
@@ -212,6 +213,18 @@ func (m *Manager) Active() bool {
 	return len(m.active) > 0
 }
 
+// ActiveFor kişinin süren görevi olup olmadığını söyler.
+func (m *Manager) ActiveFor(userID string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, w := range m.active {
+		if w.userID == userID {
+			return true
+		}
+	}
+	return false
+}
+
 // Shutdown görevleri bırakır; durumları kayıtlı olduğundan sonraki açılışta sürerler.
 func (m *Manager) Shutdown() {
 	m.mu.Lock()
@@ -230,7 +243,7 @@ func (m *Manager) launch(j store.Job) {
 		return
 	}
 	ctx, cancel := context.WithCancelCause(context.Background())
-	w := &worker{cancel: cancel, done: make(chan struct{})}
+	w := &worker{userID: j.UserID, cancel: cancel, done: make(chan struct{})}
 	m.active[j.ID] = w
 	m.wg.Go(func() {
 		m.work(ctx, j.UserID, j.ID)

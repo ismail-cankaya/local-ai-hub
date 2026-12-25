@@ -27,12 +27,12 @@ func (s *server) addFile(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	f, err := s.Store.AddFile(r.Context(), store.LocalUserID, fileName(in.Name), int64(len(data)), storeParts(parts), original(in.Name, data))
+	f, err := s.Store.AddFile(r.Context(), userOf(r).ID, fileName(in.Name), int64(len(data)), storeParts(parts), original(in.Name, data))
 	respond(w, err, map[string]any{"file": f})
 }
 
 func (s *server) readFile(w http.ResponseWriter, r *http.Request) {
-	f, parts, err := s.Store.ReadFile(r.Context(), store.LocalUserID, r.PathValue("id"))
+	f, parts, err := s.Store.ReadFile(r.Context(), userOf(r).ID, r.PathValue("id"))
 	respond(w, err, map[string]any{"file": f, "parts": parts})
 }
 

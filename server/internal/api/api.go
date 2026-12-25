@@ -61,144 +61,167 @@ type Options struct {
 
 type server struct{ Options }
 
+type route struct {
+	pattern string
+	level   level
+	handle  http.HandlerFunc
+}
+
+// routes bütün API uçlarıdır; her uç düzeyiyle yazılır.
+func (s *server) routes() []route {
+	return []route{
+		{"GET /api/v1/health", guest, s.health},
+		{"GET /api/v1/models", guest, s.models},
+		{"POST /api/v1/models", owner, s.startDownload},
+		{"DELETE /api/v1/models", owner, s.deleteModel},
+		{"GET /api/v1/session", open, s.session},
+		{"POST /api/v1/pairing", local, s.startPairing},
+		{"POST /api/v1/pairing/claim", open, s.claimPairing},
+		{"GET /api/v1/devices", local, s.listDevices},
+		{"POST /api/v1/devices/revoke", local, s.revokeDevice},
+		{"GET /api/v1/remote", local, s.getRemote},
+		{"POST /api/v1/remote", local, s.setRemote},
+		{"POST /api/v1/remote/test", local, s.testRemote},
+		{"GET /api/v1/backups", local, s.listBackups},
+		{"POST /api/v1/backups", local, s.createBackup},
+		{"POST /api/v1/backups/restore", local, s.restoreBackup},
+		{"GET /api/v1/evals", owner, s.getEvals},
+		{"POST /api/v1/evals", owner, s.startEval},
+		{"POST /api/v1/evals/cancel", owner, s.cancelEval},
+		{"GET /api/v1/downloads", owner, s.listDownloads},
+		{"GET /api/v1/system/resources", owner, s.resources},
+		{"POST /api/v1/system/release-gpu", owner, s.releaseGPU},
+		{"POST /api/v1/models/load", owner, s.loadModel},
+		{"POST /api/v1/downloads/cancel", owner, s.cancelDownload},
+		{"GET /api/v1/chats", guest, s.listChats},
+		{"POST /api/v1/chats", guest, s.createChat},
+		{"GET /api/v1/chats/{id}", guest, s.getChat},
+		{"POST /api/v1/chats/{id}/messages", guest, s.sendMessage},
+		{"POST /api/v1/chats/{id}/messages/{message}/regenerate", guest, s.regenerate},
+		{"PATCH /api/v1/chats/{id}", guest, s.updateChat},
+		{"DELETE /api/v1/chats/{id}", guest, s.trashChat},
+		{"POST /api/v1/chats/{id}/branch", guest, s.selectBranch},
+		{"GET /api/v1/chats/{id}/export", guest, s.exportChat},
+		{"GET /api/v1/search", guest, s.search},
+		{"GET /api/v1/trash", guest, s.listTrash},
+		{"POST /api/v1/trash/{id}/restore", guest, s.restoreChat},
+		{"DELETE /api/v1/trash/{id}", guest, s.deleteChat},
+		{"GET /api/v1/folders", guest, s.listFolders},
+		{"POST /api/v1/folders", guest, s.addFolder},
+		{"PATCH /api/v1/folders/{id}", guest, s.renameFolder},
+		{"DELETE /api/v1/folders/{id}", guest, s.deleteFolder},
+		{"GET /api/v1/assistants", member, s.listAssistants},
+		{"POST /api/v1/assistants", member, s.saveAssistant},
+		{"DELETE /api/v1/assistants/{id}", member, s.deleteAssistant},
+		{"GET /api/v1/instructions", member, s.getInstructions},
+		{"POST /api/v1/instructions", member, s.setInstructions},
+		{"GET /api/v1/prompts", member, s.listPrompts},
+		{"POST /api/v1/prompts", member, s.savePrompt},
+		{"DELETE /api/v1/prompts/{id}", member, s.deletePrompt},
+		{"POST /api/v1/images", guest, s.addImage},
+		{"GET /api/v1/images/{id}", guest, s.readImage},
+		{"POST /api/v1/files", guest, s.addFile},
+		{"GET /api/v1/files/{id}", guest, s.readFile},
+		{"GET /api/v1/collections", member, s.listCollections},
+		{"POST /api/v1/collections", member, s.addCollection},
+		{"GET /api/v1/collections/{id}", member, s.listItems},
+		{"PATCH /api/v1/collections/{id}", member, s.renameCollection},
+		{"DELETE /api/v1/collections/{id}", member, s.deleteCollection},
+		{"POST /api/v1/collections/{id}/files", member, s.addItem},
+		{"DELETE /api/v1/collections/{id}/items/{item}", member, s.deleteItem},
+		{"GET /api/v1/collections/{id}/search", member, s.searchCollection},
+		{"GET /api/v1/projects", member, s.listProjects},
+		{"POST /api/v1/projects", member, s.saveProject},
+		{"DELETE /api/v1/projects/{id}", member, s.deleteProject},
+		{"GET /api/v1/memories", member, s.listMemories},
+		{"POST /api/v1/memories", member, s.saveMemory},
+		{"POST /api/v1/memories/settings", member, s.setMemorySettings},
+		{"DELETE /api/v1/memories/{id}", member, s.deleteMemory},
+		{"GET /api/v1/web-search", member, s.getWebSearch},
+		{"POST /api/v1/web-search", local, s.setWebSearch},
+		{"GET /api/v1/chats/{id}/artifacts", guest, s.listArtifacts},
+		{"POST /api/v1/artifacts", guest, s.addArtifact},
+		{"GET /api/v1/artifacts/{id}", guest, s.getArtifact},
+		{"DELETE /api/v1/artifacts/{id}", guest, s.deleteArtifact},
+		{"POST /api/v1/artifacts/{id}/versions", guest, s.addVersion},
+		{"GET /api/v1/artifacts/{id}/versions/{n}", guest, s.getVersion},
+		{"POST /api/v1/artifacts/{id}/edit", guest, s.editArtifact},
+		{"POST /api/v1/artifacts/{id}/edit/cancel", guest, s.cancelEdit},
+		{"GET /api/v1/artifacts/{id}/preview", guest, s.previewArtifact},
+		{"GET /api/v1/helpers", owner, s.listHelpers},
+		{"POST /api/v1/helpers", owner, s.installHelper},
+		{"POST /api/v1/helpers/cancel", owner, s.cancelHelper},
+		{"DELETE /api/v1/helpers/{id}", owner, s.removeHelper},
+		{"GET /api/v1/speech", guest, s.getSpeech},
+		{"POST /api/v1/speech", owner, s.setSpeech},
+		{"POST /api/v1/speech/transcribe", guest, s.transcribe},
+		{"POST /api/v1/speech/test", owner, s.measureSpeech},
+		{"POST /api/v1/speech/test/{n}", owner, s.recordSentence},
+		{"GET /api/v1/voice", guest, s.getVoice},
+		{"POST /api/v1/voice", owner, s.setVoice},
+		{"GET /api/v1/voice/sample", owner, s.sampleVoice},
+		{"GET /api/v1/chats/{id}/messages/{message}/speech", guest, s.speakMessage},
+		{"GET /api/v1/images/{id}/thumbnail", guest, s.thumbnail},
+		{"GET /api/v1/pictures", member, s.listPictures},
+		{"POST /api/v1/pictures", member, s.startPicture},
+		{"POST /api/v1/pictures/{id}/cancel", member, s.cancelPicture},
+		{"DELETE /api/v1/pictures/{id}", member, s.deletePicture},
+		{"GET /api/v1/tools", member, s.listTools},
+		{"POST /api/v1/tools", local, s.setTool},
+		{"GET /api/v1/connections", local, s.listConnections},
+		{"POST /api/v1/connections", local, s.saveConnection},
+		{"POST /api/v1/connections/{id}/refresh", local, s.refreshConnection},
+		{"POST /api/v1/connections/{id}/enabled", local, s.enableConnection},
+		{"POST /api/v1/connections/{id}/tools", local, s.approveTool},
+		{"DELETE /api/v1/connections/{id}", local, s.deleteConnection},
+		{"GET /api/v1/sandbox/frame", member, s.sandboxFrame},
+		{"POST /api/v1/sandbox/jobs/{id}/claim", member, s.claimJob},
+		{"POST /api/v1/sandbox/jobs/{id}/result", member, s.finishJob},
+		{"GET /api/v1/sandbox/packages/{name}", member, s.sandboxPackage},
+		{"GET /api/v1/call-files/{id}", member, s.readCallFile},
+		{"GET /api/v1/jobs", member, s.listJobs},
+		{"POST /api/v1/jobs", member, s.createJob},
+		{"POST /api/v1/jobs/{id}", member, s.decideJob},
+		{"GET /api/v1/schedules", member, s.listSchedules},
+		{"POST /api/v1/schedules", member, s.addSchedule},
+		{"PATCH /api/v1/schedules/{id}", member, s.enableSchedule},
+		{"DELETE /api/v1/schedules/{id}", member, s.deleteSchedule},
+		{"GET /api/v1/workspaces", local, s.listWorkspaces},
+		{"POST /api/v1/workspaces", local, s.createWorkspace},
+		{"GET /api/v1/workspaces/{id}", local, s.getWorkspace},
+		{"PATCH /api/v1/workspaces/{id}", local, s.setWorkspaceCommands},
+		{"POST /api/v1/workspaces/{id}/apply", local, s.applyWorkspace},
+		{"POST /api/v1/workspaces/{id}/discard", local, s.discardWorkspace},
+		{"POST /api/v1/workspaces/{id}/setup", local, s.prepareWorkspace},
+		{"POST /api/v1/workspace-env", local, s.installWorkspaceEnv},
+		{"GET /api/v1/tool-calls", member, s.toolCalls},
+		{"POST /api/v1/runs/{id}/calls/{call}", member, s.decideCall},
+		{"GET /api/v1/events", guest, s.events},
+		{"GET /api/v1/notifications", guest, s.notifications},
+		{"GET /api/v1/runs/{id}/stream", guest, s.streamRun},
+		{"POST /api/v1/runs/{id}/cancel", guest, s.cancelRun},
+		{"GET /api/v1/users", local, s.listUsers},
+		{"POST /api/v1/users", local, s.saveUser},
+		{"POST /api/v1/users/{id}/close", local, s.closeUser},
+		{"DELETE /api/v1/users/{id}", local, s.deleteUser},
+		{"GET /api/v1/shares", member, s.listShares},
+		{"POST /api/v1/chats/{id}/share", member, s.shareChat},
+		{"DELETE /api/v1/shares/{id}", member, s.deleteShare},
+		{"GET /api/v1/shared/{token}", open, s.readShared},
+	}
+}
+
 func New(o Options) http.Handler {
 	s := &server{o}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/v1/health", s.health)
-	mux.HandleFunc("GET /api/v1/models", s.models)
-	mux.HandleFunc("POST /api/v1/models", s.startDownload)
-	mux.HandleFunc("DELETE /api/v1/models", s.deleteModel)
-	mux.HandleFunc("GET /api/v1/session", s.session)
-	mux.HandleFunc("POST /api/v1/pairing", localOnly(s.startPairing))
-	mux.HandleFunc("POST /api/v1/pairing/claim", s.claimPairing)
-	mux.HandleFunc("GET /api/v1/devices", localOnly(s.listDevices))
-	mux.HandleFunc("POST /api/v1/devices/revoke", localOnly(s.revokeDevice))
-	mux.HandleFunc("GET /api/v1/remote", localOnly(s.getRemote))
-	mux.HandleFunc("POST /api/v1/remote", localOnly(s.setRemote))
-	mux.HandleFunc("POST /api/v1/remote/test", localOnly(s.testRemote))
-	mux.HandleFunc("GET /api/v1/backups", localOnly(s.listBackups))
-	mux.HandleFunc("POST /api/v1/backups", localOnly(s.createBackup))
-	mux.HandleFunc("POST /api/v1/backups/restore", localOnly(s.restoreBackup))
-	mux.HandleFunc("GET /api/v1/evals", s.getEvals)
-	mux.HandleFunc("POST /api/v1/evals", s.startEval)
-	mux.HandleFunc("POST /api/v1/evals/cancel", s.cancelEval)
-	mux.HandleFunc("GET /api/v1/downloads", s.listDownloads)
-	mux.HandleFunc("GET /api/v1/system/resources", s.resources)
-	mux.HandleFunc("POST /api/v1/system/release-gpu", s.releaseGPU)
-	mux.HandleFunc("POST /api/v1/models/load", s.loadModel)
-	mux.HandleFunc("POST /api/v1/downloads/cancel", s.cancelDownload)
-	mux.HandleFunc("GET /api/v1/chats", s.listChats)
-	mux.HandleFunc("POST /api/v1/chats", s.createChat)
-	mux.HandleFunc("GET /api/v1/chats/{id}", s.getChat)
-	mux.HandleFunc("POST /api/v1/chats/{id}/messages", s.sendMessage)
-	mux.HandleFunc("POST /api/v1/chats/{id}/messages/{message}/regenerate", s.regenerate)
-	mux.HandleFunc("PATCH /api/v1/chats/{id}", s.updateChat)
-	mux.HandleFunc("DELETE /api/v1/chats/{id}", s.trashChat)
-	mux.HandleFunc("POST /api/v1/chats/{id}/branch", s.selectBranch)
-	mux.HandleFunc("GET /api/v1/chats/{id}/export", s.exportChat)
-	mux.HandleFunc("GET /api/v1/search", s.search)
-	mux.HandleFunc("GET /api/v1/trash", s.listTrash)
-	mux.HandleFunc("POST /api/v1/trash/{id}/restore", s.restoreChat)
-	mux.HandleFunc("DELETE /api/v1/trash/{id}", s.deleteChat)
-	mux.HandleFunc("GET /api/v1/folders", s.listFolders)
-	mux.HandleFunc("POST /api/v1/folders", s.addFolder)
-	mux.HandleFunc("PATCH /api/v1/folders/{id}", s.renameFolder)
-	mux.HandleFunc("DELETE /api/v1/folders/{id}", s.deleteFolder)
-	mux.HandleFunc("GET /api/v1/assistants", s.listAssistants)
-	mux.HandleFunc("POST /api/v1/assistants", s.saveAssistant)
-	mux.HandleFunc("DELETE /api/v1/assistants/{id}", s.deleteAssistant)
-	mux.HandleFunc("GET /api/v1/instructions", s.getInstructions)
-	mux.HandleFunc("POST /api/v1/instructions", s.setInstructions)
-	mux.HandleFunc("GET /api/v1/prompts", s.listPrompts)
-	mux.HandleFunc("POST /api/v1/prompts", s.savePrompt)
-	mux.HandleFunc("DELETE /api/v1/prompts/{id}", s.deletePrompt)
-	mux.HandleFunc("POST /api/v1/images", s.addImage)
-	mux.HandleFunc("GET /api/v1/images/{id}", s.readImage)
-	mux.HandleFunc("POST /api/v1/files", s.addFile)
-	mux.HandleFunc("GET /api/v1/files/{id}", s.readFile)
-	mux.HandleFunc("GET /api/v1/collections", s.listCollections)
-	mux.HandleFunc("POST /api/v1/collections", s.addCollection)
-	mux.HandleFunc("GET /api/v1/collections/{id}", s.listItems)
-	mux.HandleFunc("PATCH /api/v1/collections/{id}", s.renameCollection)
-	mux.HandleFunc("DELETE /api/v1/collections/{id}", s.deleteCollection)
-	mux.HandleFunc("POST /api/v1/collections/{id}/files", s.addItem)
-	mux.HandleFunc("DELETE /api/v1/collections/{id}/items/{item}", s.deleteItem)
-	mux.HandleFunc("GET /api/v1/collections/{id}/search", s.searchCollection)
-	mux.HandleFunc("GET /api/v1/projects", s.listProjects)
-	mux.HandleFunc("POST /api/v1/projects", s.saveProject)
-	mux.HandleFunc("DELETE /api/v1/projects/{id}", s.deleteProject)
-	mux.HandleFunc("GET /api/v1/memories", s.listMemories)
-	mux.HandleFunc("POST /api/v1/memories", s.saveMemory)
-	mux.HandleFunc("POST /api/v1/memories/settings", s.setMemorySettings)
-	mux.HandleFunc("DELETE /api/v1/memories/{id}", s.deleteMemory)
-	mux.HandleFunc("GET /api/v1/web-search", s.getWebSearch)
-	mux.HandleFunc("POST /api/v1/web-search", localOnly(s.setWebSearch))
-	mux.HandleFunc("GET /api/v1/chats/{id}/artifacts", s.listArtifacts)
-	mux.HandleFunc("POST /api/v1/artifacts", s.addArtifact)
-	mux.HandleFunc("GET /api/v1/artifacts/{id}", s.getArtifact)
-	mux.HandleFunc("DELETE /api/v1/artifacts/{id}", s.deleteArtifact)
-	mux.HandleFunc("POST /api/v1/artifacts/{id}/versions", s.addVersion)
-	mux.HandleFunc("GET /api/v1/artifacts/{id}/versions/{n}", s.getVersion)
-	mux.HandleFunc("POST /api/v1/artifacts/{id}/edit", s.editArtifact)
-	mux.HandleFunc("POST /api/v1/artifacts/{id}/edit/cancel", s.cancelEdit)
-	mux.HandleFunc("GET /api/v1/artifacts/{id}/preview", s.previewArtifact)
-	mux.HandleFunc("GET /api/v1/helpers", s.listHelpers)
-	mux.HandleFunc("POST /api/v1/helpers", s.installHelper)
-	mux.HandleFunc("POST /api/v1/helpers/cancel", s.cancelHelper)
-	mux.HandleFunc("DELETE /api/v1/helpers/{id}", s.removeHelper)
-	mux.HandleFunc("GET /api/v1/speech", s.getSpeech)
-	mux.HandleFunc("POST /api/v1/speech", s.setSpeech)
-	mux.HandleFunc("POST /api/v1/speech/transcribe", s.transcribe)
-	mux.HandleFunc("POST /api/v1/speech/test", s.measureSpeech)
-	mux.HandleFunc("POST /api/v1/speech/test/{n}", s.recordSentence)
-	mux.HandleFunc("GET /api/v1/voice", s.getVoice)
-	mux.HandleFunc("POST /api/v1/voice", s.setVoice)
-	mux.HandleFunc("GET /api/v1/voice/sample", s.sampleVoice)
-	mux.HandleFunc("GET /api/v1/chats/{id}/messages/{message}/speech", s.speakMessage)
-	mux.HandleFunc("GET /api/v1/images/{id}/thumbnail", s.thumbnail)
-	mux.HandleFunc("GET /api/v1/pictures", s.listPictures)
-	mux.HandleFunc("POST /api/v1/pictures", s.startPicture)
-	mux.HandleFunc("POST /api/v1/pictures/{id}/cancel", s.cancelPicture)
-	mux.HandleFunc("DELETE /api/v1/pictures/{id}", s.deletePicture)
-	mux.HandleFunc("GET /api/v1/tools", s.listTools)
-	mux.HandleFunc("POST /api/v1/tools", localOnly(s.setTool))
-	mux.HandleFunc("GET /api/v1/connections", localOnly(s.listConnections))
-	mux.HandleFunc("POST /api/v1/connections", localOnly(s.saveConnection))
-	mux.HandleFunc("POST /api/v1/connections/{id}/refresh", localOnly(s.refreshConnection))
-	mux.HandleFunc("POST /api/v1/connections/{id}/enabled", localOnly(s.enableConnection))
-	mux.HandleFunc("POST /api/v1/connections/{id}/tools", localOnly(s.approveTool))
-	mux.HandleFunc("DELETE /api/v1/connections/{id}", localOnly(s.deleteConnection))
-	mux.HandleFunc("GET /api/v1/sandbox/frame", s.sandboxFrame)
-	mux.HandleFunc("POST /api/v1/sandbox/jobs/{id}/claim", s.claimJob)
-	mux.HandleFunc("POST /api/v1/sandbox/jobs/{id}/result", s.finishJob)
-	mux.HandleFunc("GET /api/v1/sandbox/packages/{name}", s.sandboxPackage)
-	mux.HandleFunc("GET /api/v1/call-files/{id}", s.readCallFile)
-	mux.HandleFunc("GET /api/v1/jobs", s.listJobs)
-	mux.HandleFunc("POST /api/v1/jobs", s.createJob)
-	mux.HandleFunc("POST /api/v1/jobs/{id}", s.decideJob)
-	mux.HandleFunc("GET /api/v1/schedules", s.listSchedules)
-	mux.HandleFunc("POST /api/v1/schedules", s.addSchedule)
-	mux.HandleFunc("PATCH /api/v1/schedules/{id}", s.enableSchedule)
-	mux.HandleFunc("DELETE /api/v1/schedules/{id}", s.deleteSchedule)
-	mux.HandleFunc("GET /api/v1/workspaces", localOnly(s.listWorkspaces))
-	mux.HandleFunc("POST /api/v1/workspaces", localOnly(s.createWorkspace))
-	mux.HandleFunc("GET /api/v1/workspaces/{id}", localOnly(s.getWorkspace))
-	mux.HandleFunc("PATCH /api/v1/workspaces/{id}", localOnly(s.setWorkspaceCommands))
-	mux.HandleFunc("POST /api/v1/workspaces/{id}/apply", localOnly(s.applyWorkspace))
-	mux.HandleFunc("POST /api/v1/workspaces/{id}/discard", localOnly(s.discardWorkspace))
-	mux.HandleFunc("POST /api/v1/workspaces/{id}/setup", localOnly(s.prepareWorkspace))
-	mux.HandleFunc("POST /api/v1/workspace-env", localOnly(s.installWorkspaceEnv))
-	mux.HandleFunc("GET /api/v1/tool-calls", s.toolCalls)
-	mux.HandleFunc("POST /api/v1/runs/{id}/calls/{call}", s.decideCall)
-	mux.HandleFunc("GET /api/v1/events", s.events)
-	mux.HandleFunc("GET /api/v1/notifications", s.notifications)
-	mux.HandleFunc("GET /api/v1/runs/{id}/stream", s.streamRun)
-	mux.HandleFunc("POST /api/v1/runs/{id}/cancel", s.cancelRun)
-	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
+	for _, x := range s.routes() {
+		mux.HandleFunc(x.pattern, allow(x.level, x.handle))
+	}
+	mux.HandleFunc("/api/", allow(guest, func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found")
-	})
+	}))
 	mux.HandleFunc("/", s.web)
-	return guard(s.Access, mux)
+	return guard(s.Access, s.Store, mux)
 }
 
 func (s *server) health(w http.ResponseWriter, r *http.Request) {

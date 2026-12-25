@@ -32,7 +32,7 @@ func TestBackupEndpoints(t *testing.T) {
 
 func TestRemoteDeviceCannotTouchBackups(t *testing.T) {
 	h, a := remoteServer(t)
-	code, _ := a.NewCode()
+	code, _ := a.NewCode(store.LocalUserID)
 	token, err := a.Claim(t.Context(), code, "T")
 	if err != nil {
 		t.Fatal(err)

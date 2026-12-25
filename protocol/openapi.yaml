@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: local-ai-hub API
-  version: 5.6.0
+  version: 6.0.0
   description: |
     Yalnızca 127.0.0.1 üzerinde sunulur. Gövdeli istekler application/json olmalıdır.
     Uzak cihaz eşleşmeden yalnızca /session ve /pairing/claim uçlarına ulaşır, ötekiler 401 döner.
@@ -484,6 +484,61 @@ paths:
         '200': { description: Tamam }
         '403': { description: Yalnızca bu bilgisayardan }
         '409': { description: Kurulum sürüyor ya da WSL yok }
+  /users:
+    get:
+      summary: Kişiler ve bugünkü kullanımları
+      responses:
+        '200': { description: Tamam }
+        '403': { description: Yalnızca bu bilgisayardan }
+    post:
+      summary: Kişi ekler ya da değiştirir (name, role, models, dailyLimit, days)
+      responses:
+        '200': { description: Tamam }
+        '400': { description: Bilgi geçersiz }
+        '403': { description: Yalnızca bu bilgisayardan }
+  /users/{id}/close:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      summary: Erişimi hemen kapatır; veri durur
+      responses:
+        '200': { description: Tamam }
+        '403': { description: Yalnızca bu bilgisayardan }
+        '404': { description: Bulunamadı }
+  /users/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    delete:
+      summary: Kişiyi bütün verisiyle siler
+      responses:
+        '200': { description: Tamam }
+        '403': { description: Yalnızca bu bilgisayardan }
+        '404': { description: Bulunamadı }
+        '409': { description: Süren işi var }
+  /chats/{id}/share:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      summary: Sohbetin o anki hâlini paylaşır (days); adres bir kez verilir
+      responses:
+        '200': { description: Tamam }
+        '404': { description: Bulunamadı }
+  /shares:
+    get:
+      summary: Açık paylaşımlar
+      responses:
+        '200': { description: Tamam }
+  /shares/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    delete:
+      summary: Paylaşımı kapatır
+      responses:
+        '200': { description: Tamam }
+        '404': { description: Bulunamadı }
+  /shared/{token}:
+    parameters: [{ name: token, in: path, required: true, schema: { type: string } }]
+    get:
+      summary: Paylaşılan sohbet; eşleşme istemez
+      responses:
+        '200': { description: Tamam }
+        '404': { description: Bulunamadı }
   /evals:
     get:
       summary: Son deneme ve modellerin son sınama puanları

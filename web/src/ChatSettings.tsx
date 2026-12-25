@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { api, type Chat, type Collection, type Folder, type Project } from './api'
 import { t } from './i18n'
+import { ShareControls } from './Share'
 
 const NEW = 'new'
 
@@ -9,22 +10,24 @@ interface Props {
   folders: Folder[]
   collections: Collection[]
   projects: Project[]
+  canShare: boolean
   attempt: (action: () => Promise<unknown>) => Promise<boolean>
   onChanged: () => void
   onTrashed: () => void
 }
 
-export function ChatSettings({ chat, folders, collections, projects, attempt, onChanged, onTrashed }: Props) {
+export function ChatSettings({ chat, folders, collections, projects, canShare, attempt, onChanged, onTrashed }: Props) {
   const [open, setOpen] = useState(false)
   return (
     <div className="settings">
       <button type="button" className="quiet" aria-expanded={open} onClick={() => setOpen(!open)}>{t(open ? 'chat.closeSettings' : 'chat.settings')}</button>
       {open && <Form chat={chat} folders={folders} collections={collections} projects={projects} attempt={attempt} onTrashed={onTrashed} onSaved={() => { setOpen(false); onChanged() }} />}
+      {open && canShare && <ShareControls chatId={chat.id} attempt={attempt} />}
     </div>
   )
 }
 
-function Form({ chat, folders, collections, projects, attempt, onSaved, onTrashed }: Omit<Props, 'onChanged'> & { onSaved: () => void }) {
+function Form({ chat, folders, collections, projects, attempt, onSaved, onTrashed }: Omit<Props, 'onChanged' | 'canShare'> & { onSaved: () => void }) {
   const [title, setTitle] = useState(chat.title)
   const [tags, setTags] = useState(chat.tags.join(', '))
   const [pinned, setPinned] = useState(chat.pinned)
