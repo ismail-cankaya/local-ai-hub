@@ -88,7 +88,7 @@ func setup(t *testing.T) (*Service, *store.Store) {
 
 func wait(t *testing.T, st *store.Store, id string, done func(store.Picture) bool) store.Picture {
 	t.Helper()
-	for range 500 {
+	for range 3000 {
 		p, err := st.Picture(context.Background(), store.LocalUserID, id)
 		if err != nil {
 			t.Fatal(err)

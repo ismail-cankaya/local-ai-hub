@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/artifacts"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/connections"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/helpers"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/knowledge"
@@ -70,7 +71,7 @@ func chatServerIn(t *testing.T, e engine.Engine, notifyAfter time.Duration) (htt
 	p := paint.New(s, installer, m.Exclusive, func(context.Context) error { return nil })
 	t.Cleanup(func() { p.Shutdown(); m.Shutdown(); s.Close() })
 	return New(Options{Version: "t", Web: testWeb(), Store: s, Engine: e, Runs: m, Knowledge: knowledge.New(s, e, m.Exclusive), Search: websearch.New(s), Artifacts: artifacts.New(s, e, m.Exclusive, 8192),
-		Helpers: installer, HelperDownloads: library.New(installer, func() (int64, error) { return 1 << 40, nil }), Speech: speech.New(s, installer, filepath.Join(dir, "speech")), Voice: voice.New(s, installer), Paint: p, Tools: box}), dir
+		Helpers: installer, HelperDownloads: library.New(installer, func() (int64, error) { return 1 << 40, nil }), Speech: speech.New(s, installer, filepath.Join(dir, "speech")), Voice: voice.New(s, installer), Paint: p, Tools: box, Connections: connections.New(s, filepath.Join(dir, "connections"))}), dir
 }
 
 func call(t *testing.T, h http.Handler, method, path, body string, wantCode int) map[string]any {

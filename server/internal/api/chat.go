@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/artifacts"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/connections"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/documents"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/helpers"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/knowledge"
@@ -262,6 +263,8 @@ func fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, "bad_picture_settings")
 	case errors.Is(err, paint.ErrFull):
 		writeError(w, http.StatusConflict, "pictures_full")
+	case errors.Is(err, connections.ErrInput):
+		writeError(w, http.StatusBadRequest, "bad_connection")
 	case errors.Is(err, store.ErrStale):
 		writeError(w, http.StatusConflict, "artifact_changed")
 	case errors.Is(err, artifacts.ErrBusy):

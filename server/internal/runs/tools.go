@@ -21,6 +21,9 @@ type Toolbox interface {
 	Available(ctx context.Context, c tools.Call) ([]tools.Tool, error)
 }
 
+// ErrToolsTooBig açık araçların tanımlarının bağlama sığmadığını söyler.
+var ErrToolsTooBig = errors.New("araç tanımları bağlama sığmıyor")
+
 // ErrNoTools seçili modelin araç çağıramadığını söyler.
 var ErrNoTools = errors.New("model araç çağıramıyor")
 
@@ -54,6 +57,9 @@ func (m *Manager) toolsFor(ctx context.Context, model string, c tools.Call) (lis
 		specs = append(specs, engine.ToolSpec{Name: t.Name, Description: t.Description, Parameters: t.Parameters})
 		cost += EstimateTokens(t.Name + t.Description + string(t.Parameters))
 	}
+	if cost > m.opts.ContextTokens/3 {
+		return nil, nil, 0, ErrToolsTooBig
+	}
 	return list, specs, cost, nil
 }
 
@@ -82,7 +88,7 @@ type toolLoop struct {
 	turn           store.Turn
 	list           []tools.Tool
 	slot           *slot
-	private        bool
+	private        origins
 	sources        int // şimdiye kadar verilen son kaynak numarası
 	asked          map[string]bool
 }
@@ -148,7 +154,7 @@ func (l *toolLoop) call(ctx context.Context, c engine.ToolCall, room int) (strin
 	if err != nil {
 		return "", err
 	}
-	ask, canRemember := approval(l.list[at].Level, granted, l.private)
+	ask, canRemember := approval(l.list[at].Level, granted, l.private.besides(tools.Origin(c.Name)))
 	if ask {
 		rec.Status = store.CallWaiting
 	}
@@ -181,7 +187,9 @@ func (l *toolLoop) call(ctx context.Context, c engine.ToolCall, room int) (strin
 	if err != nil {
 		rec.Status, text = store.CallFailed, "Araç çalışmadı: "+err.Error()
 	}
-	l.private = l.private || rec.Private && err == nil
+	if rec.Private && err == nil {
+		l.private[tools.Origin(c.Name)] = true
+	}
 	return text, l.finish(ctx, rec, text)
 }
 
@@ -257,10 +265,30 @@ func compact(raw json.RawMessage) string {
 	return b.String()
 }
 
-// hasPrivate sohbete kullanıcının dosyalarından içerik girip girmediğine bakar.
-func hasPrivate(path []store.Message) bool {
-	return slices.ContainsFunc(path, func(m store.Message) bool {
-		return len(m.Files) > 0 || slices.ContainsFunc(m.Sources, func(s store.Source) bool { return s.FileID != "" }) ||
-			slices.ContainsFunc(m.Calls, func(c store.ToolCall) bool { return c.Private && c.Status == store.CallDone })
-	})
+// origins sohbete özel içeriğin nerelerden girdiğidir; boş ad kullanıcının dosyalarıdır.
+type origins map[string]bool
+
+// besides başka bir yerden özel içerik girip girmediğine bakar: bağlantının kendi verisi kendisine geri gidebilir.
+func (o origins) besides(origin string) bool {
+	for from := range o {
+		if from == "" || from != origin {
+			return true
+		}
+	}
+	return false
+}
+
+func privateOrigins(path []store.Message) origins {
+	out := origins{}
+	for _, m := range path {
+		if len(m.Files) > 0 || slices.ContainsFunc(m.Sources, func(s store.Source) bool { return s.FileID != "" }) {
+			out[""] = true
+		}
+		for _, c := range m.Calls {
+			if c.Private && c.Status == store.CallDone {
+				out[tools.Origin(c.Name)] = true
+			}
+		}
+	}
+	return out
 }

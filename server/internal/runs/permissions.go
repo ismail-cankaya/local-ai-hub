@@ -18,7 +18,7 @@ var (
 	ErrDecision = errors.New("bu karar verilemez")
 )
 
-// approval izin kuralının tamamıdır (ADR-0028). private, sohbete kullanıcının dosyalarından içerik girdiğini söyler.
+// approval izin kuralının tamamıdır (ADR-0028). private, sohbete başka bir yerden özel içerik girdiğini söyler.
 func approval(level tools.Level, granted, private bool) (ask, canRemember bool) {
 	switch level {
 	case tools.Read:

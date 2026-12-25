@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { api, codeOf, type Decision, type ToolCall } from './api'
 import { errorText, t, textOr } from './i18n'
 
-export const toolName = (name: string) => textOr(`tool.${name}`, name)
+export const toolName = (name: string) => textOr(`tool.${name}`, name.replace('__', ': '))
 
 /** Girdinin okunur hali: tek alan varsa yalnızca değeri, çoksa "ad: değer" satırları. */
 export function describeArguments(args: Record<string, unknown>): string {

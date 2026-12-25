@@ -9,7 +9,7 @@ import '../state.dart';
 import '../strings.dart';
 import 'home.dart';
 
-String toolName(String name) => textOr('tool.$name', name);
+String toolName(String name) => textOr('tool.$name', name.replaceFirst('__', ': '));
 
 /// Girdinin okunur hali: tek alan varsa yalnızca değeri, çoksa "ad: değer" satırları.
 String describeArguments(Json args) {

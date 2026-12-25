@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { Artifact, Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session, Speech, Voice, Helpers, WebSearch, Picture, Model, ToolCall, ToolInfo } from '../api'
+import type { Artifact, Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Download, Evals, Message, Remote, Resources, Session, Speech, Voice, Helpers, WebSearch, Picture, Model, Connection, ToolCall, ToolInfo } from '../api'
 
 export class FakeEventSource extends EventTarget {
   static all: FakeEventSource[] = []
@@ -63,6 +63,7 @@ export class FakeServer {
   toolScores: Evals['scores'] = []
   tools: ToolInfo[] = [{ name: 'calculate', level: 'read', enabled: true }, { name: 'web_search', level: 'network', enabled: true }]
   toolCalls: ToolCall[] = []
+  connections: Connection[] = []
   bodies: unknown[] = []
   calls: string[] = []
   nextError: { status: number; code: string } | null = null
@@ -170,6 +171,13 @@ export class FakeServer {
     if (path === '/tools' && method === 'POST') this.tools = this.tools.map((x) => (x.name === body.name ? { ...x, enabled: (body as unknown as ToolInfo).enabled } : x))
     if (path === '/tools') return [200, { tools: this.tools, scores: this.toolScores }]
     if (path === '/tool-calls') return [200, { calls: this.toolCalls, more: false }]
+    if (path.startsWith('/connections')) {
+      const [, , cid, action] = path.split('/')
+      const b = body as unknown as Connection & { fingerprint?: string }
+      if (method === 'POST' && !cid) this.connections.push({ id: `b${this.connections.length}`, name: b.name, command: b.command, args: b.args, url: b.url, enabled: true, tools: [{ name: 'oku', level: 'network', description: 'okur', parameters: {}, fingerprint: 'f1', enabled: false, changed: false }] })
+      this.connections = this.connections.filter((c) => method !== 'DELETE' || c.id !== cid).map((c) => c.id !== cid ? c : action === 'enabled' ? { ...c, enabled: b.enabled } : action === 'tools' ? { ...c, tools: c.tools.map((x) => x.name === b.name ? { ...x, enabled: x.fingerprint === b.fingerprint, changed: false } : x) } : c)
+      return [200, { connections: this.connections }]
+    }
     if (path.includes('/calls/')) return [200, { ok: true }]
     if (path === '/downloads') return [200, { downloads: this.downloads }]
     if (path === '/models' && method === 'GET') {

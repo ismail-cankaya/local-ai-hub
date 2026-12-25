@@ -38,6 +38,7 @@ Tek Go programı. API'yi ve web arayüzünü sunar, veriyi SQLite'ta tutar.
 - **internal/tools:** araç tanımı, açık/kapalı ayarı, hesap makinesi.
 - **runs/tools.go, permissions.go, builtin.go:** araç döngüsü, izin kuralı (ADR-0028) ve servisin araçları.
 
+- **connections:** MCP sunucularına bağlanır (yerel program ya da HTTPS), araç tanımlarının özetini saklar, onaylı araçları `tools.Box`a katar (ADR-0029).
 - **engine, engine/ollama:** Motor arayüzü ve Ollama uygulaması (ADR-0003). Her çağrıdan önce sürüm denetlenir. `done` gelmeden biten akış hata sayılır.
 - **runs:** Üretimi yürütür (ADR-0005). Sıra önemlidir: önce sonuç kaydedilir, sonra `done` yayımlanır. `context.go` geçmişi bağlama sığdırır; parça sayısı tahminîdir ve bilerek yüksektir.
 - **Açılış sırası:** Kapı alınmadan eski üretimler `interrupted` yapılmaz, yoksa ikinci kopya çalışan servisi bozardı.

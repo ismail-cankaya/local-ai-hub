@@ -255,7 +255,7 @@ func (m *Manager) generate(ctx context.Context, userID, chatID string, turn stor
 		instructions = strings.TrimSpace(instructions + "\n" + spokenStyle)
 	}
 	limit := m.opts.ContextTokens
-	loop := toolLoop{Manager: m, userID: userID, chatID: chatID, turn: turn, slot: gpu, private: hasPrivate(path)}
+	loop := toolLoop{Manager: m, userID: userID, chatID: chatID, turn: turn, slot: gpu, private: privateOrigins(path)}
 	var specs []engine.ToolSpec
 	var cost int
 	useTools := path[len(path)-1].Tools
@@ -297,7 +297,9 @@ func (m *Manager) generate(ctx context.Context, userID, chatID string, turn stor
 	if useTools {
 		found := m.found(turn.RunID)
 		loop.sources = len(found)
-		loop.private = loop.private || slices.ContainsFunc(found, func(s store.Source) bool { return s.FileID != "" })
+		if slices.ContainsFunc(found, func(s store.Source) bool { return s.FileID != "" }) {
+			loop.private[""] = true
+		}
 		return loop.converse(ctx, req, cost+limit-maxTokens)
 	}
 	return m.engine.Chat(ctx, req, func(text string) { m.write(turn.RunID, text) })
@@ -537,6 +539,8 @@ func ErrorCode(err error) string {
 		return "engine_unavailable"
 	case errors.Is(err, ErrNoTools):
 		return "tools_unsupported"
+	case errors.Is(err, ErrToolsTooBig):
+		return "tools_too_big"
 	case errors.Is(err, engine.ErrOutdated):
 		return "engine_outdated"
 	case errors.Is(err, engine.ErrModelNotFound):
