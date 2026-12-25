@@ -291,3 +291,11 @@ progress { display: block; width: 100%; height: 0.5rem; margin-block: 0.5rem; ac
 .talk.speaking .pulse { background: var(--cobalt); }
 @keyframes pulse { to { transform: scale(1.5); } }
 @media (prefers-reduced-motion: reduce) { .pulse { animation: none !important; } }
+.picture-settings { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 1.25rem 1rem; margin: 2rem 0 1rem; padding: 0; list-style: none; }
+.gallery p { margin: 0.4rem 0 0; overflow: hidden; color: var(--muted); font-size: 0.875rem; text-overflow: ellipsis; white-space: nowrap; }
+.picture { display: block; width: 100%; aspect-ratio: 1; padding: 0; overflow: hidden; border: 0; border-radius: 10px; background: var(--code); }
+.picture img { width: 100%; height: 100%; object-fit: cover; }
+.picture.blank { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem; padding: 1rem; text-align: center; font-size: 0.9rem; }
+.picture.blank progress { width: 80%; }
+.picture-detail img { display: block; max-width: 100%; height: auto; max-height: 70vh; width: auto; margin: 0.75rem 0; border-radius: 10px; }

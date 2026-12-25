@@ -50,6 +50,10 @@ func installVoice(t *testing.T, dir string) {
 }
 
 func TestMain(m *testing.M) {
+	if os.Getenv("FAKE_SD") != "" && len(os.Args) > 2 && os.Args[1] == "--diffusion-model" {
+		fakePicture(os.Args)
+		return
+	}
 	if os.Getenv("FAKE_TTS") != "" && len(os.Args) > 2 && os.Args[len(os.Args)-2] == "--" {
 		for _, a := range os.Args {
 			if name, ok := strings.CutPrefix(a, "--output-filename="); ok {

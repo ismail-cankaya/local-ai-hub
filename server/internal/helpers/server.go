@@ -14,16 +14,47 @@ import (
 )
 
 // Run kısa ömürlü bir programı pencere açmadan çalıştırır; servis kapanırsa o da kapanır.
-func Run(cmd *exec.Cmd) (output []byte, err error) {
-	var out bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &out
+func Run(cmd *exec.Cmd) (output []byte, err error) { return RunWatching(cmd, nil) }
+
+const keepOutput = 64 << 10
+
+// watched çıktının sonunu saklar ve biten satırları bildirir; ilerleme çubukları satırı \r ile bitirir.
+type watched struct {
+	kept, line []byte
+	onLine     func(string)
+}
+
+func (w *watched) Write(p []byte) (int, error) {
+	if w.kept = append(w.kept, p...); len(w.kept) > 2*keepOutput {
+		w.kept = append(w.kept[:0], w.kept[len(w.kept)-keepOutput:]...)
+	}
+	if w.onLine == nil {
+		return len(p), nil
+	}
+	w.line = append(w.line, p...)
+	for {
+		i := bytes.IndexAny(w.line, "\r\n")
+		if i < 0 {
+			return len(p), nil
+		}
+		if i > 0 {
+			w.onLine(string(w.line[:i]))
+		}
+		w.line = w.line[i+1:]
+	}
+}
+
+// RunWatching programın yazdığı her satırı onLine'a da verir.
+func RunWatching(cmd *exec.Cmd, onLine func(string)) (output []byte, err error) {
+	out := &watched{onLine: onLine}
+	cmd.Stdout, cmd.Stderr = out, out
 	hide(cmd)
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrStart, err)
 	}
 	bind(cmd.Process.Pid)
 	err = cmd.Wait()
-	return out.Bytes(), err
+	return out.kept, err
 }
 
 var ErrStart = errors.New("yardımcı program açılamadı")

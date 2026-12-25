@@ -49,19 +49,12 @@ func (s *server) loadModel(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
-// releaseGPU bellekteki bütün modelleri boşaltır; Open WebUI'nin yüklediği de buna dahildir.
 func (s *server) releaseGPU(w http.ResponseWriter, r *http.Request) {
 	if s.Runs.Busy() {
 		writeError(w, http.StatusConflict, "gpu_busy")
 		return
 	}
-	loaded, err := s.ModelStore.Loaded(r.Context())
-	for _, m := range loaded {
-		if err == nil {
-			err = s.ModelStore.Unload(r.Context(), m.Name)
-		}
-	}
-	if err != nil {
+	if err := engine.UnloadAll(r.Context(), s.ModelStore); err != nil {
 		writeError(w, http.StatusBadGateway, runs.ErrorCode(err))
 		return
 	}

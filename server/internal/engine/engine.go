@@ -72,6 +72,17 @@ type ModelStore interface {
 	Unload(ctx context.Context, name string) error
 }
 
+// UnloadAll bellekteki bütün modelleri boşaltır; Open WebUI'nin yüklediği de buna dahildir.
+func UnloadAll(ctx context.Context, m ModelStore) error {
+	loaded, err := m.Loaded(ctx)
+	for _, l := range loaded {
+		if err == nil {
+			err = m.Unload(ctx, l.Name)
+		}
+	}
+	return err
+}
+
 // LoadedModel bellekte duran modeldir; OnGPU kartta duran bayt sayısıdır.
 type LoadedModel struct {
 	Name  string `json:"name"`
