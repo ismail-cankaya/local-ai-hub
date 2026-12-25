@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: local-ai-hub API
-  version: 5.0.0
+  version: 5.1.0
   description: |
     Yalnızca 127.0.0.1 üzerinde sunulur. Gövdeli istekler application/json olmalıdır.
     Uzak cihaz eşleşmeden yalnızca /session ve /pairing/claim uçlarına ulaşır, ötekiler 401 döner.
@@ -367,6 +367,29 @@ paths:
         '200': { description: Tamam }
         '400': { description: bad_decision }
         '409': { description: call_not_waiting }
+  /connections:
+    get:
+      summary: MCP bağlantıları ve araçları; bütün /connections uçları yalnızca bilgisayardan
+      responses: { '200': { description: connections }, '403': { description: local_only } }
+    post:
+      summary: "Ekler ya da değiştirir. Gövde {id?, name, command, args, url, secrets}; boş bırakılan anahtar eski değerini korur"
+      responses: { '200': { description: "connections; bağlanılamazsa error doludur" }, '400': { description: bad_connection } }
+  /connections/{id}:
+    delete:
+      summary: Bağlantıyı kaldırır
+      responses: { '200': { description: connections } }
+  /connections/{id}/refresh:
+    post:
+      summary: Yeniden bağlanıp araçları okur
+      responses: { '200': { description: connections } }
+  /connections/{id}/enabled:
+    post:
+      summary: "Bağlantıyı açar ya da kapatır. Gövde {enabled}"
+      responses: { '200': { description: connections } }
+  /connections/{id}/tools:
+    post:
+      summary: "Aracı görülen tanımıyla açar. Gövde {name, fingerprint}; boş fingerprint kapatır"
+      responses: { '200': { description: connections }, '409': { description: Tanım bu arada değişti } }
   /evals:
     get:
       summary: Son deneme ve modellerin son sınama puanları

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError, codeOf, type Artifact } from './api'
 import { ArtifactPanel } from './Artifact'
 import { Composer, type Added } from './Composer'
+import { ConnectionsPage } from './Connections'
 import { Conversation } from './Conversation'
 import { navigate, useChats, useConversation, useHealth, useLibrary, useLiveSync, useModels, usePath, useSession } from './hooks'
 import { toWav } from './audio'
@@ -147,7 +148,7 @@ function Hub({ local }: { local: boolean }) {
     ['/pictures', 'nav.pictures'],
     ['/speech', 'nav.speech'],
     ['/tools', 'nav.tools'],
-    ...(local ? [['/web-search', 'nav.search'], ['/devices', 'nav.devices'], ['/backups', 'nav.backups']] as const : []),
+    ...(local ? [['/connections', 'nav.connections'], ['/web-search', 'nav.search'], ['/devices', 'nav.devices'], ['/backups', 'nav.backups']] as const : []),
     ['/trash', 'nav.trash'],
   ] as const
   // Seçim yapılmadıysa sohbetin son sorusu nasılsa öyle sürer.
@@ -185,6 +186,8 @@ function Hub({ local }: { local: boolean }) {
         <SpeechPage />
       ) : path === '/tools' ? (
         <ToolsPage local={local} />
+      ) : path === '/connections' && local ? (
+        <ConnectionsPage />
       ) : path === '/web-search' ? (
         <WebSearchPage />
       ) : path === '/devices' ? (

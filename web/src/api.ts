@@ -93,6 +93,39 @@ export interface ToolInfo {
   enabled: boolean
 }
 
+export interface ConnectionTool {
+  name: string
+  level: Level
+  description: string
+  parameters: unknown
+  fingerprint: string
+  enabled: boolean
+  /** Onaylandıktan sonra tanımı değişti. */
+  changed: boolean
+}
+
+export interface Connection {
+  id: string
+  name: string
+  command?: string
+  args?: string[]
+  url?: string
+  enabled: boolean
+  /** Son bağlanma denemesinin hatası. */
+  error?: string
+  tools: ConnectionTool[]
+}
+
+export interface ConnectionInput {
+  name: string
+  command?: string
+  args?: string[]
+  url?: string
+  secrets?: Record<string, string>
+}
+
+const connectionsOf = (r: { connections: Connection[] }) => r.connections
+
 export interface Tools {
   tools: ToolInfo[]
   scores: Score[]
@@ -480,6 +513,12 @@ export const api = {
   decide: (runId: string, callId: string, decision: Decision) => request(`/runs/${runId}/calls/${callId}`, { decision }),
   tools: () => request<Tools>('/tools'),
   setTool: (name: string, enabled: boolean) => request<Tools>('/tools', { name, enabled }),
+  connections: () => request<{ connections: Connection[] }>('/connections').then(connectionsOf),
+  saveConnection: (input: ConnectionInput) => request<{ connections: Connection[] }>('/connections', input).then(connectionsOf),
+  refreshConnection: (id: string) => request<{ connections: Connection[] }>(`/connections/${id}/refresh`, {}).then(connectionsOf),
+  enableConnection: (id: string, enabled: boolean) => request<{ connections: Connection[] }>(`/connections/${id}/enabled`, { enabled }).then(connectionsOf),
+  approveTool: (id: string, name: string, fingerprint: string) => request<{ connections: Connection[] }>(`/connections/${id}/tools`, { name, fingerprint }).then(connectionsOf),
+  deleteConnection: (id: string) => request<{ connections: Connection[] }>(`/connections/${id}`, {}, 'DELETE').then(connectionsOf),
   toolCalls: (before?: number) => request<{ calls: ToolCall[]; more: boolean }>(`/tool-calls${before ? `?before=${before}` : ''}`),
 }
 

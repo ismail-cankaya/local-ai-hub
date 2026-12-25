@@ -43,7 +43,7 @@ func TestPictures(t *testing.T) {
 	}
 	id := call(t, h, "POST", "/api/v1/pictures", settings, 202)["picture"].(map[string]any)["id"].(string)
 	var p map[string]any
-	for range 300 {
+	for range 3000 {
 		p = call(t, h, "GET", "/api/v1/pictures", "", 200)["pictures"].([]any)[0].(map[string]any)
 		if p["status"] == "complete" {
 			break

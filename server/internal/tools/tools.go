@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
@@ -59,10 +60,23 @@ const offKey = "tools_off"
 type Box struct {
 	store *store.Store
 	tools []Tool
+	more  func(ctx context.Context, userID string) ([]Tool, error)
 	mu    sync.Mutex // ayarı oku-değiştir-yaz
 }
 
 func NewBox(s *store.Store, list ...Tool) *Box { return &Box{store: s, tools: list} }
+
+// Extend bağlantılardan gelen araçları da kutuya katar; onların açık olup olmadığını bağlantı bilir.
+func (b *Box) Extend(more func(ctx context.Context, userID string) ([]Tool, error)) { b.more = more }
+
+// Origin aracın hangi bağlantıdan geldiğidir; servisin kendi aracında boştur.
+func Origin(name string) string {
+	slug, _, ok := strings.Cut(name, "__")
+	if !ok {
+		return ""
+	}
+	return slug
+}
 
 func (b *Box) off(ctx context.Context) (names []string, err error) {
 	raw, err := b.store.Setting(ctx, offKey)
@@ -110,6 +124,10 @@ func (b *Box) Available(ctx context.Context, c Call) ([]Tool, error) {
 		if !slices.Contains(off, t.Name) && (t.Ready == nil || t.Ready(ctx, c)) {
 			out = append(out, t)
 		}
+	}
+	if b.more != nil {
+		connected, err := b.more(ctx, c.UserID)
+		return append(out, connected...), err
 	}
 	return out, nil
 }

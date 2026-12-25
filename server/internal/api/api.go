@@ -8,6 +8,7 @@ import (
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/access"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/artifacts"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/connections"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/evals"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/helpers"
@@ -30,17 +31,18 @@ type Options struct {
 	Engine  engine.Engine
 	Runs    *runs.Manager
 
-	ModelStore engine.ModelStore
-	Downloads  *library.Downloads
-	Evals      *evals.Runner
-	Access     *access.Access
-	Knowledge  *knowledge.Index
-	Search     *websearch.Searcher
-	Artifacts  *artifacts.Editor
-	Speech     *speech.Service
-	Voice      *voice.Service
-	Paint      *paint.Service
-	Tools      *tools.Box
+	ModelStore  engine.ModelStore
+	Downloads   *library.Downloads
+	Evals       *evals.Runner
+	Access      *access.Access
+	Knowledge   *knowledge.Index
+	Search      *websearch.Searcher
+	Artifacts   *artifacts.Editor
+	Speech      *speech.Service
+	Voice       *voice.Service
+	Paint       *paint.Service
+	Tools       *tools.Box
+	Connections *connections.Service
 
 	Helpers         *helpers.Installer
 	HelperDownloads *library.Downloads
@@ -151,6 +153,12 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("DELETE /api/v1/pictures/{id}", s.deletePicture)
 	mux.HandleFunc("GET /api/v1/tools", s.listTools)
 	mux.HandleFunc("POST /api/v1/tools", localOnly(s.setTool))
+	mux.HandleFunc("GET /api/v1/connections", localOnly(s.listConnections))
+	mux.HandleFunc("POST /api/v1/connections", localOnly(s.saveConnection))
+	mux.HandleFunc("POST /api/v1/connections/{id}/refresh", localOnly(s.refreshConnection))
+	mux.HandleFunc("POST /api/v1/connections/{id}/enabled", localOnly(s.enableConnection))
+	mux.HandleFunc("POST /api/v1/connections/{id}/tools", localOnly(s.approveTool))
+	mux.HandleFunc("DELETE /api/v1/connections/{id}", localOnly(s.deleteConnection))
 	mux.HandleFunc("GET /api/v1/tool-calls", s.toolCalls)
 	mux.HandleFunc("POST /api/v1/runs/{id}/calls/{call}", s.decideCall)
 	mux.HandleFunc("GET /api/v1/events", s.events)
