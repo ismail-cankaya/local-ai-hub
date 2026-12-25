@@ -55,6 +55,14 @@ class FakeDevice extends Device {
   Future<List<PickedFile>> pickFiles() async => files;
   @override
   Future<List<PickedFile>> takePhoto() async => files;
+  bool microphone = true;
+  int discarded = 0;
+  @override
+  Future<bool> record() async => microphone;
+  @override
+  Future<Uint8List> recorded() async => Uint8List.fromList([82, 73, 70, 70]);
+  @override
+  Future<void> discard() async => discarded++;
   @override
   Future<void> openUrl(String url) async => opened.add(url);
 }
@@ -68,6 +76,8 @@ class _Bundle extends CachingAssetBundle {
 
 /// Servisin sözleşmesini bellekte uygular.
 class FakeServer extends http.BaseClient {
+  bool canDictate = false;
+  String heard = '';
   bool down = false, loseReplies = false;
   String newest = ''; // son açılan sohbet
   final calls = <String>[];
@@ -110,7 +120,7 @@ class FakeServer extends http.BaseClient {
       streams[path] = c;
       return http.StreamedResponse(c.stream, 200);
     }
-    final body = request is http.Request && request.body.isNotEmpty ? jsonDecode(request.body) as Map<String, dynamic> : <String, dynamic>{};
+    final body = request is http.Request && request.headers['Content-Type'] != 'audio/wav' && request.body.isNotEmpty ? jsonDecode(request.body) as Map<String, dynamic> : <String, dynamic>{};
     // Telefonun ürettiği kimlikler rastgeledir; beklenen gövdeyle karşılaştırılmaz.
     if (body.isNotEmpty) bodies.add({...body}..removeWhere((k, v) => k == 'id' && '$v'.length == 26));
     final (status, reply) = handle(request.method, path, body);
@@ -139,6 +149,10 @@ class FakeServer extends http.BaseClient {
         return (201, {'chat': chats.first});
       case '/chats':
         return (200, {'chats': chats});
+      case '/speech':
+        return (200, {'ready': canDictate});
+      case '/speech/transcribe':
+        return (200, {'text': heard});
       case '/models':
         return (
           200,

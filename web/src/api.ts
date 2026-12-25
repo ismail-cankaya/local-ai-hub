@@ -259,15 +259,32 @@ export const imageUrl = (image: Image) => `/api/v1/images/${image.id}`
 /** Servis bu cihazı artık tanımadığında yayımlanır. */
 export const UNPAIRED = 'hub:unpaired'
 
+export type HelperKind = 'speech-program' | 'speech-model'
+
+export interface Helpers {
+  items: { id: 'whisper' | 'whisper-turbo' | 'whisper-medium' | 'whisper-small'; kind: HelperKind; sizeBytes: number; installed: boolean }[]
+  downloads: Download[]
+}
+
+export type HelperId = Helpers['items'][number]['id']
+
+export interface Speech {
+  ready: boolean
+  model: string
+  sentences: { text: string; recorded: boolean }[]
+  results: { model: HelperId; errorRate: number; seconds: number; audioSeconds: number; heard: { sentence: number; text: string }[]; at: string }[]
+}
+
 export const codeOf = (e: unknown) => (e instanceof ApiError ? e.code : 'unknown')
 
 async function request<T>(path: string, body?: unknown, method = 'POST'): Promise<T> {
   let res: Response
+  const audio = body instanceof Blob
   try {
     res = await fetch(`/api/v1${path}`, body === undefined ? undefined : {
       method,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      headers: { 'Content-Type': audio ? 'audio/wav' : 'application/json' },
+      body: audio ? body : JSON.stringify(body),
     })
   } catch {
     throw new ApiError('network')
@@ -302,6 +319,15 @@ export const api = {
   deleteArtifact: (id: string) => request(`/artifacts/${id}`, {}, 'DELETE'),
   webSearch: () => request<WebSearch>('/web-search'),
   saveWebSearch: (s: { provider: string; url?: string; key?: string }) => request<WebSearch>('/web-search', s),
+  helpers: () => request<Helpers>('/helpers'),
+  installHelper: (name: string) => request<Helpers>('/helpers', { name }),
+  cancelHelper: (name: string) => request<Helpers>('/helpers/cancel', { name }),
+  removeHelper: (id: string) => request<Helpers>(`/helpers/${id}`, {}, 'DELETE'),
+  speech: () => request<Speech>('/speech'),
+  setSpeech: (model: string) => request<Speech>('/speech', { model }),
+  transcribe: (wav: Blob) => request<{ text: string }>('/speech/transcribe', wav).then((r) => r.text),
+  recordSentence: (n: number, wav: Blob) => request<Speech>(`/speech/test/${n}`, wav),
+  measureSpeech: (model: string) => request<Speech>('/speech/test', { model }),
   memories: () => request<Memories>('/memories'),
   saveMemory: (text: string, id?: string) => request<Memories>('/memories', { id, text }),
   deleteMemory: (id: string) => request<Memories>(`/memories/${id}`, {}, 'DELETE'),

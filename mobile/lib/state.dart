@@ -71,7 +71,7 @@ class LibraryNotifier extends Notifier<Library> {
     return Library();
   }
 
-  static const _paths = ['/chats', '/folders', '/projects', '/assistants', '/collections', '/memories', '/web-search'];
+  static const _paths = ['/chats', '/folders', '/projects', '/assistants', '/collections', '/memories', '/web-search', '/speech'];
   bool _fresh = false, _syncing = false;
   int _asked = 0, _shown = 0;
 
@@ -83,6 +83,7 @@ class LibraryNotifier extends Notifier<Library> {
     collections: namedOf(r[4], 'collections'),
     memories: memoriesOf(r[5]),
     canSearch: r[6]['ready'] == true,
+    canDictate: r[7]['ready'] == true,
     models: models,
     engineError: engineError,
   );

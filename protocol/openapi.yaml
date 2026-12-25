@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: local-ai-hub API
-  version: 3.3.1
+  version: 4.0.1
   description: |
     Yalnızca 127.0.0.1 üzerinde sunulur. Gövdeli istekler application/json olmalıdır.
     Uzak cihaz eşleşmeden yalnızca /session ve /pairing/claim uçlarına ulaşır, ötekiler 401 döner.
@@ -260,6 +260,53 @@ paths:
     get:
       summary: "Uzun süren cevapların haberleri. ?after=<numara> sonrakileri verir, hiç yoksa yalnızca last döner; ?wait=<saniye> iş sürerken yeni haberi bekler (en çok 50)"
       responses: { '200': { description: "notifications, last, running" } }
+  /helpers:
+    get:
+      summary: Yardımcı programlar, modelleri ve süren kurulumlar
+      responses: { '200': { description: "items: {id, kind, sizeBytes, installed}[], downloads: Download[]" } }
+    post:
+      summary: Kurulumu başlatır; gövde name
+      responses:
+        '200': { description: Güncel liste }
+        '409': { description: download_busy }
+  /helpers/cancel:
+    post:
+      summary: Kurulumu durdurur; inen kısım saklanır
+      responses: { '200': { description: Güncel liste } }
+  /helpers/{id}:
+    delete:
+      summary: Kurulu parçayı siler
+      responses:
+        '200': { description: Güncel liste }
+        '409': { description: helper_in_use }
+  /speech:
+    get:
+      summary: Sesle yazmanın durumu, ölçüm cümleleri ve sonuçları
+      responses: { '200': { description: "ready, model, sentences: {text, recorded}[], results[]" } }
+    post:
+      summary: Kullanılacak modeli seçer; gövde model
+      responses: { '200': { description: Güncel durum } }
+  /speech/transcribe:
+    post:
+      summary: Sesi yazıya döker
+      requestBody: { content: { audio/wav: { schema: { type: string, format: binary } } } }
+      responses:
+        '200': { description: text }
+        '400': { description: bad_audio }
+        '409': { description: speech_missing }
+        '413': { description: audio_too_long }
+        '502': { description: helper_failed }
+  /speech/test:
+    post:
+      summary: Kayıtlı cümleleri verilen modelle yazıya döküp yanlış sözcükleri sayar; gövde model
+      responses:
+        '200': { description: Güncel durum }
+        '409': { description: no_recordings }
+  /speech/test/{n}:
+    post:
+      summary: Ölçüm cümlesinin kaydını saklar; boş gövde siler
+      requestBody: { content: { audio/wav: { schema: { type: string, format: binary } } } }
+      responses: { '200': { description: Güncel durum } }
   /evals:
     get:
       summary: Son deneme ve modellerin son sınama puanları

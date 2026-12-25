@@ -10,9 +10,11 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/artifacts"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/evals"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/helpers"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/knowledge"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/library"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/speech"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/websearch"
 )
@@ -32,7 +34,12 @@ type Options struct {
 	Knowledge  *knowledge.Index
 	Search     *websearch.Searcher
 	Artifacts  *artifacts.Editor
-	Restart    func() // servisi süreç içinde yeniden açar
+	Speech     *speech.Service
+
+	Helpers         *helpers.Installer
+	HelperDownloads *library.Downloads
+
+	Restart func() // servisi süreç içinde yeniden açar
 }
 
 type server struct{ Options }
@@ -118,6 +125,15 @@ func New(o Options) http.Handler {
 	mux.HandleFunc("POST /api/v1/artifacts/{id}/edit", s.editArtifact)
 	mux.HandleFunc("POST /api/v1/artifacts/{id}/edit/cancel", s.cancelEdit)
 	mux.HandleFunc("GET /api/v1/artifacts/{id}/preview", s.previewArtifact)
+	mux.HandleFunc("GET /api/v1/helpers", s.listHelpers)
+	mux.HandleFunc("POST /api/v1/helpers", s.installHelper)
+	mux.HandleFunc("POST /api/v1/helpers/cancel", s.cancelHelper)
+	mux.HandleFunc("DELETE /api/v1/helpers/{id}", s.removeHelper)
+	mux.HandleFunc("GET /api/v1/speech", s.getSpeech)
+	mux.HandleFunc("POST /api/v1/speech", s.setSpeech)
+	mux.HandleFunc("POST /api/v1/speech/transcribe", s.transcribe)
+	mux.HandleFunc("POST /api/v1/speech/test", s.measureSpeech)
+	mux.HandleFunc("POST /api/v1/speech/test/{n}", s.recordSentence)
 	mux.HandleFunc("GET /api/v1/events", s.events)
 	mux.HandleFunc("GET /api/v1/notifications", s.notifications)
 	mux.HandleFunc("GET /api/v1/runs/{id}/stream", s.streamRun)

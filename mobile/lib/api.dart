@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -61,7 +62,10 @@ class Api {
 
   Future<http.Response> _send(String method, String path, Object? body, {Duration timeout = const Duration(seconds: 20)}) async {
     final request = http.Request(method, uri(path))..headers.addAll(headers);
-    if (body != null) {
+    if (body is Uint8List) {
+      request.headers['Content-Type'] = 'audio/wav';
+      request.bodyBytes = body;
+    } else if (body != null) {
       request.headers['Content-Type'] = 'application/json';
       request.bodyBytes = utf8.encode(jsonEncode(body));
     }
@@ -89,6 +93,8 @@ class Api {
     final response = await _send(method, path, body, timeout: timeout);
     return jsonDecode(utf8.decode(response.bodyBytes)) as Json;
   }
+
+  Future<String> transcribe(Uint8List wav) async => (await call('POST', '/speech/transcribe', wav, const Duration(minutes: 30)))['text'] as String;
 
   Future<Json> get(String path) => call('GET', path);
   Future<Json> post(String path, [Json body = const {}]) => call('POST', path, body);

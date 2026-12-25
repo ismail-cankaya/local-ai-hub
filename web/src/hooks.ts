@@ -90,10 +90,10 @@ export function useChats() {
 
 /** Asistanlar, hazır istemler ve bilgi havuzları; sayfa değişince yeniden okunur. */
 export function useLibrary(path: string, connected: boolean) {
-  const [library, setLibrary] = useState<{ assistants: Assistant[]; prompts: Prompt[]; collections: Collection[]; canSearch: boolean }>({ assistants: [], prompts: [], collections: [], canSearch: false })
+  const [library, setLibrary] = useState<{ assistants: Assistant[]; prompts: Prompt[]; collections: Collection[]; canSearch: boolean; canDictate: boolean }>({ assistants: [], prompts: [], collections: [], canSearch: false, canDictate: false })
   useEffect(() => {
     if (!connected) return
-    Promise.all([api.assistants(), api.prompts(), api.collections(), api.webSearch()]).then(([assistants, prompts, collections, search]) => setLibrary({ assistants, prompts, collections, canSearch: search.ready }), () => undefined)
+    Promise.all([api.assistants(), api.prompts(), api.collections(), api.webSearch(), api.speech()]).then(([assistants, prompts, collections, search, speech]) => setLibrary({ assistants, prompts, collections, canSearch: search.ready, canDictate: speech.ready }), () => undefined)
   }, [path, connected])
   return library
 }

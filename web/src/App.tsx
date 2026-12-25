@@ -4,6 +4,7 @@ import { ArtifactPanel } from './Artifact'
 import { Composer, type Added } from './Composer'
 import { Conversation } from './Conversation'
 import { navigate, useChats, useConversation, useHealth, useLibrary, useLiveSync, useModels, usePath, useSession } from './hooks'
+import { toWav } from './audio'
 import { AssistantsPage } from './Assistants'
 import { BackupsPage } from './Backups'
 import { ChatSettings } from './ChatSettings'
@@ -17,6 +18,7 @@ import type { OpenArtifact } from './Markdown'
 import { MemoryPage, Suggestion } from './Memory'
 import { ModelsPage } from './Models'
 import { ProjectPage, ProjectsPage } from './Projects'
+import { SpeechPage } from './Speech'
 import { ChatList } from './Sidebar'
 import { TrashPage } from './Trash'
 import { WebSearchPage } from './WebSearch'
@@ -71,7 +73,7 @@ function Hub({ local }: { local: boolean }) {
   const [projectId, setProjectId] = useState('')
   const [memoryOff, setMemoryOff] = useState(false)
   const [collectionId, setCollectionId] = useState('')
-  const { assistants, prompts, collections, canSearch } = useLibrary(path, problem !== 'network')
+  const { assistants, prompts, collections, canSearch, canDictate } = useLibrary(path, problem !== 'network')
   const assistant = assistants.find((a) => a.id === assistantId)
 
   const send = (text: string, extra?: { editOf?: string; images?: string[]; files?: string[]; web?: boolean }) =>
@@ -122,6 +124,7 @@ function Hub({ local }: { local: boolean }) {
     ['/memory', 'nav.memory'],
     ['/models', 'nav.models'],
     ['/compare', 'nav.compare'],
+    ['/speech', 'nav.speech'],
     ...(local ? [['/web-search', 'nav.search'], ['/devices', 'nav.devices'], ['/backups', 'nav.backups']] as const : []),
     ['/trash', 'nav.trash'],
   ] as const
@@ -148,6 +151,8 @@ function Hub({ local }: { local: boolean }) {
         <ModelsPage models={installed} model={model} onModel={choose} onChanged={refreshModels} problem={problem} />
       ) : path === '/compare' ? (
         <ComparePage models={models} problem={problem} />
+      ) : path === '/speech' ? (
+        <SpeechPage />
       ) : path === '/web-search' ? (
         <WebSearchPage />
       ) : path === '/devices' ? (
@@ -215,6 +220,9 @@ function Hub({ local }: { local: boolean }) {
             onModel={choose}
             canSend={canSend}
             canSearch={canSearch}
+            canDictate={canDictate}
+            onDictate={async (wav) => { let text = ''; await attempt(async () => { text = await api.transcribe(await wav) }); return text }}
+            attempt={attempt}
             running={runId !== undefined}
             onSend={(text, images, files, web) => send(text, { ...(images.length && { images }), ...(files.length && { files }), ...(web && { web }) })}
             onAttach={async (file) => {
@@ -223,6 +231,11 @@ function Hub({ local }: { local: boolean }) {
                 if (file.type.startsWith('image/')) {
                   const data = await shrink(file).catch(() => { throw new ApiError('bad_image') })
                   added = { image: await api.addImage(data) }
+                } else if (/^(audio|video)\//.test(file.type)) {
+                  const wav = await toWav(file).catch(() => { throw new ApiError('bad_audio') })
+                  const text = await api.transcribe(wav)
+                  if (!text) throw new ApiError('no_speech')
+                  added = { file: await api.addFile(`${file.name}.txt`, await toBase64(new Blob([text]))) }
                 } else {
                   if (file.size > MAX_FILE_BYTES) throw new ApiError('file_too_big')
                   added = { file: await api.addFile(file.name, await toBase64(file)) }

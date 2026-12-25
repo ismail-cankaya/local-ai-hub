@@ -80,13 +80,14 @@ class Library {
     this.models = const [],
     this.memories = const [],
     this.canSearch = false,
+    this.canDictate = false,
     this.engineError,
   });
   final List<Chat> chats;
   final List<Named> folders, projects, assistants, collections;
   final List<String> models;
   final List<Memory> memories;
-  final bool canSearch;
+  final bool canSearch, canDictate;
   final String? engineError;
 }
 

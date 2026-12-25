@@ -20,9 +20,11 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine/ollama"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/evals"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/hardware"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/helpers"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/knowledge"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/library"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/runs"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/speech"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/websearch"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/webui"
@@ -74,12 +76,21 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 		return d.Free, err
 	})
 
+	helperDir := filepath.Join(cfg.DataDir, "helpers")
+	installer := helpers.New(helperDir, speech.Catalog)
+	helperDownloads := library.New(installer, func() (int64, error) {
+		d, err := hardware.ReadDisk(helperDir)
+		return d.Free, err
+	})
+	voice := speech.New(st, installer, filepath.Join(cfg.DataDir, "speech"))
+
 	ctx, stop := context.WithCancel(parent)
 	defer stop()
 
 	srv := &http.Server{
 		Handler: api.New(api.Options{Version: version, Port: port, Web: webui.FS(), Store: st, Engine: eng, Runs: manager,
-			ModelStore: eng, Downloads: downloads, Evals: exams, Knowledge: index, Search: search, Artifacts: editor, Access: access.New(st), Restart: stop}),
+			ModelStore: eng, Downloads: downloads, Evals: exams, Knowledge: index, Search: search, Artifacts: editor, Access: access.New(st),
+			Speech: voice, Helpers: installer, HelperDownloads: helperDownloads, Restart: stop}),
 		// Kapanışta açık akışlar bu bağlamla biter; yoksa kapanış onları beklerdi.
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 		ReadHeaderTimeout: 10 * time.Second,
@@ -109,6 +120,8 @@ func run(parent context.Context, cfg config.Config) (restart bool, err error) {
 	}
 	<-indexing
 	downloads.Shutdown()
+	helperDownloads.Shutdown()
+	voice.Shutdown()
 	exams.Shutdown()
 	editor.Shutdown()
 	manager.Shutdown() // akışlar da böylece kapanır

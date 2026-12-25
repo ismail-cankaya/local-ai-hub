@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { imageUrl, type Assistant, type Collection, type FileInfo, type Image, type Model, type Project, type Prompt } from './api'
 import { t } from './i18n'
+import { clock, useRecorder } from './useRecorder'
 
 export type Added = { image: Image } | { file: FileInfo }
 
@@ -23,6 +24,9 @@ interface Props {
   onModel: (name: string) => void
   canSend: boolean
   canSearch: boolean
+  canDictate: boolean
+  onDictate: (wav: Promise<Blob>) => Promise<string>
+  attempt: (action: () => Promise<unknown>) => Promise<boolean>
   running: boolean
   onSend: (text: string, images: string[], files: string[], web: boolean) => Promise<boolean>
   onAttach: (file: File) => Promise<Added | null>
@@ -32,17 +36,19 @@ interface Props {
 const MAX_IMAGES = 4
 const MAX_FILES = 5
 
-export function Composer({ prompts, assistants, assistant, onAssistant, collections, collection, onCollection, memoryOff, onMemoryOff, projects, project, onProject, models, model, onModel, canSend, canSearch, running, onSend, onAttach, onStop }: Props) {
+export function Composer({ prompts, assistants, assistant, onAssistant, collections, collection, onCollection, memoryOff, onMemoryOff, projects, project, onProject, models, model, onModel, canSend, canSearch, canDictate, onDictate, attempt, running, onSend, onAttach, onStop }: Props) {
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [images, setImages] = useState<Image[]>([])
   const [files, setFiles] = useState<FileInfo[]>([])
   const [web, setWeb] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [transcribing, setTranscribing] = useState(false)
+  const recorder = useRecorder()
   const area = useRef<HTMLTextAreaElement>(null)
   const hasLink = /https?:\/\/\S/.test(text)
   const canUseWeb = canSearch || hasLink
-  const ready = canSend && !running && !sending && !adding && text.trim() !== ''
+  const ready = canSend && !running && !sending && !adding && !transcribing && recorder.seconds === null && text.trim() !== ''
 
   const full = adding || (images.length >= MAX_IMAGES && files.length >= MAX_FILES)
 
@@ -63,6 +69,14 @@ export function Composer({ prompts, assistants, assistant, onAssistant, collecti
       setWeb(false)
     }
     setSending(false)
+    area.current?.focus()
+  }
+
+  const dictate = async () => {
+    setTranscribing(true)
+    const heard = await onDictate(recorder.stop())
+    setTranscribing(false)
+    if (heard) setText((now) => (now.trim() ? `${now.trimEnd()} ${heard}` : heard))
     area.current?.focus()
   }
 
@@ -185,6 +199,17 @@ export function Composer({ prompts, assistants, assistant, onAssistant, collecti
         )}
         {canUseWeb && <label className="toggle" title={t(hasLink ? 'web.linkHelp' : 'web.askHelp')}><input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} />{t(hasLink ? 'web.link' : 'web.ask')}</label>}
         {memoryOff !== null && <label className="toggle" title={t('memory.offHelp')}><input type="checkbox" checked={memoryOff} onChange={(e) => onMemoryOff(e.target.checked)} />{t('memory.off')}</label>}
+        {canDictate && (recorder.seconds !== null ? (
+          <>
+            <span role="status">{t('speech.listening', { time: clock(recorder.seconds) })}</span>
+            <button type="button" className="quiet" onClick={() => void dictate()}>{t('speech.finish')}</button>
+            <button type="button" className="quiet" onClick={recorder.cancel}>{t('speech.cancel')}</button>
+          </>
+        ) : transcribing ? (
+          <span role="status">{t('speech.transcribing')}</span>
+        ) : (
+          <button type="button" className="quiet" onClick={() => void attempt(recorder.start)}>{t('speech.dictate')}</button>
+        ))}
         {running ? (
           <button type="button" className="stop" onClick={onStop}>{t('composer.stop')}</button>
         ) : (
