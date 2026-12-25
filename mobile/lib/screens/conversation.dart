@@ -187,7 +187,7 @@ class MessageView extends ConsumerWidget {
         : m.readingTotal > 0
         ? t('answer.reading', {'at': '${m.readingDone + 1}', 'total': '${m.readingTotal}'})
         : m.searchQuery.isNotEmpty
-        ? t('web.running', {'query': m.searchQuery})
+        ? t(m.searchQuery.startsWith('http') ? 'web.opening' : 'web.running', {'query': m.searchQuery})
         : t(m.queued ? 'answer.queued' : 'answer.thinking');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -238,7 +238,7 @@ class MessageView extends ConsumerWidget {
           if (m.searchQuery.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text(t('web.sent', {'query': m.searchQuery}), style: theme.textTheme.bodySmall),
+              child: Text(t(m.searchQuery.startsWith('http') ? 'web.opened' : 'web.sent', {'query': m.searchQuery}), style: theme.textTheme.bodySmall),
             ),
           for (final s in citedSources(m))
             InkWell(

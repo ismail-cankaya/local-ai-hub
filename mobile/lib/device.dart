@@ -39,6 +39,8 @@ class Device {
 
   Future<void> openUrl(String url) => _channel.invokeMethod('open', {'url': url});
 
+  static List<PickedFile> filesOf(Object? raw) => _files((raw as List?)?.cast<Map<Object?, Object?>>());
+
   static List<PickedFile> _files(List<Map<Object?, Object?>>? raw) => [
     for (final f in raw ?? const <Map<Object?, Object?>>[]) PickedFile(f['name']! as String, f['type']! as String, f['bytes']! as Uint8List),
   ];

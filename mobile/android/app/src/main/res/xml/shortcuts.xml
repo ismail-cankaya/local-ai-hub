@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:icon="@drawable/ic_shortcut_ask"
+        android:shortcutId="ask"
+        android:shortcutLongLabel="@string/ask"
+        android:shortcutShortLabel="@string/ask_short">
+        <intent
+            android:action="ask"
+            android:targetClass="com.ismailcankaya.local_ai_hub.MainActivity"
+            android:targetPackage="com.ismailcankaya.local_ai_hub" />
+    </shortcut>
+    <shortcut
+        android:icon="@drawable/ic_shortcut_camera"
+        android:shortcutId="camera"
+        android:shortcutLongLabel="@string/camera"
+        android:shortcutShortLabel="@string/camera_short">
+        <intent
+            android:action="camera"
+            android:targetClass="com.ismailcankaya.local_ai_hub.MainActivity"
+            android:targetPackage="com.ismailcankaya.local_ai_hub" />
+    </shortcut>
+</shortcuts>

@@ -32,7 +32,7 @@ class DeviceChannel(private val activity: Activity, messenger: BinaryMessenger) 
     private val photo = File(activity.cacheDir, "camera/photo.jpg")
 
     private val channel = MethodChannel(messenger, "hub/device")
-    private var incoming: Map<String, Any>? = null
+    private var incoming: (() -> Map<String, Any>)? = null
 
     init {
         channel.setMethodCallHandler { call, result ->
@@ -52,8 +52,9 @@ class DeviceChannel(private val activity: Activity, messenger: BinaryMessenger) 
                     start(result, PHOTO, Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, target).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION))
                 }
                 "incoming" -> {
-                    result.success(incoming)
+                    val request = incoming
                     incoming = null
+                    run(result) { request?.invoke() }
                 }
                 "watch" -> {
                     // Android arka plandayken hizmet açtırmaz; o durumda 15 dakikalık denetim yakalar.
@@ -82,10 +83,27 @@ class DeviceChannel(private val activity: Activity, messenger: BinaryMessenger) 
     /** Bildirimden gelen istek; uygulama hazır olunca okur, açıksa hemen haber verilir. */
     fun arrived(intent: Intent) {
         incoming = when (intent.action) {
-            "chat" -> mapOf("chat" to (intent.getStringExtra("chat") ?: return))
+            "chat" -> intent.getStringExtra("chat")?.let { chat -> { mapOf("chat" to chat) } } ?: return
+            "ask", "camera" -> intent.action!!.let { action -> { mapOf(action to true) } }
+            Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE -> shared(intent)
             else -> return
         }
         channel.invokeMethod("incoming", null)
+    }
+
+    /** Başka uygulamanın paylaştığı metin ve dosyalar; dosyalar arayüz isteyince okunur. */
+    private fun shared(intent: Intent): () -> Map<String, Any> {
+        val title = intent.getStringExtra(Intent.EXTRA_SUBJECT).orEmpty().trim()
+        val body = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty().trim()
+        val clip = intent.clipData
+        val uris = (0 until (clip?.itemCount ?: 0)).mapNotNull { clip!!.getItemAt(it).uri }.take(MAX_SHARED)
+        return {
+            mapOf(
+                "text" to if (title.isEmpty() || title in body) body else "$title\n$body".trim(),
+                // Başka uygulama bu uygulamanın kendi dosyalarını göstertemez.
+                "files" to uris.filter { it.scheme == "content" && it.authority?.startsWith(activity.packageName) != true }.mapNotNull { runCatching { load(it) }.getOrNull() },
+            )
+        }
     }
 
     private fun run(result: MethodChannel.Result, work: () -> Any?) = worker.execute {
@@ -155,6 +173,7 @@ class DeviceChannel(private val activity: Activity, messenger: BinaryMessenger) 
 
     private companion object {
         const val PICK = 41
+        const val MAX_SHARED = 9 // 5 dosya, 4 görsel
         const val PHOTO = 42
         const val MAX_BYTES = 25 * 1024 * 1024
         const val MAX_PIXELS = 1_600_000.0

@@ -8,4 +8,9 @@
     <string name="reply_sent">Sorun gönderildi</string>
     <string name="reply_failed">Gönderilemedi, uygulamadan yeniden dene</string>
     <string name="working">Bilgisayar cevabı hazırlıyor</string>
+    <string name="share_label">Asistana sor</string>
+    <string name="ask">Sorunu yaz</string>
+    <string name="ask_short">Yeni soru</string>
+    <string name="camera">Fotoğraf çek ve sor</string>
+    <string name="camera_short">Fotoğraf çek</string>
 </resources>
