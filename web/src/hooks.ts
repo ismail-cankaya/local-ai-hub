@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { api, ApiError, codeOf, followRun, type Chat, type Download, type Health, type Message, type Model } from './api'
+import { api, ApiError, codeOf, followRun, type Chat, type Download, type Health, type Message, type Model, type Resources } from './api'
 
 const NAVIGATED = 'hub:navigate'
 
@@ -152,4 +152,16 @@ export function useDownloads(onComplete: () => void) {
     return () => clearInterval(timer)
   }, [active])
   return { downloads, setDownloads, active }
+}
+
+/** Donanım durumunu sayfa açıkken 5 saniyede bir okur. */
+export function useResources() {
+  const [resources, setResources] = useState<Resources | null>(null)
+  const refresh = useCallback(() => api.resources().then(setResources, () => undefined), [])
+  useEffect(() => {
+    void refresh()
+    const timer = setInterval(refresh, 5000)
+    return () => clearInterval(timer)
+  }, [refresh])
+  return { resources, refresh }
 }

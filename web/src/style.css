@@ -108,6 +108,14 @@ main.page h2 { margin: 2.75rem 0 0.75rem; font-size: 1.25rem; font-weight: 640; 
 main.page h3 { margin: 0; font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; }
 .lead, .help { margin: 0.4rem 0 1.25rem; color: var(--muted); }
 .help { margin-top: 0.5rem; font-size: 0.9rem; }
+.hardware { margin: 1.25rem 0 1.5rem; }
+.hardware div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; padding-block: 0.15rem; }
+.hardware dt { color: var(--muted); }
+.hardware dd { margin: 0; font-variant-numeric: tabular-nums; }
+.caution { margin: 0 0 1.5rem; padding: 0.65rem 1rem; border-radius: 8px; background: var(--code); }
+.fit { margin: 0; font-size: 0.9rem; color: var(--muted); }
+.fit.gpu { color: var(--turquoise); }
+.fit.tooBig { color: var(--coral); }
 .models { margin: 0; padding: 0; list-style: none; }
 .models li, .progress { padding-block: 0.9rem; border-top: 1px solid var(--line); }
 .row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.1rem 1rem; }
