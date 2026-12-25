@@ -18,11 +18,13 @@ type Model struct {
 	SizeBytes    int64  `json:"sizeBytes"`
 	Parameters   string `json:"parameters"`
 	Quantization string `json:"quantization"`
+	Vision       bool   `json:"vision"` // görsel okuyabilir
 }
 
 type Message struct {
 	Role    string
 	Content string
+	Images  [][]byte
 }
 
 type ChatRequest struct {

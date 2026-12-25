@@ -107,7 +107,10 @@ func (s *Store) DeleteChat(ctx context.Context, userID, id string) error {
 			SELECT user_id, 'chat', id FROM chats WHERE id = ? AND user_id = ? AND deleted_at IS NOT NULL`, id, userID)); err != nil {
 			return err
 		}
-		for _, q := range []string{`DELETE FROM search WHERE chat_id = ?`, `DELETE FROM runs WHERE chat_id = ?`,
+		// Dalların paylaştığı görsel de sohbetle birlikte gider; başka sohbette kullanılan kalır.
+		for _, q := range []string{`DELETE FROM images WHERE id IN (SELECT image_id FROM message_images JOIN messages ON id = message_id WHERE chat_id = ?1)
+				AND id NOT IN (SELECT image_id FROM message_images JOIN messages ON id = message_id WHERE chat_id <> ?1)`,
+			`DELETE FROM search WHERE chat_id = ?`, `DELETE FROM runs WHERE chat_id = ?`,
 			`DELETE FROM messages WHERE chat_id = ?`, `DELETE FROM chats WHERE id = ?`} {
 			if _, err := tx.ExecContext(ctx, q, id); err != nil {
 				return err

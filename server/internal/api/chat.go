@@ -62,8 +62,15 @@ func (s *server) getChat(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) sendMessage(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Content, Model, EditOf string }
+	var in struct {
+		Content, Model, EditOf string
+		Images                 []string
+	}
 	if !readJSON(w, r, &in) || !requireModel(w, in.Model) {
+		return
+	}
+	if len(in.Images) > maxImages {
+		writeError(w, http.StatusBadRequest, "too_many_images")
 		return
 	}
 	var turn store.Turn
@@ -71,7 +78,7 @@ func (s *server) sendMessage(w http.ResponseWriter, r *http.Request) {
 	if id := r.PathValue("id"); in.EditOf != "" {
 		turn, err = s.Runs.Edit(r.Context(), store.LocalUserID, id, in.EditOf, in.Content, in.Model)
 	} else {
-		turn, err = s.Runs.Send(r.Context(), store.LocalUserID, id, in.Content, in.Model)
+		turn, err = s.Runs.Send(r.Context(), store.LocalUserID, id, in.Content, in.Model, in.Images...)
 	}
 	if err != nil {
 		fail(w, err)
@@ -175,7 +182,11 @@ func (s *server) streamRun(w http.ResponseWriter, r *http.Request) {
 }
 
 func readJSON(w http.ResponseWriter, r *http.Request, out any) bool {
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(out); err != nil {
+	return readJSONUpTo(w, r, out, maxBody)
+}
+
+func readJSONUpTo(w http.ResponseWriter, r *http.Request, out any, limit int64) bool {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit)).Decode(out); err != nil {
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
 			writeError(w, http.StatusBadRequest, "message_too_long")
@@ -204,6 +215,8 @@ func fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, "empty_message")
 	case errors.Is(err, runs.ErrTooLong):
 		writeError(w, http.StatusBadRequest, "message_too_long")
+	case errors.Is(err, runs.ErrNoVision):
+		writeError(w, http.StatusBadRequest, "no_vision_model")
 	case errors.Is(err, runs.ErrClosed):
 		writeError(w, http.StatusServiceUnavailable, "shutting_down")
 	default:

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, codeOf } from './api'
+import { api, ApiError, codeOf, type Image } from './api'
 import { Composer } from './Composer'
 import { Conversation } from './Conversation'
 import { navigate, useChats, useConversation, useHealth, useLibrary, useLiveSync, useModels, usePath, useSession } from './hooks'
@@ -9,6 +9,7 @@ import { ChatSettings } from './ChatSettings'
 import { ComparePage } from './Compare'
 import { DevicesPage, PairPage } from './Devices'
 import { errorText, t } from './i18n'
+import { shrink } from './image'
 import { ModelsPage } from './Models'
 import { ChatList } from './Sidebar'
 import { TrashPage } from './Trash'
@@ -61,12 +62,12 @@ function Hub({ local }: { local: boolean }) {
   const { assistants, prompts } = useLibrary(path, problem !== 'network')
   const assistant = assistants.find((a) => a.id === assistantId)
 
-  const send = (text: string, editOf?: string) =>
+  const send = (text: string, extra?: { editOf?: string; images?: string[] }) =>
     attempt(async () => {
       // Asistanın modeli kurulu değilse seçili model kullanılır.
       const own = chatId === null && models?.some((m) => m.name === assistant?.model) ? assistant!.model : model
       const id = chatId ?? (await api.createChat(own, assistant?.id)).id
-      await api.send(id, text, own, editOf)
+      await api.send(id, text, own, extra)
       if (id === chatId) await reload()
       else navigate(`/chats/${id}`)
       void refresh()
@@ -128,7 +129,7 @@ function Hub({ local }: { local: boolean }) {
         ) : messages ? (
           <Conversation
             header={chat && <ChatSettings key={chat.id} chat={chat} folders={folders} attempt={attempt} onChanged={refresh} onTrashed={() => { navigate('/'); void refresh() }} />}
-            onEdit={canSend && !runId ? (id, text) => send(text, id) : undefined}
+            onEdit={canSend && !runId ? (id, text) => send(text, { editOf: id }) : undefined}
             onBranch={runId ? undefined : (id) => void attempt(async () => { await api.selectBranch(chatId, id); await reload() })}
             key={chatId}
             messages={messages}
@@ -150,7 +151,15 @@ function Hub({ local }: { local: boolean }) {
             onModel={choose}
             canSend={canSend}
             running={runId !== undefined}
-            onSend={send}
+            onSend={(text, images) => send(text, images.length ? { images } : undefined)}
+            onImage={async (file) => {
+              let image: Image | null = null
+              await attempt(async () => {
+                const data = await shrink(file).catch(() => { throw new ApiError('bad_image') })
+                image = await api.addImage(data)
+              })
+              return image
+            }}
             onStop={() => runId && void attempt(() => api.cancel(runId))}
           />
         )}
