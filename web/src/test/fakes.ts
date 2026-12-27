@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { BridgeState, Skill, App as LocalApp, Artifact, Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Person, Share, Download, Evals, Message, Remote, Resources, Session, Speech, Voice, Helpers, WebSearch, Picture, Model, Job, Schedule, WorkspaceEnv, WorkspaceState, Connection, ToolCall, ToolInfo, Update } from '../api'
+import type { BridgeState, Skill, App as LocalApp, Artifact, Assistant, Collection, FileInfo, Item, Memory, Project, Folder, Prompt, Backup, Chat, Device, Person, Share, Download, Evals, Message, Remote, Resources, Session, Speech, Voice, Helpers, WebSearch, Picture, Model, Job, Schedule, WorkspaceEnv, WorkspaceState, Connection, ToolCall, ToolInfo, Update, Study, StudyItem } from '../api'
 
 export class FakeEventSource extends EventTarget {
   static all: FakeEventSource[] = []
@@ -61,6 +61,7 @@ export class FakeServer {
   skills: Skill[] = []
   bridge: BridgeState = { paired: false }
   instructions = ''
+  study: { study: Study; items: StudyItem[] } | null = null
   printing = true
   update: Update = { version: '6.3.0', enabled: true, checked: false, phase: '', done: 0, total: 0 }
   backups: Backup[] = []
@@ -309,6 +310,13 @@ export class FakeServer {
     if (path === '/files') {
       this.files.push({ id: `file${this.files.length + 1}`, name: body.name ?? '', size: 3, parts: 1, createdAt: 1 })
       return [200, { file: this.files.at(-1) }]
+    }
+    if (path.startsWith('/studies')) {
+      if (method === 'GET' && path === '/studies') return [200, { studies: this.study ? [this.study.study] : [] }]
+      const n = /\/items\/(\d+)\/review$/.exec(path)?.[1]
+      const known = (body as { known?: boolean }).known
+      if (n) this.study = { ...this.study!, items: this.study!.items.map((i) => (i.n === Number(n) ? { ...i, dueAt: known ? Date.now() + 86_400_000 : Date.now() } : i)) }
+      return [200, this.study]
     }
     if (path.startsWith('/files/')) return [200, { file: this.files.find((f) => path.endsWith(f.id)), parts: [{ label: 'sayfa 1', text: 'dosyanın metni' }] }]
     if (path === '/images') return [200, { image: { id: `img${++this.images}`, width: 4, height: 3 } }]

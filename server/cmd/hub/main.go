@@ -38,6 +38,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/schedule"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/speech"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/study"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/tools"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/update"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/voice"
@@ -134,6 +135,7 @@ func run(parent context.Context, cfg config.Config, dir *update.Dir) (end ending
 	background := jobs.NewManager(st, manager, eng, jobs.Options{Tools: toolbox, Web: search, RetryIn: 20 * time.Second})
 	timetable := schedule.New(st, background)
 	editor := artifacts.New(st, eng, manager.Exclusive, contextTokens)
+	lessons := study.New(st, eng, manager.Exclusive, contextTokens)
 	exams := evals.New(eng, manager, st)
 	downloads := library.New(eng, func() (int64, error) {
 		d, err := hardware.ReadDisk(hardware.ModelsDir())
@@ -155,7 +157,7 @@ func run(parent context.Context, cfg config.Config, dir *update.Dir) (end ending
 	defer updater.Shutdown()
 	srv := &http.Server{
 		Handler: api.New(api.Options{Version: version, Port: port, Web: webui.FS(), Store: st, Engine: eng, Runs: manager,
-			ModelStore: eng, Downloads: downloads, Evals: exams, Knowledge: index, Search: search, Artifacts: editor, Access: access.New(st),
+			ModelStore: eng, Downloads: downloads, Evals: exams, Knowledge: index, Search: search, Artifacts: editor, Studies: lessons, Access: access.New(st),
 			Speech: dictation, Voice: voice.New(st, installer), Paint: pictures, Tools: toolbox, Connections: connected, Bridge: computer, Sandbox: python, Jobs: background, Schedules: timetable, Workspaces: projects, WorkspaceEnv: closed, Apps: apps.New(st, eng, manager, index), Helpers: installer, HelperDownloads: helperDownloads, Updates: updater, Print: surfer.Print, Restart: stop}),
 		// Kapanışta açık akışlar bu bağlamla biter; yoksa kapanış onları beklerdi.
 		BaseContext:       func(net.Listener) context.Context { return ctx },
@@ -200,6 +202,7 @@ func run(parent context.Context, cfg config.Config, dir *update.Dir) (end ending
 	pictures.Shutdown()
 	exams.Shutdown()
 	editor.Shutdown()
+	lessons.Shutdown()
 	background.Shutdown() // cevaplardan önce: yarım adım yarım kalsın, açılışta sürsün
 	connected.Shutdown()
 	projects.Shutdown()

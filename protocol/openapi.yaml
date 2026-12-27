@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: local-ai-hub API
-  version: 6.4.0
+  version: 6.5.1
   description: |
     Yalnızca 127.0.0.1 üzerinde sunulur. Gövdeli istekler application/json olmalıdır.
     Uzak cihaz eşleşmeden yalnızca /session ve /pairing/claim uçlarına ulaşır, ötekiler 401 döner.
@@ -673,6 +673,27 @@ paths:
       responses:
         '200': { description: APK }
         '404': { description: Paket yok }
+  /studies:
+    get: { summary: Ders notlarından çıkarılan setler, responses: { '200': { description: "studies: Study[]" } } }
+    post:
+      summary: "Nottan set hazırlamaya başlar; gövde {fileId, kind: cards|questions|summary, model, count: 1-40}"
+      responses: { '200': { description: "study: Study" }, '400': { description: "bad_study, study_too_long" } }
+  /studies/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: "Set ve maddeleri; quote, notun part numaralı bölümünde aynen geçer", responses: { '200': { description: "study, items" } } }
+    delete: { summary: Seti ve başka yerde kullanılmayan notunu siler, responses: { '200': { description: "ok: true" } } }
+  /studies/{id}/cancel:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post: { summary: Hazırlamayı durdurur, responses: { '200': { description: "ok: true" } } }
+  /studies/{id}/items/{n}/review:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { name: n, in: path, required: true, schema: { type: integer } }]
+    post: { summary: "Maddenin bilinip bilinmediğini kaydeder; gövde {known}", responses: { '200': { description: "ok: true" } } }
+  /studies/{id}/speech:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: "Özetin ?n= numaralı cümlesini okur", responses: { '200': { description: audio/wav }, '204': { description: cümle kalmadı }, '409': { description: voice_missing } } }
+  /studies/{id}/export:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: "Seti dosya olarak verir; ?format= md, docx, pdf ya da pptx", responses: { '200': { description: dosya } } }
   /evals:
     get:
       summary: Son deneme ve modellerin son sınama puanları

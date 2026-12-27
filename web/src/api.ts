@@ -630,7 +630,44 @@ export function saveBlob(blob: Blob, name: string) {
 
 export const documentFormats = ['docx', 'pdf', 'pptx'] as const
 
+export type StudyKind = 'cards' | 'questions' | 'summary'
+
+export interface Study {
+  id: string
+  fileId: string
+  fileName: string
+  kind: StudyKind
+  model: string
+  wanted: number
+  count: number
+  due: number
+  dropped: number
+  status: Status
+  errorCode?: string
+  createdAt: number
+}
+
+/** quote, notun part numaralı bölümünde aynen geçer. */
+export interface StudyItem {
+  n: number
+  question: string
+  answer: string
+  options?: string[]
+  part: number
+  label: string
+  quote: string
+  box: number
+  dueAt: number
+}
+
 export const api = {
+  studies: () => request<{ studies: Study[] }>('/studies').then((r) => r.studies),
+  addStudy: (s: { fileId: string; kind: StudyKind; model: string; count: number }) => request<{ study: Study }>('/studies', s).then((r) => r.study),
+  study: (id: string) => request<{ study: Study; items: StudyItem[] }>(`/studies/${encodeURIComponent(id)}`),
+  cancelStudy: (id: string) => request(`/studies/${id}/cancel`, {}),
+  deleteStudy: (id: string) => request(`/studies/${id}`, {}, 'DELETE'),
+  reviewStudy: (id: string, n: number, known: boolean) => request(`/studies/${id}/items/${n}/review`, { known }),
+  studySentence: (id: string, n: number, signal: AbortSignal) => sound(`/studies/${id}/speech?n=${n}`, signal),
   health: () => request<Health>('/health'),
   models: () => request<{ models: Model[] }>('/models').then((r) => r.models),
   chats: () => request<{ chats: Chat[] }>('/chats').then((r) => r.chats),

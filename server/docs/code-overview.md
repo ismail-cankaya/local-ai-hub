@@ -49,6 +49,8 @@ Tek Go programı. API'yi ve web arayüzünü sunar, veriyi SQLite'ta tutar.
 - **remote-control köprüsü (`bridge/`):** `client.go` protokolü, `bridge.go` eşleşmeyi, `tools.go` beş aracı tutar (ADR-0038).
 - **update, cmd/release:** İmzalı sürüm bildirimi, indirme, başlatıcı ve geri dönme (ADR-0039). `main` önce başlatıcıdır; kurulu daha yeni sürümü `-worker` ile alt süreçte açar, yoksa servisi kendisi çalıştırır.
 - **browser:** Modelin gezdiği Chrome ya da Edge penceresi (ADR-0041): `cdp.go` tarayıcıyla konuşur, `proxy.go` tek ağ çıkışıdır, `page.js` sayfayı okur ve durulacak öğeleri tanır, `judge` veri gönderen istekleri durdurur.
+- **export:** Markdown metnini Word (`word.go`), sunum (`slides.go`) ve yazdırılacak sayfa (`page.go`) yapar; ortak ara yapı `blocks.go` (ADR-0042). PDF'yi `browser/print.go` yazdırır.
+- **study:** Ders notundan kart, soru ve özet çıkarır (ADR-0043). `locate.go` alıntıyı notta arar; bulunamayan madde atılır.
 - **engine, engine/ollama:** Motor arayüzü ve Ollama uygulaması (ADR-0003). Her çağrıdan önce sürüm denetlenir. `done` gelmeden biten akış hata sayılır.
 - **runs:** Üretimi yürütür (ADR-0005). Sıra önemlidir: önce sonuç kaydedilir, sonra `done` yayımlanır. `context.go` geçmişi bağlama sığdırır; parça sayısı tahminîdir ve bilerek yüksektir.
 - **Açılış sırası:** Kapı alınmadan eski üretimler `interrupted` yapılmaz, yoksa ikinci kopya çalışan servisi bozardı.

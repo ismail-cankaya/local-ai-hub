@@ -23,6 +23,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/schedule"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/speech"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/study"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/tools"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/update"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/voice"
@@ -53,6 +54,7 @@ type Options struct {
 	Bridge       *bridge.Bridge
 	Sandbox      *sandbox.Service
 	Jobs         *jobs.Manager
+	Studies      *study.Maker
 	Schedules    *schedule.Service
 	Workspaces   *workspace.Service
 	WorkspaceEnv *workspace.WSL
@@ -174,6 +176,14 @@ func (s *server) routes() []route {
 		{"POST /api/v1/pictures", member, s.startPicture},
 		{"POST /api/v1/pictures/{id}/cancel", member, s.cancelPicture},
 		{"DELETE /api/v1/pictures/{id}", member, s.deletePicture},
+		{"GET /api/v1/studies", member, s.listStudies},
+		{"POST /api/v1/studies", member, s.addStudy},
+		{"GET /api/v1/studies/{id}", member, s.getStudy},
+		{"DELETE /api/v1/studies/{id}", member, s.deleteStudy},
+		{"POST /api/v1/studies/{id}/cancel", member, s.cancelStudy},
+		{"POST /api/v1/studies/{id}/items/{n}/review", member, s.reviewStudy},
+		{"GET /api/v1/studies/{id}/speech", member, s.speakStudy},
+		{"GET /api/v1/studies/{id}/export", member, s.exportStudy},
 		{"GET /api/v1/tools", member, s.listTools},
 		{"POST /api/v1/tools", local, s.setTool},
 		{"GET /api/v1/skills", member, s.listSkills},

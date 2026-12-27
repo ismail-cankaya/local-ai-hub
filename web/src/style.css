@@ -360,3 +360,26 @@ progress { display: block; width: 100%; height: 0.5rem; margin-block: 0.5rem; ac
 
 .language { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.4rem 0.75rem; }
 .column p { overflow-wrap: anywhere; }
+
+.card { margin-block: 1.5rem; padding: 1.5rem; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.card > .help { margin: 0; }
+.column .card h2 { margin: 0.4rem 0 1.25rem; font-size: 1.35rem; line-height: 1.35; overflow-wrap: anywhere; }
+.card .buttons { margin-top: 1.25rem; }
+.options { display: grid; gap: 0.6rem; }
+.options button { padding: 0.7rem 1rem; border: 1.5px solid var(--line); border-radius: 10px; background: var(--glaze); color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; }
+.options button:not(:disabled):hover { border-color: var(--turquoise); }
+.options .right { border-color: var(--turquoise); background: color-mix(in srgb, var(--turquoise) 14%, transparent); }
+.options .wrong { border-color: var(--coral); }
+.verdict { margin: 1.25rem 0 0; font-size: 1.1rem; font-weight: 600; overflow-wrap: anywhere; }
+.source-quote { margin: 0.6rem 0 0; font-size: 0.925rem; }
+.source-quote blockquote { margin: 0 0 0.25rem; padding-left: 0.9rem; border-left: 3px solid var(--line); color: var(--muted); overflow-wrap: anywhere; }
+.source-quote a { color: var(--turquoise); }
+.summary, .all { margin-block: 1.5rem; }
+.summary details { padding-block: 0.35rem; }
+.summary summary { list-style: none; cursor: pointer; line-height: 1.6; }
+.summary summary::-webkit-details-marker { display: none; }
+.summary summary:hover { color: var(--turquoise); }
+.all ol { padding-left: 1.4rem; }
+.all li { padding-block: 0.75rem; }
+.all li p { margin: 0; overflow-wrap: anywhere; }
+.part mark { padding: 0.1em 0.15em; border-radius: 4px; background: color-mix(in srgb, var(--turquoise) 28%, transparent); color: inherit; }

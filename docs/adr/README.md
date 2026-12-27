@@ -44,5 +44,6 @@
 | [0040](0040-second-language.md) | İkinci arayüz dili |
 | [0041](0041-browser-automation.md) | Tarayıcı kullanma |
 | [0042](0042-document-export.md) | Word, PDF ve sunum çıktısı |
+| [0043](0043-study-tools.md) | Ders notundan çalışma seti |
 
 Kullanıcı 2026-12-25'te teknik seçimlerin sorulmadan yapılmasını istedi. 

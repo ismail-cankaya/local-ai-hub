@@ -24,6 +24,7 @@ import { PicturesPage } from './Pictures'
 import { ProjectPage, ProjectsPage } from './Projects'
 import { TalkBar, useTalk } from './TalkBar'
 import { speakAnswer } from './speaker'
+import { StudyPage, StudySetPage } from './Study'
 import { SpeechPage } from './Speech'
 import { SharedPage } from './Share'
 import { ChatList } from './Sidebar'
@@ -51,6 +52,8 @@ function Hub({ local, role }: { local: boolean; role: Person['role'] }) {
   const guest = role === 'guest'
   const path = usePath()
   const chatId = /^\/chats\/([^/]+)$/.exec(path)?.[1] ?? null
+  const studyId = /^\/study\/([^/]+)$/.exec(path)?.[1]
+  const noteId = /^\/study\/note\/([^/]+)$/.exec(path)?.[1]
   const fileId = /^\/files\/([^/]+)$/.exec(path)?.[1]
   const onModels = path === '/models'
   const { health, problem } = useHealth()
@@ -164,6 +167,7 @@ function Hub({ local, role }: { local: boolean; role: Person['role'] }) {
     ['/projects', 'nav.projects'],
     ['/assistants', 'nav.assistants'],
     ['/knowledge', 'nav.knowledge'],
+    ['/study', 'nav.study'],
     ['/pictures', 'nav.pictures'],
   ] as const
   // Seyrek açılan sayfalar kapalı durur ki sohbet listesine yer kalsın.
@@ -244,8 +248,12 @@ function Hub({ local, role }: { local: boolean; role: Person['role'] }) {
         <MemoryPage memories={memories} onMemories={setMemories} />
       ) : path === '/knowledge' ? (
         <KnowledgePage local={local} models={installed} />
+      ) : (path === '/study' || noteId) && !guest ? (
+        <StudyPage key={noteId} fileId={noteId} models={models} model={model} onModel={choose} />
+      ) : studyId && !guest ? (
+        <StudySetPage key={studyId} id={studyId} canSpeak={canSpeak} />
       ) : fileId ? (
-        <FilePage id={fileId} />
+        <FilePage id={fileId} canStudy={!guest} />
       ) : path === '/trash' ? (
         <TrashPage onChanged={refresh} />
       ) : (

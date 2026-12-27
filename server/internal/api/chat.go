@@ -25,6 +25,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/schedule"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/speech"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/study"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/tools"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/voice"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/websearch"
@@ -270,6 +271,10 @@ func fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, "not_found")
 	case errors.Is(err, store.ErrSkillsFull):
 		writeError(w, http.StatusConflict, "skills_full")
+	case errors.Is(err, study.ErrInput):
+		writeError(w, http.StatusBadRequest, "bad_study")
+	case errors.Is(err, study.ErrTooLong):
+		writeError(w, http.StatusBadRequest, "study_too_long")
 	case errors.Is(err, browser.ErrPrint):
 		slog.Error("PDF hazırlanamadı", "hata", err)
 		writeError(w, http.StatusServiceUnavailable, "print_failed")
