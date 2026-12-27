@@ -108,9 +108,9 @@ paths:
       responses: { '200': { description: "ok: true" }, '409': { description: chat_busy } }
   /chats/{id}/export:
     get:
-      summary: Görünen dalı Markdown dosyası olarak verir
+      summary: "Görünen dalı dosya olarak verir; ?format= md (varsayılan), docx, pdf ya da pptx"
       parameters: [{ $ref: '#/components/parameters/Id' }]
-      responses: { '200': { description: text/markdown } }
+      responses: { '200': { description: dosya }, '400': { description: bad_format }, '503': { description: print_failed } }
   /trash:
     get:
       summary: Çöp kutusundaki sohbetler
@@ -256,6 +256,9 @@ paths:
   /artifacts/{id}/preview:
     parameters: [{ $ref: '#/components/parameters/Id' }]
     get: { summary: "Sürümü (?v=) yalnızca çerçeve içinde, kapalı kipte gösterir", responses: { '200': { description: HTML }, '403': { description: frame_only } } }
+  /artifacts/{id}/export:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { summary: "Markdown çalışmasını dosya olarak verir: ?format= md, docx, pdf ya da pptx; ?v= sürüm (varsayılan son)", responses: { '200': { description: dosya }, '400': { description: bad_format }, '503': { description: print_failed } } }
   /notifications:
     get:
       summary: "Uzun süren cevapların haberleri. ?after=<numara> sonrakileri verir, hiç yoksa yalnızca last döner; ?wait=<saniye> iş sürerken yeni haberi bekler (en çok 50)"

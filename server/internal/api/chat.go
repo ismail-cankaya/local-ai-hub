@@ -12,6 +12,7 @@ import (
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/artifacts"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/bridge"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/browser"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/connections"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/documents"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
@@ -269,6 +270,9 @@ func fail(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, "not_found")
 	case errors.Is(err, store.ErrSkillsFull):
 		writeError(w, http.StatusConflict, "skills_full")
+	case errors.Is(err, browser.ErrPrint):
+		slog.Error("PDF hazırlanamadı", "hata", err)
+		writeError(w, http.StatusServiceUnavailable, "print_failed")
 	case errors.Is(err, bridge.ErrOff):
 		writeError(w, http.StatusServiceUnavailable, "bridge_off")
 	case errors.Is(err, bridge.ErrCode):

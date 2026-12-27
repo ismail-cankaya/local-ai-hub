@@ -59,6 +59,8 @@ type Browser struct {
 	chat string
 	used time.Time
 	idle *time.Timer
+
+	printing sync.Mutex
 }
 
 func New(o Options) *Browser {

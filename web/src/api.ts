@@ -614,6 +614,22 @@ async function sound(path: string, signal: AbortSignal): Promise<ArrayBuffer | n
   return res.arrayBuffer()
 }
 
+/** Belgeyi istenen biçimde indirir; hata sayfa değişmeden bildirilir. */
+export async function downloadFile(path: string) {
+  const res = await fetch(`/api/v1${path}`).catch(() => { throw new ApiError('network') })
+  if (!res.ok) throw new ApiError((await res.json().catch(() => null))?.error?.code ?? 'unknown')
+  const name = /filename\*=utf-8''([^;]+)/i.exec(res.headers.get('Content-Disposition') ?? '')?.[1]
+  saveBlob(await res.blob(), name ? decodeURIComponent(name) : /filename="?([^";]+)/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'belge')
+}
+
+export function saveBlob(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob)
+  Object.assign(document.createElement('a'), { href: url, download: name }).click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export const documentFormats = ['docx', 'pdf', 'pptx'] as const
+
 export const api = {
   health: () => request<Health>('/health'),
   models: () => request<{ models: Model[] }>('/models').then((r) => r.models),

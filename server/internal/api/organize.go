@@ -2,7 +2,6 @@ package api
 
 import (
 	"fmt"
-	"mime"
 	"net/http"
 	"strings"
 	"time"
@@ -59,7 +58,7 @@ func (s *server) selectBranch(w http.ResponseWriter, r *http.Request) {
 	respond(w, s.Store.SelectBranch(r.Context(), userOf(r).ID, r.PathValue("id"), in.MessageID), done)
 }
 
-// exportChat ekranda görünen dalı Markdown dosyası olarak verir.
+// exportChat ekranda görünen dalı dosya olarak verir.
 func (s *server) exportChat(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	chat, err := s.Store.GetChat(r.Context(), userOf(r).ID, id)
@@ -81,16 +80,7 @@ func (s *server) exportChat(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprintf(&b, "\n## Cevap (%s)\n\n%s\n", m.Model, m.Content)
 		}
 	}
-	name := strings.Map(func(c rune) rune {
-		if strings.ContainsRune(`\/:*?"<>|`, c) || c < ' ' {
-			return '-'
-		}
-		return c
-	}, chat.Title)
-	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name + ".md"}))
-	_, _ = w.Write([]byte(b.String()))
+	s.download(w, r, chat.Title, b.String())
 }
 
 func (s *server) listFolders(w http.ResponseWriter, r *http.Request) {

@@ -62,6 +62,7 @@ type Options struct {
 	HelperDownloads *library.Downloads
 
 	Updates *update.Updater
+	Print   Printer
 	Restart func() // servisi süreç içinde yeniden açar
 }
 
@@ -154,6 +155,7 @@ func (s *server) routes() []route {
 		{"POST /api/v1/artifacts/{id}/edit", guest, s.editArtifact},
 		{"POST /api/v1/artifacts/{id}/edit/cancel", guest, s.cancelEdit},
 		{"GET /api/v1/artifacts/{id}/preview", guest, s.previewArtifact},
+		{"GET /api/v1/artifacts/{id}/export", guest, s.exportArtifact},
 		{"GET /api/v1/helpers", owner, s.listHelpers},
 		{"POST /api/v1/helpers", owner, s.installHelper},
 		{"POST /api/v1/helpers/cancel", owner, s.cancelHelper},

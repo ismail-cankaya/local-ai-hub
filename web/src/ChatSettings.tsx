@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { api, type Chat, type Collection, type Folder, type Project } from './api'
+import { api, downloadFile, type Chat, type Collection, type Folder, type Project } from './api'
 import { t } from './i18n'
 import { ShareControls } from './Share'
 
@@ -79,6 +79,7 @@ function Form({ chat, folders, collections, projects, attempt, onSaved, onTrashe
       <div className="buttons">
         <button type="submit" className="send" disabled={!title.trim()}>{t('form.save')}</button>
         <a className="quiet" href={`/api/v1/chats/${chat.id}/export`} download>{t('chat.export')}</a>
+        {(['docx', 'pdf'] as const).map((f) => <button key={f} type="button" className="quiet" onClick={() => void attempt(() => downloadFile(`/chats/${chat.id}/export?format=${f}`))}>{t(`export.${f}`)}</button>)}
         <button type="button" className="quiet danger" onClick={() => void attempt(async () => { await api.trashChat(chat.id); onTrashed() })}>{t('chat.trash')}</button>
       </div>
     </form>
