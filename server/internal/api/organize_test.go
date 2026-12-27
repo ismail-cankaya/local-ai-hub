@@ -46,6 +46,10 @@ func TestOrganizeEndpoints(t *testing.T) {
 		t.Fatalf("%q", d)
 	}
 
+	if w := do(h, "GET", "/api/v1/chats/"+id+"/export?format=docx", "", nil); w.Code != 200 || !strings.HasPrefix(w.Body.String(), "PK") {
+		t.Fatal(w.Code)
+	}
+
 	call(t, h, "DELETE", "/api/v1/chats/"+id, `{}`, 200)
 	if l := call(t, h, "GET", "/api/v1/trash", "", 200)["chats"].([]any); len(l) != 1 {
 		t.Fatalf("%v", l)

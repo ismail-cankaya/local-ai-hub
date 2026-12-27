@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import { App } from './App'
 import { parseCsv } from './Artifact'
 import { FakeServer, message } from './test/fakes'
@@ -57,4 +57,21 @@ test('kod bloğu panelde açılır, sayfa kapalı çerçevede çalışır', asyn
 test('CSV tırnak ve satır sonuyla okunur', () => {
   expect(parseCsv('ad;not\r\n"Ali; Can";"a ""b""\nc"\n')).toEqual([['ad', 'not'], ['Ali; Can', 'a "b"\nc']])
   expect(parseCsv('a,b\n1,2')).toEqual([['a', 'b'], ['1', '2']])
+})
+
+test('metin kaydedilip Word olarak iner, hata sayfada görünür', async () => {
+  const saved: string[] = []
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => undefined }))
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { saved.push(this.download) })
+  const panel = await openPanel('# Rapor')
+  await userEvent.type(within(panel).getByRole('textbox', { name: 'Metin' }), ' sonu')
+  const formats = within(panel).getByRole('combobox', { name: 'Belge olarak indir' })
+  await userEvent.selectOptions(formats, 'docx')
+  await waitFor(() => expect(saved).toHaveLength(1))
+  expect(server.versions.map((v) => v.content)).toEqual(['# Rapor', '# Rapor sonu'])
+  expect(server.calls.some((c) => c.includes('/artifacts/a1/export?format=docx&v=2'))).toBe(true)
+  server.printing = false
+  await userEvent.selectOptions(formats, 'pdf')
+  expect((await within(panel).findByRole('alert')).textContent).toContain('PDF hazırlanamadı')
+  click.mockRestore()
 })

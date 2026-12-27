@@ -156,7 +156,7 @@ func run(parent context.Context, cfg config.Config, dir *update.Dir) (end ending
 	srv := &http.Server{
 		Handler: api.New(api.Options{Version: version, Port: port, Web: webui.FS(), Store: st, Engine: eng, Runs: manager,
 			ModelStore: eng, Downloads: downloads, Evals: exams, Knowledge: index, Search: search, Artifacts: editor, Access: access.New(st),
-			Speech: dictation, Voice: voice.New(st, installer), Paint: pictures, Tools: toolbox, Connections: connected, Bridge: computer, Sandbox: python, Jobs: background, Schedules: timetable, Workspaces: projects, WorkspaceEnv: closed, Apps: apps.New(st, eng, manager, index), Helpers: installer, HelperDownloads: helperDownloads, Updates: updater, Restart: stop}),
+			Speech: dictation, Voice: voice.New(st, installer), Paint: pictures, Tools: toolbox, Connections: connected, Bridge: computer, Sandbox: python, Jobs: background, Schedules: timetable, Workspaces: projects, WorkspaceEnv: closed, Apps: apps.New(st, eng, manager, index), Helpers: installer, HelperDownloads: helperDownloads, Updates: updater, Print: surfer.Print, Restart: stop}),
 		// Kapanışta açık akışlar bu bağlamla biter; yoksa kapanış onları beklerdi.
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 		ReadHeaderTimeout: 10 * time.Second,

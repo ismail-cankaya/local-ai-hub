@@ -61,6 +61,7 @@ export class FakeServer {
   skills: Skill[] = []
   bridge: BridgeState = { paired: false }
   instructions = ''
+  printing = true
   update: Update = { version: '6.3.0', enabled: true, checked: false, phase: '', done: 0, total: 0 }
   backups: Backup[] = []
   remote: Remote = { host: '', port: '7410', tailscale: { installed: true, running: true, host: 'pc.tail1.ts.net', https: true, serving: true, funnel: false } }
@@ -257,6 +258,7 @@ export class FakeServer {
         this.versions = [{ n: 1, note: '', createdAt: 1, content: b.content! }]
         this.artifact = { id: 'a1', chatId: 'x', title: b.title!, language: b.language!, version: 1, content: b.content! }
       } else if (path.endsWith('/versions')) this.finishEdit(b.content!, b.note ?? '')
+      else if (path.includes('/export')) return this.printing ? [200, {}] : [503, { error: { code: 'print_failed' } }]
       else if (path.endsWith('/edit')) this.editing = true
       else if (/versions\/\d+$/.test(path)) return [200, { version: this.versions[Number(path.split('/').at(-1)) - 1] }]
       return [200, { artifact: this.artifact, versions: this.versions.toReversed(), edit: { running: this.editing } }]

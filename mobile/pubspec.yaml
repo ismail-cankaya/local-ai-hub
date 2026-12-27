@@ -1,7 +1,7 @@
 name: local_ai_hub
 description: "Yerel asistanın Android uygulaması."
 publish_to: 'none'
-version: 6.4.0+60400
+version: 6.5.0+60500
 
 environment:
   sdk: ^3.14.2

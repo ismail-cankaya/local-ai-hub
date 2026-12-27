@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { api, codeOf, type ArtifactState } from './api'
+import { api, codeOf, documentFormats, downloadFile, saveBlob, type ArtifactState } from './api'
 import { errorText, t } from './i18n'
 import { CopyButton, Markdown } from './Markdown'
 
@@ -60,6 +60,7 @@ export function ArtifactPanel({ id, model, onClose, onDeleted, reading = false }
   const [request, setRequest] = useState('')
   const [preview, setPreview] = useState(reading)
   const [asking, setAsking] = useState(false)
+  const [converting, setConverting] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const shown = useRef(0) // taslağın dayandığı sürüm
   const area = useRef<HTMLTextAreaElement | null>(null)
@@ -129,12 +130,15 @@ export function ArtifactPanel({ id, model, onClose, onDeleted, reading = false }
     })
   }
   const pick = (n: number) => void attempt(async () => setOld(n === a.version ? null : { n, content: (await api.version(id, n)).content }))
-  const download = () => {
-    const url = URL.createObjectURL(new Blob([content], { type: 'text/plain' }))
-    const link = Object.assign(document.createElement('a'), { href: url, download: `${a.title.replace(/[\\/:*?"<>|]/g, ' ').trim() || 'metin'}.${extensions[a.language] ?? a.language}` })
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
+  const download = () => saveBlob(new Blob([content], { type: 'text/plain' }), `${a.title.replace(/[\\/:*?"<>|]/g, ' ').trim() || 'metin'}.${extensions[a.language] ?? a.language}`)
+  const convert = (format: string) => void attempt(async () => {
+    setConverting(true)
+    try {
+      await downloadFile(`/artifacts/${id}/export?format=${format}&v=${old?.n ?? await save()}`)
+    } finally {
+      setConverting(false)
+    }
+  })
 
   return (
     <aside className="panel" aria-label={t('artifact.panel')}>
@@ -149,6 +153,12 @@ export function ArtifactPanel({ id, model, onClose, onDeleted, reading = false }
         {canPreview && <button type="button" className="quiet" aria-pressed={preview} onClick={() => void attempt(async () => { if (!preview && !old) await save(); setPreview(!preview) })}>{t(preview ? 'artifact.source' : 'artifact.preview')}</button>}
         <CopyButton label={t('artifact.copy')} text={() => content} />
         <button type="button" className="quiet" onClick={download}>{t('artifact.download')}</button>
+        {a.language === 'markdown' && (
+          <select aria-label={t('export.as')} value="" disabled={converting || running} onChange={(e) => convert(e.target.value)}>
+            <option value="" disabled>{t(converting ? 'export.busy' : 'export.as')}</option>
+            {documentFormats.map((f) => <option key={f} value={f}>{t(`export.${f}`)}</option>)}
+          </select>
+        )}
         <button type="button" className="quiet danger" onClick={() => setAsking(true)}>{t('models.delete')}</button>
       </div>
       {asking && (
