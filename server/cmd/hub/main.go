@@ -21,6 +21,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/apps"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/artifacts"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/bridge"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/browser"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/config"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/connections"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
@@ -123,7 +124,9 @@ func run(parent context.Context, cfg config.Config, dir *update.Dir) (end ending
 	closed := workspace.NewWSL(filepath.Join(cfg.DataDir, "linux"), cfg.OwnData, installer)
 	projects := workspace.New(st, filepath.Join(cfg.DataDir, "workspaces"), closed)
 	computer := bridge.New(st, version)
-	toolbox := tools.NewBox(st, slices.Concat(runs.Builtins(st, index, search), []tools.Tool{python.Tool()}, projects.Tools(), computer.Tools())...)
+	surfer := browser.New(browser.Options{Dir: filepath.Join(cfg.DataDir, "browser"), Dial: websearch.DialPublic, Headless: cfg.Headless})
+	defer surfer.Close()
+	toolbox := tools.NewBox(st, slices.Concat(runs.Builtins(st, index, search), []tools.Tool{python.Tool()}, projects.Tools(), computer.Tools(), surfer.Tools())...)
 	connected := connections.New(st, filepath.Join(cfg.DataDir, "connections"))
 	toolbox.Extend(connected.Tools)
 	const contextTokens = 8192

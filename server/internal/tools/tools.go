@@ -2,6 +2,7 @@
 package tools
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -50,6 +51,8 @@ type Tool struct {
 	Alone       bool                                     // hazırsa bu türden olmayan araçlar kapanır
 	Repeat      bool                                     // aynı girdiyle yeniden çağrılabilir
 	Steps       int                                      // 0: genel adım sınırı
+	Group       string                                   // birlikte açılıp kapanan araçların ortak adı
+	OptIn       bool                                     // kullanıcı açana kadar kapalıdır
 	Rules       string                                   // modele araçlarla birlikte verilen yönerge
 }
 
@@ -62,7 +65,12 @@ type Info struct {
 
 var ErrUnknown = errors.New("böyle bir araç yok")
 
-const offKey = "tools_off"
+const (
+	offKey = "tools_off"
+	onKey  = "tools_on" // OptIn araçlardan açılanlar
+)
+
+func (t Tool) key() string { return cmp.Or(t.Group, t.Name) }
 
 // Box araçları ve hangilerinin kapatıldığını tutar.
 type Box struct {
@@ -86,50 +94,76 @@ func Origin(name string) string {
 	return slug
 }
 
-func (b *Box) off(ctx context.Context) (names []string, err error) {
-	raw, err := b.store.Setting(ctx, offKey)
+func (b *Box) names(ctx context.Context, key string) (names []string, err error) {
+	raw, err := b.store.Setting(ctx, key)
 	if err != nil || raw == "" {
 		return nil, err
 	}
 	return names, json.Unmarshal([]byte(raw), &names)
 }
 
+// enabled hangi araçların açık olduğunu söyleyen işlevi verir.
+func (b *Box) enabled(ctx context.Context) (func(Tool) bool, error) {
+	off, err := b.names(ctx, offKey)
+	if err != nil {
+		return nil, err
+	}
+	on, err := b.names(ctx, onKey)
+	return func(t Tool) bool {
+		if t.OptIn {
+			return slices.Contains(on, t.key())
+		}
+		return !slices.Contains(off, t.key())
+	}, err
+}
+
+// List araçları verir; bir gruptakiler tek satırdır.
 func (b *Box) List(ctx context.Context) ([]Info, error) {
-	off, err := b.off(ctx)
+	enabled, err := b.enabled(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out := []Info{}
 	for _, t := range b.tools {
-		out = append(out, Info{t.Name, t.Level, !slices.Contains(off, t.Name)})
+		if !slices.ContainsFunc(out, func(i Info) bool { return i.Name == t.key() }) {
+			out = append(out, Info{t.key(), t.Level, enabled(t)})
+		}
 	}
-	return out, err
+	return out, nil
 }
 
 func (b *Box) SetEnabled(ctx context.Context, name string, enabled bool) error {
-	if !slices.ContainsFunc(b.tools, func(t Tool) bool { return t.Name == name }) {
+	at := slices.IndexFunc(b.tools, func(t Tool) bool { return t.key() == name })
+	if at < 0 {
 		return ErrUnknown
+	}
+	key, listed := offKey, !enabled
+	if b.tools[at].OptIn {
+		key, listed = onKey, enabled
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	off, err := b.off(ctx)
+	names, err := b.names(ctx, key)
 	if err != nil {
 		return err
 	}
-	off = slices.DeleteFunc(off, func(n string) bool { return n == name })
-	if !enabled {
-		off = append(off, name)
+	names = slices.DeleteFunc(names, func(n string) bool { return n == name })
+	if listed {
+		names = append(names, name)
 	}
-	raw, _ := json.Marshal(off)
-	return b.store.SetSetting(ctx, offKey, string(raw))
+	raw, _ := json.Marshal(names)
+	return b.store.SetSetting(ctx, key, string(raw))
 }
 
 // Available açık ve bu sohbette çalışabilecek araçları verir.
 func (b *Box) Available(ctx context.Context, c Call) ([]Tool, error) {
-	off, err := b.off(ctx)
+	enabled, err := b.enabled(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var out []Tool
 	for _, t := range b.tools {
-		if !slices.Contains(off, t.Name) && (t.Ready == nil || t.Ready(ctx, c)) {
+		if enabled(t) && (t.Ready == nil || t.Ready(ctx, c)) {
 			if t.Describe != nil {
 				t.Description = t.Describe(ctx, c)
 			}
