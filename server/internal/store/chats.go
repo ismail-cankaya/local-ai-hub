@@ -361,6 +361,9 @@ func (s *Store) FinishRun(ctx context.Context, runID string, r RunResult) error 
 func (s *Store) InterruptRunning(ctx context.Context) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE runs SET status = 'interrupted', finished_at = ? WHERE status = 'running'`, now())
 	if err == nil {
+		_, err = s.db.ExecContext(ctx, `UPDATE studies SET status = 'interrupted' WHERE status = 'running'`)
+	}
+	if err == nil {
 		_, err = s.db.ExecContext(ctx, `UPDATE pictures SET status = 'interrupted' WHERE status IN ('queued', 'running')`)
 	}
 	if err == nil {

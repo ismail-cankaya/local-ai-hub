@@ -38,6 +38,7 @@ React 19 arayüzü. Derlemesi servisin içine gömülür (`server/internal/webui
 - **Uygulamalar (`Apps.tsx`):** anahtar, sınır, kullanım kaydı ve bağlantı tarifi; yalnızca bilgisayarda.
 - **Beceriler (`Skills.tsx`)** Asistanlar sayfasında, **köprü (`Bridge.tsx`)** Bağlantılar sayfasındadır.
 - **Dil:** `i18n.ts` seçilen dili tarayıcıda saklar; `locales/tr.json` ve `en.json` anahtarları aynı olmalıdır. Telefon bu iki dosyanın kopyasını `mobile/assets/` içinde kullanır.
+- **Study.tsx:** Ders notundan set hazırlama, kart ve soru tekrarı, özet dinleme. `FilePage` alıntıyı adresteki bölümde işaretler.
 - **Güvenlik:** Model çıktısında ham HTML işlenmez, görsel yerine bağlantı gösterilir.
 - **Hata metni:** Servis yalnızca kod gönderir; `error.<kod>` anahtarı dil dosyasındadır.
 - **Tasarım:** İznik çinisi renkleri. Soru, cevabının başlığıdır; balon yoktur. Yazı tipi pakete dahildir, dışarıdan yüklenmez.
