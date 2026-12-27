@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
@@ -50,5 +51,46 @@ func TestDisabledToolIsNotAvailable(t *testing.T) {
 	}
 	if err := b.SetEnabled(ctx, "yok", true); !errors.Is(err, ErrUnknown) {
 		t.Fatal(err)
+	}
+}
+
+func TestGroupedToolsStayOffUntilTurnedOnTogether(t *testing.T) {
+	s, err := store.Open(filepath.Join(t.TempDir(), "hub.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	ctx := t.Context()
+	b := NewBox(s, Tool{Name: "a"}, Tool{Name: "x", Group: "g", OptIn: true}, Tool{Name: "y", Group: "g", OptIn: true})
+	open := func() (names []string) {
+		list, err := b.Available(ctx, Call{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, x := range list {
+			names = append(names, x.Name)
+		}
+		return names
+	}
+	if got := open(); !slices.Equal(got, []string{"a"}) {
+		t.Fatal(got)
+	}
+	if list, _ := b.List(ctx); len(list) != 2 || list[1].Name != "g" || list[1].Enabled {
+		t.Fatal(list)
+	}
+	if err := b.SetEnabled(ctx, "g", true); err != nil {
+		t.Fatal(err)
+	}
+	if got := open(); !slices.Equal(got, []string{"a", "x", "y"}) {
+		t.Fatal(got)
+	}
+	if err := errors.Join(b.SetEnabled(ctx, "g", false), b.SetEnabled(ctx, "a", false)); err != nil {
+		t.Fatal(err)
+	}
+	if got := open(); got != nil {
+		t.Fatal(got)
+	}
+	if b.SetEnabled(ctx, "x", true) == nil {
+		t.Fatal("gruptaki araç tek başına açıldı")
 	}
 }

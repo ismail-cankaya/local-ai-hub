@@ -40,18 +40,20 @@ func public(addr netip.Addr) bool {
 	return addr.IsGlobalUnicast() && !addr.IsPrivate() && !slices.ContainsFunc(special, func(p netip.Prefix) bool { return p.Contains(addr) })
 }
 
-// reader yalnızca herkese açık adreslere bağlanır. Denetim, ad çözüldükten sonra bağlanılacak adrese yapılır.
+// DialPublic yalnızca herkese açık adreslere bağlanır. Denetim, ad çözüldükten sonra bağlanılacak adrese yapılır.
+var DialPublic = (&net.Dialer{Timeout: 5 * time.Second, Control: func(_, address string, _ syscall.RawConn) error {
+	ap, err := netip.ParseAddrPort(address)
+	if err != nil || !public(ap.Addr()) {
+		return errPrivate
+	}
+	return nil
+}}).DialContext
+
 var reader = &http.Client{
 	Timeout: 10 * time.Second,
 	Transport: &http.Transport{
-		Proxy: nil,
-		DialContext: (&net.Dialer{Timeout: 5 * time.Second, Control: func(_, address string, _ syscall.RawConn) error {
-			ap, err := netip.ParseAddrPort(address)
-			if err != nil || !public(ap.Addr()) {
-				return errPrivate
-			}
-			return nil
-		}}).DialContext,
+		Proxy:             nil,
+		DialContext:       DialPublic,
 		DisableKeepAlives: true,
 	},
 	CheckRedirect: func(r *http.Request, via []*http.Request) error {

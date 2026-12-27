@@ -17,6 +17,7 @@ type Config struct {
 	OwnData   bool // varsayılan veri klasörü
 	OllamaURL string
 	Updates   string // yeni sürümlerin yayımlandığı sayfa
+	Headless  bool   // tarayıcı penceresiz açılır; yalnızca deneme için
 	Worker    bool   // başlatıcının açtığı alt süreç
 	UndoSince int64  // geri alınan denemenin başladığı an, ms
 }
@@ -28,6 +29,7 @@ func Parse(args []string) (Config, error) {
 	fs.StringVar(&c.DataDir, "data", "", "veri klasörü (varsayılan: %LOCALAPPDATA%\\local-ai-hub)")
 	fs.StringVar(&c.OllamaURL, "ollama", "http://127.0.0.1:11434", "Ollama adresi")
 	fs.StringVar(&c.Updates, "updates", "https://github.com/ismail-cankaya/local-ai-hub/releases", "yeni sürümlerin sayfası")
+	fs.BoolVar(&c.Headless, "headless-browser", false, "modelin tarayıcısı penceresiz açılır (deneme)")
 	fs.BoolVar(&c.Worker, "worker", false, "başlatıcı kullanır")
 	fs.Int64Var(&c.UndoSince, "undo-since", 0, "başlatıcı kullanır")
 	if err := fs.Parse(args); err != nil {
