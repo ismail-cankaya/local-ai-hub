@@ -290,7 +290,7 @@ func (m *Manager) generate(ctx context.Context, userID, chatID string, turn stor
 		instructions = strings.TrimSpace(instructions + "\n" + spokenStyle)
 	}
 	limit := m.opts.ContextTokens
-	loop := toolLoop{Manager: m, userID: userID, chatID: chatID, turn: turn, slot: gpu, private: privateOrigins(path)}
+	loop := toolLoop{Manager: m, userID: userID, chatID: chatID, turn: turn, slot: gpu, private: privateOrigins(path), question: path[len(path)-1].Content}
 	var specs []engine.ToolSpec
 	var cost int
 	useTools := path[len(path)-1].Tools

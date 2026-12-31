@@ -21,3 +21,5 @@
 - Bir cevapta en çok 8 adım vardır. Aynı çağrı aynı girdiyle ikinci kez çalıştırılmaz.
 **Elenen:** Modelden "tehlikeli mi" diye sormak; bütün araçlara toptan izin; onay için süre sınırı (servis beklemekten zarar görmez, kullanıcı telefondan dönebilir).
 **Sonuç:** Araç çıktıları sonraki sorularda bağlama girmez; model yalnızca kendi yazdığı cevabı görür. Uzun işler 5.3'teki görevlerle yapılır.
+
+**Güncelleme (2027-01-01):** Araçtan gelen belge metni `| ` ile işaretlenir ve ardından kullanıcının isteği yinelenir. Bu yalnızca zorlaştırır; asıl koruma izin kuralıdır. Araçsız yolda işaretleme gerçek modelle daha kötü sonuç verdiği için uygulanmadı.

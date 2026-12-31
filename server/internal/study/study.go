@@ -52,11 +52,18 @@ func schema(fields string, required string) json.RawMessage {
 var kinds = map[string]kind{
 	"cards": {"bilgi kartı", "Her kartta tek bilgi sor. Cevap en çok iki cümle olsun.",
 		schema(`"question":{"type":"string"},"answer":{"type":"string"},"quote":{"type":"string"}`, `"question","answer","quote"`)},
-	"questions": {"çoktan seçmeli soru", "answer doğru şıktır, wrong üç yanlış ama inandırıcı şıktır. Şıklar kısa olsun. Doğru-yanlış sorusu yazma.",
-		schema(`"question":{"type":"string"},"answer":{"type":"string"},"wrong":{"type":"array","items":{"type":"string"},"minItems":3,"maxItems":3},"quote":{"type":"string"}`, `"question","answer","wrong","quote"`)},
+	// Alıntı önce yazılır ve soru, soru işaretiyle bitmek zorundadır; yoksa küçük modeller "Doğru" cevaplı cümleler yazıyor.
+	"questions": {"çoktan seçmeli soru", "answer sorunun kısa cevabıdır, wrong aynı türden üç yanlış ama inandırıcı cevaptır. Şıklar kısa olsun.",
+		schema(`"quote":{"type":"string"},"question":{"type":"string","pattern":"^[^.?\"\\\\]{8,200}\\?$"},"answer":{"type":"string"},"wrong":{"type":"array","items":{"type":"string"},"minItems":3,"maxItems":3}`, `"quote","question","answer","wrong"`)},
 	"summary": {"sesli okunacak özet", "Her maddenin answer alanı özetin bir cümlesidir. Cümleler sırayla okununca akıcı olsun; kısaltma, liste ve simge kullanma.",
 		schema(`"answer":{"type":"string"},"quote":{"type":"string"}`, `"answer","quote"`)},
 }
+
+const (
+	exampleNote  = "Ankara, 13 Ekim 1923'te başkent oldu. Van Gölü Türkiye'nin en büyük gölüdür."
+	exampleItems = `{"items":[{"quote":"Ankara, 13 Ekim 1923'te başkent oldu.","question":"Ankara hangi yılda başkent oldu?","answer":"1923","wrong":["1920","1919","1938"]},` +
+		`{"quote":"Van Gölü Türkiye'nin en büyük gölüdür.","question":"Türkiye'nin en büyük gölü hangisidir?","answer":"Van Gölü","wrong":["Tuz Gölü","Beyşehir Gölü","İznik Gölü"]}]}`
+)
 
 // raw modelin yazdığı, henüz denetlenmemiş maddedir.
 type raw struct {
@@ -273,12 +280,21 @@ func (m *Maker) ask(ctx context.Context, x store.Study, g []piece, count int, ha
 	}
 	fmt.Fprintf(&b, "\nBu nottan %d madde yaz. %s", count, k.rule)
 	head := fmt.Sprintf(system, k.name)
-	room := m.context - runs.EstimateTokens(head) - runs.EstimateTokens(b.String()) - 32
+	messages := []engine.Message{{Role: "system", Content: head}}
+	if x.Kind == "questions" {
+		messages = append(messages, engine.Message{Role: "user", Content: fmt.Sprintf("Not:\n\n[satır 1]\n%s\n\nBu nottan 2 madde yaz. %s", exampleNote, k.rule)},
+			engine.Message{Role: "assistant", Content: exampleItems})
+	}
+	messages = append(messages, engine.Message{Role: "user", Content: b.String()})
+	room := m.context - 32
+	for _, x := range messages {
+		room -= runs.EstimateTokens(x.Content)
+	}
 	var text strings.Builder
 	some := 0.4
 	err := m.exclusive(ctx, func() error {
 		_, err := m.engine.Chat(ctx, engine.ChatRequest{Model: x.Model, ContextTokens: m.context, MaxTokens: max(min(room, 300*count+200), 256), Temperature: &some, Format: k.schema,
-			Messages: []engine.Message{{Role: "system", Content: head}, {Role: "user", Content: b.String()}}}, func(s string) { text.WriteString(s) })
+			Messages: messages}, func(s string) { text.WriteString(s) })
 		return err
 	})
 	if err != nil {
