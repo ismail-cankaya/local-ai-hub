@@ -14,4 +14,6 @@ Gerekenler: Go 1.27+, Node 24+, çalışan Ollama 0.35.0+.
 ./scripts/start.ps1            # başlatır ve http://127.0.0.1:7410 adresini açar
 ```
 
+Kurulum dosyası: `./scripts/installer.ps1 -Version <sürüm>` → `dist/<sürüm>/local-ai-hub-setup.exe`. Kurulunca Windows açılışında kendiliğinden başlar ve tepside durur.
+
 Bütün testler: `./scripts/test.ps1`

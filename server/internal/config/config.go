@@ -19,6 +19,7 @@ type Config struct {
 	Updates   string // yeni sürümlerin yayımlandığı sayfa
 	Headless  bool   // tarayıcı penceresiz açılır; yalnızca deneme için
 	Worker    bool   // başlatıcının açtığı alt süreç
+	Yield     bool   // istenince yerini kullanıcının oturumundaki servise bırakır
 	UndoSince int64  // geri alınan denemenin başladığı an, ms
 }
 
@@ -31,6 +32,7 @@ func Parse(args []string) (Config, error) {
 	fs.StringVar(&c.Updates, "updates", "https://github.com/ismail-cankaya/local-ai-hub/releases", "yeni sürümlerin sayfası")
 	fs.BoolVar(&c.Headless, "headless-browser", false, "modelin tarayıcısı penceresiz açılır (deneme)")
 	fs.BoolVar(&c.Worker, "worker", false, "başlatıcı kullanır")
+	fs.BoolVar(&c.Yield, "yield", false, "tepsi programı kullanır")
 	fs.Int64Var(&c.UndoSince, "undo-since", 0, "başlatıcı kullanır")
 	if err := fs.Parse(args); err != nil {
 		return c, err
