@@ -48,6 +48,7 @@ Tek Go programı. API'yi ve web arayüzünü sunar, veriyi SQLite'ta tutar.
 - **Beceriler (`store/skills.go`, `runs/skills.go`):** adımlar mesajla birlikte kopyalanır; `use_skill` yalnızca izin verilenleri gösterir (ADR-0037).
 - **remote-control köprüsü (`bridge/`):** `client.go` protokolü, `bridge.go` eşleşmeyi, `tools.go` beş aracı tutar (ADR-0038).
 - **update, cmd/release:** İmzalı sürüm bildirimi, indirme, başlatıcı ve geri dönme (ADR-0039). `main` önce başlatıcıdır; kurulu daha yeni sürümü `-worker` ile alt süreçte açar, yoksa servisi kendisi çalıştırır.
+- **desktop, cmd/tray, cmd/setup:** Tepsi programı, açılışta başlama, kurulum ve kaldırma (ADR-0044). `signal.go` süreçler arası istekleri, `supervisor.go` servisi ayakta tutmayı, `tray.go` simgeyi, `install.go` dosya ve kayıtları tutar. Kısayolun adı eski "Yerel asistan" kısayolundan bilerek farklıdır.
 - **browser:** Modelin gezdiği Chrome ya da Edge penceresi (ADR-0041): `cdp.go` tarayıcıyla konuşur, `proxy.go` tek ağ çıkışıdır, `page.js` sayfayı okur ve durulacak öğeleri tanır, `judge` veri gönderen istekleri durdurur.
 - **export:** Markdown metnini Word (`word.go`), sunum (`slides.go`) ve yazdırılacak sayfa (`page.go`) yapar; ortak ara yapı `blocks.go` (ADR-0042). PDF'yi `browser/print.go` yazdırır.
 - **study:** Ders notundan kart, soru ve özet çıkarır (ADR-0043). `locate.go` alıntıyı notta arar; bulunamayan madde atılır.

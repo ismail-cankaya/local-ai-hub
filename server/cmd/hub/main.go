@@ -24,6 +24,7 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/browser"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/config"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/connections"
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/desktop"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/engine/ollama"
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/evals"
@@ -66,6 +67,17 @@ func start() error {
 	defer stop()
 	dir := update.NewDir(cfg.DataDir)
 	if !cfg.Worker {
+		asked, _, err := desktop.Listen(ctx, cfg.Addr, desktop.StopService)
+		if err != nil {
+			slog.Warn("kapatma isteği dinlenemiyor", "hata", err)
+		}
+		go func() {
+			select {
+			case <-asked:
+				stop()
+			case <-ctx.Done():
+			}
+		}()
 		l := &update.Launcher{Dir: dir, Version: version, Addr: cfg.Addr, Args: os.Args[1:], Self: func(ctx context.Context, undoSince int64) (bool, error) {
 			return serve(ctx, cfg, dir, undoSince)
 		}}
@@ -152,7 +164,7 @@ func run(parent context.Context, cfg config.Config, dir *update.Dir) (end ending
 	ctx, stop := context.WithCancel(parent)
 	defer stop()
 
-	var switching atomic.Bool
+	var switching, yielded atomic.Bool
 	updater := update.NewUpdater(dir, version, cfg.Updates, updateKey, func() bool { return manager.Active() || background.Active() }, func() { switching.Store(true); stop() })
 	defer updater.Shutdown()
 	srv := &http.Server{
@@ -179,6 +191,28 @@ func run(parent context.Context, cfg config.Config, dir *update.Dir) (end ending
 	}
 	if err := background.Resume(ctx); err != nil {
 		return endStop, err
+	}
+	if cfg.Yield {
+		asked, _, err := desktop.Listen(ctx, cfg.Addr, desktop.YieldPort)
+		if err != nil {
+			slog.Warn("yer bırakma isteği dinlenemiyor", "hata", err)
+		}
+		go func() {
+			select {
+			case <-asked:
+			case <-ctx.Done():
+				return
+			}
+			for manager.Active() || background.Active() { // süren cevap yarım kalmasın
+				select {
+				case <-time.After(time.Second):
+				case <-ctx.Done():
+					return
+				}
+			}
+			yielded.Store(true)
+			stop()
+		}()
 	}
 	go dailyBackups(ctx, st)
 	indexing := make(chan struct{})
@@ -215,7 +249,7 @@ func run(parent context.Context, cfg config.Config, dir *update.Dir) (end ending
 		srv.Close()
 	}
 	switch {
-	case parent.Err() != nil:
+	case parent.Err() != nil || yielded.Load():
 		return endStop, nil
 	case switching.Load():
 		return endSwitch, nil

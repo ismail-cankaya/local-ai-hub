@@ -21,6 +21,7 @@ try {
 } finally { Pop-Location }
 & "$PSScriptRoot/build.ps1" -Version $Version
 Copy-Item "$root/server/bin/local-ai-hub.exe" $out -Force
+& "$PSScriptRoot/installer.ps1" -Version $Version -SkipBuild
 if (-not $SkipApp) {
     Push-Location "$root/mobile"
     try {

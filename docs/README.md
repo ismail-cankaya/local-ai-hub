@@ -32,12 +32,12 @@
 | 2.0 | [Dosyayla sohbet](releases/2.0-file-chat.md): 👀 gerçek modelle deneme bekliyor |
 | 1.5 | [Görsel anlama](releases/1.5-image-understanding.md): 👀 gerçek modelle deneme bekliyor |
 | 1.4 | [Sohbet düzeni ve özel asistanlar](releases/1.4-chat-organization.md): 👀 denemeye hazır |
-| 1.3 | [Kurulum ve arka plan servisi](releases/1.3-background-service.md): 🚧 yedekleme bitti; hizmet, tepsi ve kurulum yönetici izni bekliyor |
+| 1.3 | [Kurulum ve arka plan servisi](releases/1.3-background-service.md): 👀 yeniden başlatma ve yönetici izniyle deneme bekliyor |
 | 1.2 | [Telefondan güvenli erişim](releases/1.2-secure-remote-access.md): 👀 denemeye hazır |
 | 1.1 | [Model yönetimi](releases/1.1-model-management.md): 👀 denemeye hazır |
 | 1.0 | [İlk sohbet](releases/1.0-first-chat.md): 👀 denemeye hazır |
 | Aktif dal | `release/6` (`test` ve `main`'e henüz alınmadı) |
-| Son güncelleme | 2026-12-25 |
+| Son güncelleme | 2027-01-01 |
 
 - [Karar kayıtları](adr/README.md)
 - [Geliştirme kuralları](development-guidelines.md)
