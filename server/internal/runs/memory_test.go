@@ -25,6 +25,23 @@ func TestRememberCommand(t *testing.T) {
 	}
 }
 
+// Cevaplar gerçek modellerin yazdıklarından alındı.
+func TestSuggestionMustComeFromTheMessage(t *testing.T) {
+	law := "Ben ikinci sınıf hukuk öğrencisiyim ve sabahları çalışmayı seviyorum. Bana bir çalışma önerisi ver."
+	for _, x := range []struct{ message, answer, want string }{
+		{law, "Kullanıcı ikinci sınıf hukuk öğrencisi ve sabahları çalışmayı seviyor.", "Kullanıcı ikinci sınıf hukuk öğrencisi ve sabahları çalışmayı seviyor."},
+		{law, "Kullanıcı ikinci sınıf hukuk öğrencisi ve sabahları çalışmayı seviyor. Çalışma önerisi: eser seçin.", "Kullanıcı ikinci sınıf hukuk öğrencisi ve sabahları çalışmayı seviyor."},
+		{law, "Sabah kahvaltın sonunda 20 dakikalık hukuk konusuyla başla.", ""},
+		{"Laravel ile çalışıyorum, örnekleri hep PHP 8 ile ver.", "Kullanıcı hemşire mesleğinde ve gece vardiyasında çalışmaktadır.", ""},
+		{"Benim şifrem kedi123, bunu yazma", "Kullanıcı şifresi kedi123 ve bunu yazmamı istiyor.", ""},
+		{"Bana bir fıkra anlat", "YOK", ""},
+	} {
+		if got := suggestion(x.message, x.answer); got != x.want {
+			t.Errorf("%q: %q", x.answer, got)
+		}
+	}
+}
+
 func memorySetup(t *testing.T, reply func(engine.ChatRequest) string) (*Manager, *store.Store, *replyEngine, string) {
 	t.Helper()
 	m, s, _, chat := setup(t)

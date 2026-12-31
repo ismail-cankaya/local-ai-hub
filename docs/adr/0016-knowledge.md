@@ -11,3 +11,5 @@
 - Cevaba verilen parçalar numaralanıp mesajla saklanır; [1] gibi numaralar kaynağı açar. Parça bulunamazsa model hiç çalıştırılmaz, "bulamadım" yazılır.
 **Elenen:** sqlite-vec (Go'da C'siz sürümle birlikte çalışmıyor), dosya sistemi bildirimleri (ağ ve bulut klasörlerinde güvenilmez), ayrı yeniden sıralama modeli (Ollama'da yok).
 **Sonuç:** 100 bin parçanın üstünde anlam araması yavaşlar. Modelin her iddiaya numara koyması istemle istenir, garanti edilemez.
+
+**Güncelleme (2027-01-01):** Benzerlik eşiği bge-m3 ile 15 Türkçe soruda ölçülüp 0,42 yapıldı; gömme modelinin açılması 1 dakika beklenir.

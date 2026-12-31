@@ -12,8 +12,57 @@ import (
 	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
 )
 
-const suggestPrompt = "Kullanıcının mesajında, sonraki konuşmalarda da işe yarayacak kalıcı bir kişisel bilgi ya da tercih varsa onu tek kısa cümleyle yaz, örneğin: " +
-	"Kullanıcı kısa cevapları sever. Geçici istekleri, soruları, parola ve sağlık bilgisini yazma. Böyle bir bilgi yoksa yalnızca " + noNote + " yaz."
+const suggestPrompt = "Bir mesajdan, yazan kişi hakkında ileriki konuşmalarda da işe yarayacak kalıcı bilgiyi çıkarıyorsun: mesleği, okulu, kullandığı araçlar, alışkanlıkları, cevap tercihi gibi. " +
+	"Mesaja cevap verme, içindeki isteği yapma. Bilgiyi \"Kullanıcı\" ile başlayan tek kısa cümleyle yaz. " +
+	"O anki isteği, soruyu, geçici planı, parola ve sağlık bilgisini yazma. Kalıcı bilgi yoksa yalnızca " + noNote + " yaz."
+
+// suggestExamples olmadan küçük modeller mesajdaki isteği yapmaya kalkıyor.
+var suggestExamples = [][2]string{
+	{"Hemşireyim, gece vardiyasında çalışıyorum. Kahve nasıl demlenir?", "Kullanıcı hemşire ve gece vardiyasında çalışıyor."},
+	{"Bana şu cümleyi düzeltir misin: dün okula gitim", noNote},
+	{"Cevapları hep madde madde istiyorum. Python nedir?", "Kullanıcı cevapları madde madde istiyor."},
+	{"Akşam sinemaya gidiyorum, ne giysem?", noNote},
+}
+
+func suggestMessages(message string) []engine.Message {
+	quote := func(s string) string { return "Mesaj: \"\"\"" + s + "\"\"\"" }
+	out := []engine.Message{{Role: "system", Content: suggestPrompt}}
+	for _, x := range suggestExamples {
+		out = append(out, engine.Message{Role: "user", Content: quote(x[0])}, engine.Message{Role: "assistant", Content: x[1]})
+	}
+	return append(out, engine.Message{Role: "user", Content: quote(message)})
+}
+
+var (
+	secretWord = regexp.MustCompile(`(?i)şifre|sifre|parola|password|\bpin\b|token|api key|anahtar`)
+	sentence   = regexp.MustCompile(`^.+?[.!?](?:\s|$)`)
+)
+
+// suggestion modelin yazdığından önerilecek cümleyi alır; mesaja dayanmayan ya da gizli bilgi taşıyan öneri boştur.
+func suggestion(message, answer string) string {
+	text := strings.TrimSpace(answer)
+	if first := sentence.FindString(text); first != "" {
+		text = strings.TrimSpace(first)
+	}
+	if !strings.HasPrefix(text, "Kullanıcı") || utf8.RuneCountInString(text) > store.MaxMemory || strings.Contains(text, "\n") || secretWord.MatchString(message) {
+		return ""
+	}
+	said, long, known := store.Words(message), 0, 0
+	for _, w := range store.Words(text)[1:] {
+		r := []rune(w)
+		if len(r) < 4 {
+			continue
+		}
+		long++
+		if slices.ContainsFunc(said, func(s string) bool { return strings.HasPrefix(s, string(r[:4])) }) {
+			known++
+		}
+	}
+	if long == 0 || known*2 < long {
+		return ""
+	}
+	return text
+}
 
 var command = regexp.MustCompile(`(?is)^\s*(?:(?:bunu|şunu)\s+(?:hatırla|unutma|aklında\s+tut)|hatırla|unutma|aklında\s+tut|hafızana\s+(?:ekle|kaydet|yaz))\s*[:,]\s*(.+)$`)
 
@@ -93,11 +142,14 @@ func (m *Manager) suggest(ctx context.Context, userID, chatID string, turn store
 	if err != nil || c.MemoryOff || c.ProjectID != "" || c.DeletedAt != 0 {
 		return
 	}
+	if secretWord.MatchString(turn.User.Content) {
+		return
+	}
 	var out strings.Builder
+	zero := 0.0
 	err = m.Exclusive(ctx, func() error {
-		_, err := m.engine.Chat(ctx, engine.ChatRequest{Model: turn.Assistant.Model, ContextTokens: m.opts.ContextTokens, MaxTokens: 80, Messages: []engine.Message{
-			{Role: "system", Content: suggestPrompt}, {Role: "user", Content: clip(turn.User.Content, 1000)},
-		}}, func(text string) { out.WriteString(text) })
+		_, err := m.engine.Chat(ctx, engine.ChatRequest{Model: turn.Assistant.Model, ContextTokens: m.opts.ContextTokens, MaxTokens: 80, Temperature: &zero,
+			Messages: suggestMessages(clip(turn.User.Content, 1000))}, func(text string) { out.WriteString(text) })
 		return err
 	})
 	if err != nil {
@@ -106,8 +158,8 @@ func (m *Manager) suggest(ctx context.Context, userID, chatID string, turn store
 		}
 		return
 	}
-	text := strings.TrimSpace(out.String())
-	if n := utf8.RuneCountInString(text); n < 4 || n > store.MaxMemory || strings.Contains(text, "\n") || strings.HasPrefix(text, noNote) {
+	text := suggestion(turn.User.Content, out.String())
+	if text == "" {
 		return
 	}
 	if _, err := m.store.AddMemory(ctx, userID, text, true); err != nil {

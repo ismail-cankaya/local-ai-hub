@@ -31,9 +31,9 @@ const (
 	maxItems  = 5000
 	batch     = 16
 	interval  = time.Minute
-	candidate = 40   // her aramadan alınan aday
-	minCosine = 0.45 // altındaki anlam benzerliği ilgisiz sayılır; gerçek modelle ayarlanacak
-	embedWait = 20 * time.Second
+	candidate = 40          // her aramadan alınan aday
+	minCosine = 0.42        // altındaki anlam benzerliği ilgisiz sayılır; bge-m3 ile Türkçe sorularda ölçüldü (ADR-0016)
+	embedWait = time.Minute // sohbet modeli yüklüyken gömme modelinin açılması 20 saniyeyi buluyor
 )
 
 var known = map[string]bool{}

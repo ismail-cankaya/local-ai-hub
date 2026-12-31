@@ -20,3 +20,5 @@ Kullanıcı ders notundan bilgi kartı, soru ve dinlenebilir özet ister. Küç�
 - Denetim alıntının varlığını kanıtlar, cevabın alıntıdan doğru çıkarıldığını kanıtlamaz. Bu yüzden alıntı her cevabın yanında görünür.
 - Yalnızca "Doğru" ya da "Evet" gibi cevabı olan sorular atılır.
 - Taranmış, yazısı olmayan nottan set çıkmaz.
+
+**Güncelleme (2027-01-01):** Soru setinde model önce alıntıyı yazar, soru şemayla soru işaretine zorlanır ve isteme bir örnek eklenir. Küçük model bunlar olmadan "Doğru" cevaplı cümleler yazıyordu.

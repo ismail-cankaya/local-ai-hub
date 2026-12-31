@@ -324,7 +324,8 @@ func (m *Manager) notify(ctx context.Context, j store.Job, body, status string) 
 }
 
 const planPrompt = "Kullanıcının görevini, sırayla yapılacak en az 2, en çok 6 küçük adıma böl. Her adım tek cümle olsun, kendi başına yapılabilsin ve sonucu görülebilsin. " +
-	"Son cevabı yazmak ayrıca yapılacak; onu adım olarak ekleme. Yalnızca elindeki araçlarla yapılabilecek adımlar yaz."
+	"Son cevabı yazmak ayrıca yapılacak; onu adım olarak ekleme. Yalnızca elindeki araçlarla yapılabilecek adımlar yaz. " +
+	"Adımlar Türkçe birer cümledir; araç adı, işlev çağrısı ya da kod yazma. Kullanıcı kendi notlarından ya da dosyalarından söz ediyorsa internete değil onlara bak."
 
 var planFormat = json.RawMessage(`{"type":"object","properties":{"steps":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":8}},"required":["steps"]}`)
 
@@ -337,10 +338,10 @@ func (m *Manager) plan(ctx context.Context, j store.Job) error {
 		if err != nil {
 			return err
 		}
-		system += "\nAraçlar:"
+		system += "\nAraçların yapabildikleri:" // adları verilmez; yoksa adım yerine çağrı yazan model oluyor
 		for _, t := range list {
 			line, _, _ := strings.Cut(t.Description, "\n")
-			system += "\n- " + t.Name + ": " + clip(line, 200)
+			system += "\n- " + clip(line, 200)
 		}
 	} else {
 		system += " Hiç araç yok; adımlar yalnızca düşünerek ve yazarak yapılacak."
