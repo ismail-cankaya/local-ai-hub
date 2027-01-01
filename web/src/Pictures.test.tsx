@@ -28,7 +28,7 @@ test('görsel istenir, sıra ve adım görünür, durdurulur', async () => {
   expect(await screen.findByText('Ekran kartının boşalmasını bekliyor')).toBeTruthy()
   expect(server.bodies).toContainEqual({ prompt: 'bir kedi', model: '', width: 832, height: 1216, seed: 0 })
   server.pictures[0] = { ...server.pictures[0]!, status: 'running', step: 3, steps: 4 }
-  expect(await screen.findByText('4 adımdan 3. adım', undefined, { timeout: 3000 })).toBeTruthy()
+  expect(await screen.findByText('4 adımdan 3. adım')).toBeTruthy()
   await userEvent.click(screen.getByRole('button', { name: 'Durdur' }))
   expect(await screen.findByText('Durduruldu')).toBeTruthy()
 })

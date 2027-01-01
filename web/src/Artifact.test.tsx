@@ -30,7 +30,7 @@ test('seçili bölüm karakter sırasıyla gönderilir, gelen sürüm gösterili
   await waitFor(() => expect(server.bodies).toContainEqual({ base: 1, from: from - 1, to: from + 7, request: 'kısalt', model: 'qwen3-vl:8b-instruct' }))
   expect(await within(panel).findByText('Model bölümü yazıyor.')).toBeTruthy()
   act(() => server.finishEdit('# Rapor 😀\n\nBir.\n\nİkinci.', 'kısalt'))
-  await waitFor(() => expect(box.value).toContain('Bir.'), { timeout: 3000 })
+  await waitFor(() => expect(box.value).toContain('Bir.'))
 })
 
 test('elle düzenleme sürüm açar, eski sürüme dönülür', async () => {
