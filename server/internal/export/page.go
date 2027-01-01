@@ -2,6 +2,7 @@ package export
 
 import (
 	"bytes"
+	"encoding/base64"
 	"html"
 	"strconv"
 
@@ -28,13 +29,14 @@ p,ul,ol,blockquote,pre,table{margin:0 0 .8em}li>p{margin:0 0 .3em}
 blockquote{border-left:3px solid #9fb3d9;margin-left:0;padding-left:12px;color:#454b66}
 code,pre{font-family:Consolas,monospace;font-size:9.5pt}pre{background:#eef3fa;padding:9px 11px;white-space:pre-wrap;break-inside:avoid-page}
 table{border-collapse:collapse;width:100%}th,td{border:1px solid #b9c5dd;padding:5px 8px;text-align:left;vertical-align:top}th{background:#e6edf8}tr{break-inside:avoid}
-a{color:#0f6f66}hr{border:0;border-top:1px solid #b9c5dd;margin:1.4em 0}img{max-width:100%}`
+a{color:#0f6f66}hr{border:0;border-top:1px solid #b9c5dd;margin:1.4em 0}img{max-width:100%;max-height:230mm}`
 
 // Page yazdırılacak sayfadır; betik çalıştırmaz, dışarıdan hiçbir şey yüklemez, ham HTML içermez.
-func Page(title, source string) []byte {
+func Page(title, source string, find Pictures) []byte {
+	find = limited(find)
 	src := []byte(source)
 	doc := markdown.Parser().Parse(gmtext.NewReader(src))
-	// Resim yerine açıklaması kalır; dışarıdan resim yüklenmez.
+	// Kullanıcının kendi görseli gömülür; ötekinin yerine açıklaması kalır, dışarıdan resim yüklenmez.
 	var pictures []*ast.Image
 	var tags []ast.Node // ham HTML yazı olarak görünür
 	_ = ast.Walk(doc, func(n ast.Node, enter bool) (ast.WalkStatus, error) {
@@ -43,7 +45,11 @@ func Page(title, source string) []byte {
 		}
 		switch n := n.(type) {
 		case *ast.Image:
-			pictures = append(pictures, n)
+			if pic := find(string(n.Destination)); pic != nil {
+				n.Destination = []byte("data:image/" + pic.Kind + ";base64," + base64.StdEncoding.EncodeToString(pic.Data))
+			} else {
+				pictures = append(pictures, n)
+			}
 		case *ast.RawHTML, *ast.HTMLBlock:
 			tags = append(tags, n)
 		}
@@ -76,7 +82,7 @@ func Page(title, source string) []byte {
 		n.Parent().ReplaceChild(n.Parent(), n, shown)
 	}
 	var b bytes.Buffer
-	b.WriteString(`<!doctype html><html lang="tr"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>` + html.EscapeString(title) + `</title><style>` + css + `</style><body>`)
+	b.WriteString(`<!doctype html><html lang="tr"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><title>` + html.EscapeString(title) + `</title><style>` + css + `</style><body>`)
 	_ = markdown.Renderer().Render(&b, src, doc)
 	return b.Bytes()
 }

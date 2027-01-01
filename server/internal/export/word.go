@@ -15,16 +15,18 @@ type word struct {
 	links [][2]string // ilk dördü stil, numara, alt bilgi ve ayar
 	nums  strings.Builder
 	seen  map[int]bool
+	media media
+	drawn int
 }
 
 // Word metni .docx yapar.
-func Word(title, source string) ([]byte, error) {
-	w := &word{seen: map[int]bool{}, links: [][2]string{{"styles", "styles.xml"}, {"numbering", "numbering.xml"}, {"footer", "footer1.xml"}, {"settings", "settings.xml"}}}
-	for _, b := range parse(source) {
+func Word(title, source string, find Pictures) ([]byte, error) {
+	w := &word{media: media{dir: "word/"}, seen: map[int]bool{}, links: [][2]string{{"styles", "styles.xml"}, {"numbering", "numbering.xml"}, {"footer", "footer1.xml"}, {"settings", "settings.xml"}}}
+	for _, b := range parse(source, find) {
 		w.block(b)
 	}
 	const word = "officedocument.wordprocessingml."
-	return pack([]part{
+	return pack(append([]part{
 		{"_rels/.rels", "", rels([2]string{"officeDocument", "word/document.xml"}, [2]string{"core", "docProps/core.xml"})},
 		core(title),
 		{"word/document.xml", word + "document.main", `<w:document ` + wordNS + `><w:body>` + w.b.String() +
@@ -34,7 +36,7 @@ func Word(title, source string) ([]byte, error) {
 		{"word/numbering.xml", word + "numbering", numbering(w.nums.String())},
 		{"word/settings.xml", word + "settings", `<w:settings ` + wordNS + `><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`},
 		{"word/footer1.xml", word + "footer", `<w:ftr ` + wordNS + `><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>`},
-	})
+	}, w.media.parts...))
 }
 
 func (w *word) block(b block) {
@@ -77,7 +79,21 @@ func (w *word) block(b block) {
 			runs = append(runs, run{text: line})
 		}
 	}
-	w.b.WriteString("<w:p><w:pPr>" + props + "</w:pPr>" + w.runs(runs) + "</w:p>")
+	text := ""
+	if b.kind == picture {
+		text = w.picture(b.runs[0])
+	} else {
+		text = w.runs(runs)
+	}
+	w.b.WriteString("<w:p><w:pPr>" + props + "</w:pPr>" + text + "</w:p>")
+}
+
+func (w *word) picture(r run) string {
+	w.links = append(w.links, [2]string{"image", "media/" + w.media.name(r.pic)})
+	w.drawn++
+	wide, high := r.pic.fit(pageWide*635, 7600000)
+	return fmt.Sprintf(`<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="%[1]d" cy="%[2]d"/><wp:docPr id="%[3]d" name="Görsel %[3]d" descr="%[4]s"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="%[3]d" name="Görsel %[3]d"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId%[5]d"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="%[1]d" cy="%[2]d"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`,
+		wide, high, w.drawn, esc(r.text), len(w.links))
 }
 
 func indent(level int) string { return fmt.Sprintf(`<w:ind w:left="%d"/>`, 720+level*360) }

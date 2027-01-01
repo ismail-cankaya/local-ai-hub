@@ -51,5 +51,6 @@
 | [0047](0047-people-from-phone.md) | Kişileri sahibin telefonundan yönetme |
 | [0048](0048-refresh-copy.md) | Kod çalışmasında kopyayı yenileme |
 | [0049](0049-context-length.md) | Bağlam uzunluğu modele göre |
+| [0050](0050-pictures-and-notes.md) | Belgede görsel ve konuşmacı notu |
 
 Kullanıcı 2026-12-25'te teknik seçimlerin sorulmadan yapılmasını istedi. 

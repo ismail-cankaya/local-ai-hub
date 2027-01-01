@@ -18,32 +18,54 @@ const (
 	codeRoom  = 100
 	codeLines = 15
 	rowRoom   = 11 // başlık dahil tablo satırı
+
+	halfWide = 5100000 // görselin yanında kalan yazı alanı
+	halfRoom = 36
 )
 
 type slide struct {
 	title  []run
 	first  bool // başlık slaydı
 	blocks []block
+	pic    *run
+	half   int // görselin yanında dar alanda kaplanan satır
+	notes  []string
 }
 
 // Slides metni .pptx yapar: ilk başlık açılış slaydıdır, sonraki her büyük başlık yeni slayt açar, sığmayan bölünür.
-func Slides(title, source string) ([]byte, error) {
-	list := layout(title, parse(source))
+func Slides(title, source string, find Pictures) ([]byte, error) {
+	list := layout(title, parse(source, find))
 	const deck = "officedocument.presentationml."
 	refs := [][2]string{{"slideMaster", "slideMasters/slideMaster1.xml"}, {"theme", "theme/theme1.xml"}}
 	ids := ""
 	var parts []part
+	pictures := media{dir: "ppt/"}
+	spoken := slices.ContainsFunc(list, func(s slide) bool { return len(s.notes) > 0 })
 	for i, s := range list {
 		name := "slide" + itoa(i+1) + ".xml"
 		refs = append(refs, [2]string{"slide", "slides/" + name})
 		ids += fmt.Sprintf(`<p:sldId id="%d" r:id="rId%d"/>`, 256+i, len(refs))
-		body, links := s.xml()
+		body, links := s.xml(&pictures)
+		if len(s.notes) > 0 {
+			links = append(links, [2]string{"notesSlide", "../notesSlides/notesS" + name[1:]})
+			parts = append(parts, part{"ppt/notesSlides/notesS" + name[1:], deck + "notesSlide", s.notesXML()},
+				part{"ppt/notesSlides/_rels/notesS" + name[1:] + ".rels", "", rels([2]string{"notesMaster", "../notesMasters/notesMaster1.xml"}, [2]string{"slide", "../slides/" + name})})
+		}
 		parts = append(parts, part{"ppt/slides/" + name, deck + "slide", body}, part{"ppt/slides/_rels/" + name + ".rels", "", rels(links...)})
 	}
+	notes := ""
+	if spoken {
+		refs = append(refs, [2]string{"notesMaster", "notesMasters/notesMaster1.xml"})
+		notes = `<p:notesMasterIdLst><p:notesMasterId r:id="rId` + itoa(len(refs)) + `"/></p:notesMasterIdLst>`
+		parts = append(parts, part{"ppt/notesMasters/notesMaster1.xml", deck + "notesMaster", notesMaster()},
+			part{"ppt/notesMasters/_rels/notesMaster1.xml.rels", "", rels([2]string{"theme", "../theme/theme2.xml"})},
+			part{"ppt/theme/theme2.xml", "officedocument.theme", theme})
+	}
+	parts = append(parts, pictures.parts...)
 	return pack(append([]part{
 		{"_rels/.rels", "", rels([2]string{"officeDocument", "ppt/presentation.xml"}, [2]string{"core", "docProps/core.xml"})},
 		core(title),
-		{"ppt/presentation.xml", deck + "presentation.main", `<p:presentation ` + slideNS + `><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>` + ids + `</p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>`},
+		{"ppt/presentation.xml", deck + "presentation.main", `<p:presentation ` + slideNS + `><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>` + notes + `<p:sldIdLst>` + ids + `</p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>`},
 		{"ppt/_rels/presentation.xml.rels", "", rels(refs...)},
 		{"ppt/theme/theme1.xml", "officedocument.theme", theme},
 		{"ppt/slideMasters/slideMaster1.xml", deck + "slideMaster", master()},
@@ -65,13 +87,13 @@ func layout(title string, blocks []block) (out []slide) {
 		top = 3
 	}
 	opens := func(b block) bool { return b.kind == heading && b.level <= top }
-	if len(blocks) > 0 && blocks[0].kind == paragraph && length(blocks[0].runs) <= 200 && (len(blocks) == 1 || opens(blocks[1])) {
+	if len(blocks) > 0 && blocks[0].kind == paragraph && !blocks[0].note && length(blocks[0].runs) <= 200 && (len(blocks) == 1 || opens(blocks[1]) || blocks[1].note) {
 		first.blocks, blocks = blocks[:1], blocks[1:]
 	}
 	out = append(out, first)
 	title2, room := first.title, 0
 	add := func(b block, lines int, alone bool) {
-		if last := &out[len(out)-1]; last.first || lines > room || alone && len(last.blocks) > 0 {
+		if last := &out[len(out)-1]; last.first || lines > room || alone && (len(last.blocks) > 0 || last.pic != nil) {
 			out = append(out, slide{title: title2})
 			room = slideRoom
 		}
@@ -84,6 +106,15 @@ func layout(title string, blocks []block) (out []slide) {
 	}
 	for _, b := range blocks {
 		switch {
+		case b.note:
+			last := &out[len(out)-1]
+			last.notes = append(last.notes, noteText(b)...)
+		case b.kind == picture:
+			if last := &out[len(out)-1]; last.first || last.pic != nil || last.half > slideRoom || slices.ContainsFunc(last.blocks, func(b block) bool { return b.kind == table || b.kind == code }) {
+				out = append(out, slide{title: title2})
+				room = slideRoom
+			}
+			out[len(out)-1].pic = &b.runs[0]
 		case opens(b):
 			title2, room = b.runs, slideRoom
 			out = append(out, slide{title: title2})
@@ -105,7 +136,12 @@ func layout(title string, blocks []block) (out []slide) {
 				if i > 0 && part.kind == item {
 					part.kind, part.inList = paragraph, true
 				}
+				narrow := lines(piece, halfRoom-3*min(b.level, 4))
+				if last := &out[len(out)-1]; last.pic != nil && last.half+narrow > slideRoom {
+					room = 0 // görselin yanına sığmaz
+				}
 				add(part, lines(piece, width), false)
+				out[len(out)-1].half += narrow
 			}
 		}
 	}
@@ -187,7 +223,67 @@ func splitTable(b block) (out []block) {
 	return append(out, piece)
 }
 
-func (s slide) xml() (string, [][2]string) {
+// noteText bloğu notlara düz yazı olarak geçirir.
+func noteText(b block) []string {
+	switch b.kind {
+	case code:
+		return strings.Split(b.text, "\n")
+	case table:
+		var out []string
+		for _, row := range b.rows {
+			cells := make([]string, len(row))
+			for i, c := range row {
+				cells[i] = flat(c.runs)
+			}
+			out = append(out, strings.Join(cells, " | "))
+		}
+		return out
+	}
+	text := noteStart.ReplaceAllString(flat(b.runs), "")
+	if b.kind == item {
+		mark := "• "
+		if b.list > 0 {
+			mark = itoa(b.number) + ". "
+		}
+		text = mark + text
+	}
+	if strings.TrimSpace(text) == "" {
+		return nil
+	}
+	return []string{text}
+}
+
+func (s slide) notesXML() string {
+	body := ""
+	for _, line := range s.notes {
+		body += `<a:p><a:r><a:rPr lang="tr-TR"/><a:t>` + esc(line) + `</a:t></a:r></a:p>`
+	}
+	return `<p:notes ` + slideNS + `><p:cSld><p:spTree>` + group + slideImage("") + shape(3, "body", "1", "", "<a:bodyPr/>", body) + `</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>`
+}
+
+// slideImage not sayfasındaki küçük slayttır.
+func slideImage(place string) string {
+	return `<p:sp><p:nvSpPr><p:cNvPr id="2" name="Slayt"/><p:cNvSpPr><a:spLocks noGrp="1" noRot="1" noChangeAspect="1"/></p:cNvSpPr><p:nvPr><p:ph type="sldImg"/></p:nvPr></p:nvSpPr><p:spPr>` + place + `</p:spPr></p:sp>`
+}
+
+func notesMaster() string {
+	rect := `<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>`
+	return `<p:notesMaster ` + slideNS + `><p:cSld><p:bg><p:bgPr><a:solidFill><a:schemeClr val="bg1"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>` + group +
+		slideImage(box(685800, 1143000, 5486400, 3086100)+rect) + shape(3, "body", "1", box(685800, 4400550, 5486400, 3600450)+rect, "<a:bodyPr/>", "") +
+		`</p:spTree></p:cSld>` + colorMap + `<p:notesStyle><a:lvl1pPr marL="0" algn="l"><a:defRPr sz="1200"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/></a:defRPr></a:lvl1pPr></p:notesStyle></p:notesMaster>`
+}
+
+func (s slide) pictureXML(id int, beside bool) string {
+	left, wide := 838200, slideWide
+	if beside {
+		left, wide = 838200+halfWide+200000, slideWide-halfWide-200000
+	}
+	w, h := s.pic.pic.fit(wide, bodyHigh)
+	return fmt.Sprintf(`<p:pic><p:nvPicPr><p:cNvPr id="5" name="Görsel" descr="%s"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId%d"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>%s<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`,
+		esc(s.pic.text), id, box(left+(wide-w)/2, bodyTop+(bodyHigh-h)/2, w, h))
+}
+
+func (s slide) xml(pictures *media) (string, [][2]string) {
 	links := [][2]string{{"slideLayout", "../slideLayouts/slideLayout2.xml"}}
 	kind, sub := "title", "body"
 	if s.first {
@@ -225,7 +321,15 @@ func (s slide) xml() (string, [][2]string) {
 		}
 	}
 	if body != "" {
-		shapes += shape(3, sub, "1", "", "<a:bodyPr><a:normAutofit/></a:bodyPr>", body)
+		place := ""
+		if s.pic != nil {
+			place = box(838200, bodyTop, halfWide, bodyHigh)
+		}
+		shapes += shape(3, sub, "1", place, "<a:bodyPr><a:normAutofit/></a:bodyPr>", body)
+	}
+	if s.pic != nil {
+		links = append(links, [2]string{"image", "../media/" + pictures.name(s.pic.pic)})
+		shapes += s.pictureXML(len(links), body != "")
 	}
 	return `<p:sld ` + slideNS + `><p:cSld><p:spTree>` + group + shapes + `</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`, links
 }
@@ -317,6 +421,8 @@ func layoutXML(kind, name, shapes string) string {
 	return `<p:sldLayout ` + slideNS + ` type="` + kind + `"><p:cSld name="` + name + `"><p:spTree>` + group + shapes + `</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`
 }
 
+const colorMap = `<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>`
+
 func master() string {
 	body := ""
 	for i := range 9 {
@@ -325,7 +431,7 @@ func master() string {
 	return `<p:sldMaster ` + slideNS + `><p:cSld><p:bg><p:bgPr><a:solidFill><a:schemeClr val="bg1"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>` + group +
 		shape(2, "title", "", box(838200, 420000, slideWide, 1000000)+`<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>`, `<a:bodyPr anchor="ctr"><a:normAutofit/></a:bodyPr>`, "") +
 		shape(3, "body", "1", box(838200, bodyTop, slideWide, bodyHigh)+`<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>`, `<a:bodyPr><a:normAutofit/></a:bodyPr>`, "") +
-		`</p:spTree></p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>` +
+		`</p:spTree></p:cSld>` + colorMap +
 		`<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/><p:sldLayoutId id="2147483650" r:id="rId2"/></p:sldLayoutIdLst>` +
 		`<p:txStyles><p:titleStyle><a:lvl1pPr algn="l"><a:defRPr sz="3200" b="1"><a:solidFill><a:schemeClr val="tx2"/></a:solidFill><a:latin typeface="+mj-lt"/></a:defRPr></a:lvl1pPr></p:titleStyle><p:bodyStyle>` + body + `</p:bodyStyle><p:otherStyle/></p:txStyles></p:sldMaster>`
 }

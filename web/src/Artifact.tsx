@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { api, codeOf, documentFormats, downloadFile, saveBlob, type ArtifactState } from './api'
+import { api, ApiError, codeOf, documentFormats, downloadFile, saveBlob, type ArtifactState, type Picture } from './api'
 import { errorText, t } from './i18n'
+import { shrink } from './image'
 import { CopyButton, Markdown } from './Markdown'
 
 const framed = new Set(['html', 'svg', 'mermaid'])
@@ -51,6 +52,28 @@ function Preview({ id, version, language, content }: { id: string; version: numb
   )
 }
 
+/** Belgeye galeriden ya da bilgisayardan görsel seçtirir. */
+function PicturePicker({ onPick, attempt }: { onPick: (id: string, label: string) => void; attempt: (action: () => Promise<void>) => Promise<boolean> }) {
+  const [pictures, setPictures] = useState<Picture[]>([])
+  // Misafirin galerisi yoktur; dosya yine eklenir.
+  useEffect(() => void api.pictures().then((page) => setPictures(page.pictures.filter((p) => p.imageId)), () => undefined), [])
+  return (
+    <div className="picker">
+      <label>{t('artifact.pictureFile')}
+        <input type="file" accept="image/*" onChange={(e) => {
+          const file = e.target.files?.[0]
+          if (!file) return
+          void attempt(async () => {
+            const data = await shrink(file).catch(() => { throw new ApiError('bad_image') })
+            onPick((await api.addImage(data)).id, file.name.replace(/\.\w+$/, ''))
+          })
+        }} />
+      </label>
+      {pictures.length > 0 && <ul aria-label={t('artifact.gallery')}>{pictures.map((p) => <li key={p.id}><button type="button" aria-label={p.prompt || t('edit.upscaled')} onClick={() => onPick(p.imageId!, p.prompt)}><img src={`/api/v1/images/${p.imageId}/thumbnail`} alt="" loading="lazy" /></button></li>)}</ul>}
+    </div>
+  )
+}
+
 /** Sohbetin yanındaki çalışma. Model yalnızca seçili bölümü değiştirir (ADR-0020). */
 export function ArtifactPanel({ id, model, onClose, onDeleted, reading = false }: { reading?: boolean; id: string; model: string; onClose: () => void; onDeleted: () => void }) {
   const [state, setState] = useState<ArtifactState | null>(null)
@@ -60,6 +83,7 @@ export function ArtifactPanel({ id, model, onClose, onDeleted, reading = false }
   const [request, setRequest] = useState('')
   const [preview, setPreview] = useState(reading)
   const [asking, setAsking] = useState(false)
+  const [picking, setPicking] = useState(false)
   const [converting, setConverting] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const shown = useRef(0) // taslağın dayandığı sürüm
@@ -129,6 +153,15 @@ export function ArtifactPanel({ id, model, onClose, onDeleted, reading = false }
       setPreview(false)
     })
   }
+  /** Metni imlecin olduğu yere ayrı paragraf olarak koyar. */
+  const insert = (text: string) => {
+    const at = area.current?.selectionEnd ?? draft.length
+    const before = draft.slice(0, at).trimEnd()
+    const after = draft.slice(at).trimStart()
+    setDraft(`${before}${before && '\n\n'}${text}${after && '\n\n'}${after}`)
+    setSpan([0, 0])
+    setPicking(false)
+  }
   const pick = (n: number) => void attempt(async () => setOld(n === a.version ? null : { n, content: (await api.version(id, n)).content }))
   const download = () => saveBlob(new Blob([content], { type: 'text/plain' }), `${a.title.replace(/[\\/:*?"<>|]/g, ' ').trim() || 'metin'}.${extensions[a.language] ?? a.language}`)
   const convert = (format: string) => void attempt(async () => {
@@ -168,6 +201,13 @@ export function ArtifactPanel({ id, model, onClose, onDeleted, reading = false }
           <button type="button" className="quiet" onClick={() => setAsking(false)}>{t('models.keep')}</button>
         </div>
       )}
+      {a.language === 'markdown' && !preview && !old && !running && (
+        <div className="actions">
+          <button type="button" className="quiet" aria-expanded={picking} onClick={() => setPicking(!picking)}>{t('artifact.addPicture')}</button>
+          <button type="button" className="quiet" title={t('artifact.noteHelp')} onClick={() => insert(`> ${t('artifact.note')} `)}>{t('artifact.addNote')}</button>
+        </div>
+      )}
+      {picking && !preview && !old && !running && <PicturePicker attempt={attempt} onPick={(picture, label) => insert(`![${label.replace(/[\[\]\\\s]+/g, ' ').trim().slice(0, 100)}](/api/v1/images/${picture})`)} />}
       {(failure ?? edit.errorCode) && <p className="warning" role="alert">{errorText((failure ?? edit.errorCode)!)}</p>}
       {preview ? (
         <Preview id={id} version={old?.n ?? a.version} language={a.language} content={content} />
