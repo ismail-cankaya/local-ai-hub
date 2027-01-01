@@ -76,7 +76,7 @@ func oneLine(text string) string {
 }
 
 // withWeb arar, sayfaları okur ve sorguyla ilgili yerlerini first'ten başlayan numaralarla verir.
-func (m *Manager) withWeb(ctx context.Context, turn store.Turn, path []store.Message, first, budget int) (block string, sources []store.Source, err error) {
+func (m *Manager) withWeb(ctx context.Context, turn store.Turn, path []store.Message, first, budget int, guard *screen) (block string, sources []store.Source, err error) {
 	question := path[len(path)-1].Content
 	open := links(question) // bağlantı verilmişse arama yapılmaz, o sayfalar açılır
 	query := strings.Join(open, " ")
@@ -106,7 +106,7 @@ func (m *Manager) withWeb(ctx context.Context, turn store.Turn, path []store.Mes
 	var b strings.Builder
 	for _, s := range pageSources(pages, wanted, (budget-EstimateTokens(webRules))/len(pages)) {
 		s.N = first + len(sources)
-		fmt.Fprintf(&b, "[%d] %s, %s\n%s\n\n", s.N, s.Name, s.Label, s.Text)
+		fmt.Fprintf(&b, "[%d] %s, %s\n%s\n\n", s.N, s.Name, s.Label, guard.clean(s.Name, s.Label, s.Text))
 		sources = append(sources, s)
 	}
 	if len(sources) == 0 {

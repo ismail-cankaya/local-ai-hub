@@ -24,7 +24,7 @@ func figureSource(ctx context.Context, s *store.Store, fileID, name, question st
 }
 
 // withFigures sohbetteki ve bulunan bölümlerdeki tablo dosyalarının hesabını first'ten başlayan numaralarla verir.
-func (m *Manager) withFigures(ctx context.Context, files []store.Source, question string, first, budget int) (block string, sources []store.Source, err error) {
+func (m *Manager) withFigures(ctx context.Context, files []store.Source, question string, first, budget int, guard *screen) (block string, sources []store.Source, err error) {
 	var b strings.Builder
 	seen := map[string]bool{}
 	budget -= EstimateTokens(documents.FigureRules)
@@ -45,7 +45,7 @@ func (m *Manager) withFigures(ctx context.Context, files []store.Source, questio
 		if src.Text = wholeLines(src.Text, budget-EstimateTokens(head)); src.Text == "" {
 			break
 		}
-		text := head + src.Text + "\n\n"
+		text := head + guard.clean(src.Name, src.Label, src.Text) + "\n\n" // hücrede de gizli istek olabilir
 		budget -= EstimateTokens(text)
 		b.WriteString(text)
 		sources = append(sources, src)

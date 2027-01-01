@@ -326,6 +326,8 @@ export interface Message {
   /** Soruyla seçilen becerinin adı. */
   skill?: string
   calls?: ToolCall[]
+  /** Belgede asistana yazıldığı için modele verilmeyen cümleler. */
+  flagged?: { name: string; label: string; text: string }[]
   /** Cevap için internete giden metin. */
   searchQuery?: string
   /** Uzun belgenin okunan parçaları; total sıfırsa okuma yok. */

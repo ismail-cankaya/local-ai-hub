@@ -343,6 +343,8 @@
   "artifact.requestHint": "Örneğin: daha kısa yaz",
   "artifact.change": "Değiştir",
   "artifact.running": "Model bölümü yazıyor.",
+  "flagged.title": "Belgelerde asistana yazılmış {count} cümle bulundu, modele verilmedi",
+  "flagged.help": "Bir belge ya da sayfa sana değil asistana seslenmiş. Böyle cümleler cevabı değiştirmek için gizlenmiş olabilir. Gerçekten gerekliyse metni soruna kendin yaz.",
   "source.title": "Kaynaklar",
   "source.open": "Kaynak {n}",
   "nav.study": "Ders çalış",

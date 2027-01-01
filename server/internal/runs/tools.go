@@ -245,6 +245,7 @@ func (l *toolLoop) execute(ctx context.Context, rec *store.ToolCall, t tools.Too
 	}
 	foreign := t.Private && !t.Alone && res.Text != "" // kod araçlarının metni aynen gerekir
 	var plain, marked strings.Builder
+	var guard screen
 	for i := range res.Sources {
 		s := &res.Sources[i]
 		cut := clip
@@ -255,7 +256,7 @@ func (l *toolLoop) execute(ctx context.Context, rec *store.ToolCall, t tools.Too
 		s.N = l.sources + i + 1
 		head := fmt.Sprintf("[%d] %s, %s\n", s.N, s.Name, s.Label)
 		plain.WriteString(head + s.Text + "\n\n")
-		marked.WriteString(head + quoted(s.Text) + "\n\n")
+		marked.WriteString(head + quoted(guard.clean(s.Name, s.Label, s.Text)) + "\n\n")
 	}
 	if len(res.Sources) > 0 {
 		if err := l.store.SaveSources(ctx, l.turn.Assistant.ID, res.Sources); err != nil {
@@ -270,9 +271,14 @@ func (l *toolLoop) execute(ctx context.Context, rec *store.ToolCall, t tools.Too
 		return shown, shown, nil
 	}
 	if foreign {
-		marked.WriteString(quoted(res.Text))
+		marked.WriteString(quoted(guard.clean(t.Name, "", res.Text)))
 	} else {
 		marked.WriteString(res.Text)
+	}
+	if len(guard.found) > 0 {
+		if err := l.store.SaveFlagged(ctx, l.turn.Assistant.ID, guard.found); err != nil {
+			return "", "", err
+		}
 	}
 	return clip(marked.String(), room) + fmt.Sprintf(quoteEnd, clip(l.question, 200)), shown, nil
 }

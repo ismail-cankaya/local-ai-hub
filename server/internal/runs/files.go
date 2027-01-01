@@ -55,7 +55,7 @@ func total(pieces []piece) (n int) {
 
 // withFiles son soruyu, sohbetteki dosyalardan gerekenlerle birlikte döner; en çok budget parça yer kaplar.
 // note cevabın başına yazılır.
-func (m *Manager) withFiles(ctx context.Context, userID, runID, model string, path []store.Message, budget int) (block, note string, err error) {
+func (m *Manager) withFiles(ctx context.Context, userID, runID, model string, path []store.Message, budget int, guard *screen) (block, note string, err error) {
 	question := path[len(path)-1].Content
 	var pieces []piece
 	seen := map[string]bool{}
@@ -70,7 +70,7 @@ func (m *Manager) withFiles(ctx context.Context, userID, runID, model string, pa
 				return "", "", err
 			}
 			for _, p := range parts {
-				pieces = append(pieces, piece{f.Name, p.Label, p.Text})
+				pieces = append(pieces, piece{f.Name, p.Label, guard.clean(f.Name, p.Label, p.Text)})
 			}
 		}
 	}
