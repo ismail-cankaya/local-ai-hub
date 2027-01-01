@@ -8,8 +8,12 @@ import '../models.dart';
 import '../outbox.dart';
 import '../state.dart';
 import '../strings.dart';
+import 'forms.dart';
 import 'home.dart';
+import 'jobs.dart';
+import 'study.dart';
 import 'updates.dart';
+import 'users.dart';
 
 /// Sabitlenenler, klasörler ve ötekiler. Arama yazılınca yerini sonuçlar alır.
 class ChatList extends ConsumerStatefulWidget {
@@ -44,6 +48,11 @@ class _ChatListState extends ConsumerState<ChatList> {
   void _open(String? id) {
     ref.read(openChatProvider.notifier).open(id);
     Navigator.of(context).pop();
+  }
+
+  void _page(Widget page) {
+    final navigator = Navigator.of(context)..pop();
+    unawaited(navigator.push(MaterialPageRoute<void>(builder: (_) => page)));
   }
 
   @override
@@ -102,7 +111,12 @@ class _ChatListState extends ConsumerState<ChatList> {
           ),
         ),
         const Divider(height: 1),
-        ListTile(leading: const Icon(Icons.settings_outlined), title: Text(t('settings.title')), onTap: () => unawaited(_settings())),
+        if (!library.limited) ...[
+          ListTile(dense: true, leading: const Icon(Icons.checklist), title: Text(t('nav.jobs')), onTap: () => _page(const JobsScreen())),
+          ListTile(dense: true, leading: const Icon(Icons.school_outlined), title: Text(t('nav.study')), onTap: () => _page(const StudyScreen())),
+        ],
+        if (library.owner) ListTile(dense: true, leading: const Icon(Icons.group_outlined), title: Text(t('nav.users')), onTap: () => _page(const UsersScreen())),
+        ListTile(dense: true, leading: const Icon(Icons.settings_outlined), title: Text(t('settings.title')), onTap: () => unawaited(_settings())),
       ],
     );
   }
@@ -202,8 +216,16 @@ Future<void> showChatOptions(BuildContext context, WidgetRef ref, Chat chat) {
                 title: Text(t(chat.pinned ? 'chat.unpin' : 'chat.pin')),
                 onTap: () => unawaited(patch({'pinned': !chat.pinned})),
               ),
-              if (library.folders.isNotEmpty) pick(t('form.folder'), 'folderId', library.folders, chat.folderId, t('form.noFolder')),
+              if (library.folders.isNotEmpty) pick(t('form.folder'), 'folderId', library.folders, chat.folderId, t('chat.noFolder')),
               if (library.projects.isNotEmpty) pick(t('composer.project'), 'projectId', library.projects, chat.projectId, t('composer.noProject')),
+              ListTile(
+                leading: const Icon(Icons.download_outlined),
+                title: Text(t('export.as')),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  unawaited(saveDocument(context, ref, '/chats/${chat.id}/export'));
+                },
+              ),
               ListTile(
                 leading: const Icon(Icons.delete_outline),
                 title: Text(t('chat.trash')),
@@ -227,7 +249,7 @@ Future<void> showChatOptions(BuildContext context, WidgetRef ref, Chat chat) {
 }
 
 /// Tek satırlık ya da uzun metin sorar; vazgeçilirse null döner.
-Future<String?> askText(BuildContext context, String title, String initial, {int lines = 1}) async {
+Future<String?> askText(BuildContext context, String title, String initial, {int lines = 1, String? ok}) async {
   final controller = TextEditingController(text: initial);
   final result = await showDialog<String>(
     context: context,
@@ -236,7 +258,7 @@ Future<String?> askText(BuildContext context, String title, String initial, {int
       content: TextField(controller: controller, autofocus: true, minLines: lines, maxLines: max(lines, 1) * 2),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: Text(t('common.cancel'))),
-        FilledButton(onPressed: () => Navigator.pop(context, controller.text.trim()), child: Text(t('common.ok'))),
+        FilledButton(onPressed: () => Navigator.pop(context, controller.text.trim()), child: Text(ok ?? t('common.ok'))),
       ],
     ),
   );

@@ -34,7 +34,7 @@ React 19 arayüzü. Derlemesi servisin içine gömülür (`server/internal/webui
 - **Python:** `python.ts` duyurulan işi alır, Pyodide'ı kapalı çerçeveye bellekten verir, süre dolunca çerçeveyi kaldırır.
 - **Jobs.tsx:** Görevler sayfası ve sohbetin sonundaki görev kartı.
 - **Kod (`Code.tsx`):** çalışma açma formu, kapalı ortamın kurulumu ve sohbetteki değişiklik kartı. Onay, görülen farkın özetiyle gider.
-- **Kişiler ve paylaşım (`Users.tsx`, `Share.tsx`):** kişi yönetimi yalnızca bilgisayarda; `/shared/…` sayfası oturum açmadan önce çizilir. Yetkisiz alanlar `allowed()` ile boş görünür.
+- **Kişiler ve paylaşım (`Users.tsx`, `Share.tsx`):** kişi yönetimi web'de yalnızca bilgisayarda görünür (telefonda uygulamadan, ADR-0047); `/shared/…` sayfası oturum açmadan önce çizilir. Yetkisiz alanlar `allowed()` ile boş görünür.
 - **Uygulamalar (`Apps.tsx`):** anahtar, sınır, kullanım kaydı ve bağlantı tarifi; yalnızca bilgisayarda.
 - **Beceriler (`Skills.tsx`)** Asistanlar sayfasında, **köprü (`Bridge.tsx`)** Bağlantılar sayfasındadır.
 - **Dil:** `i18n.ts` seçilen dili tarayıcıda saklar; `locales/tr.json` ve `en.json` anahtarları aynı olmalıdır. Telefon bu iki dosyanın kopyasını `mobile/assets/` içinde kullanır.

@@ -87,6 +87,9 @@ class Device {
   /// Bilgisayardaki uygulamayı indirir ve Android'in kurma ekranını açar; olmazsa PlatformException.
   Future<void> installApp() => _channel.invokeMethod('install');
 
+  /// Kaydedilecek yeri sorar ve dosyayı oraya yazar; vazgeçildiyse false.
+  Future<bool> save(String name, String type, Uint8List bytes) async => await _channel.invokeMethod<bool>('save', {'name': name, 'type': type, 'bytes': bytes}) ?? false;
+
   Future<void> openUrl(String url) => _channel.invokeMethod('open', {'url': url});
 
   static List<PickedFile> filesOf(Object? raw) => _files((raw as List?)?.cast<Map<Object?, Object?>>());

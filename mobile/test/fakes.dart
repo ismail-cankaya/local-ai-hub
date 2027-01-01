@@ -22,6 +22,15 @@ class FakeDevice extends Device {
   @override
   Future<void> installApp() async => canInstall ? installs++ : throw PlatformException(code: 'device');
 
+  final saves = <String>[];
+  bool canSave = true;
+  @override
+  Future<bool> save(String name, String type, Uint8List bytes) async {
+    if (!canSave) throw PlatformException(code: 'device');
+    saves.add('$name $type ${utf8.decode(bytes)}');
+    return true;
+  }
+
   final vault = <String, String>{};
   List<PickedFile> files = [];
   final opened = <String>[];
@@ -123,7 +132,13 @@ class _Bundle extends CachingAssetBundle {
 
 /// Servisin sözleşmesini bellekte uygular.
 class FakeServer extends http.BaseClient {
-  bool guest = false;
+  bool guest = false, owner = false;
+  final skills = <Map<String, dynamic>>[],
+      schedules = <Map<String, dynamic>>[],
+      jobs = <Map<String, dynamic>>[],
+      users = <Map<String, dynamic>>[],
+      studies = <Map<String, dynamic>>[],
+      items = <Map<String, dynamic>>[];
   Map<String, dynamic> update = {'version': '6.3.0', 'enabled': true, 'checked': false, 'phase': '', 'done': 0, 'total': 0};
   String app = '';
   bool canDictate = false;
@@ -179,6 +194,14 @@ class FakeServer extends http.BaseClient {
       final n = int.parse(request.url.queryParameters['n']!);
       return http.StreamedResponse(Stream.value(utf8.encode(n < sentences.length ? sentences[n] : '')), n < sentences.length ? 200 : 204);
     }
+    if (path.endsWith('/export')) {
+      final format = request.url.queryParameters['format'];
+      return http.StreamedResponse(
+        Stream.value(utf8.encode('belge')),
+        200,
+        headers: {'content-disposition': "attachment; filename*=utf-8''%C4%B1%C5%9F%20plan%C4%B1.$format", 'content-type': 'application/$format'},
+      );
+    }
     final (status, reply) = handle(request.method, path, body);
     if (loseReplies && path.endsWith('/messages')) throw const SocketException('cevap yolda kayboldu');
     return http.StreamedResponse(Stream.value(utf8.encode(jsonEncode(reply))), status, headers: {if (path == '/pairing/claim') 'set-cookie': 'hub_device=anahtar; Path=/'});
@@ -186,7 +209,7 @@ class FakeServer extends http.BaseClient {
 
   (int, Object) handle(String method, String path, Map<String, dynamic> body) {
     final part = path.split('/');
-    if (guest && const ['/projects', '/assistants', '/collections', '/memories', '/web-search', '/tools'].contains(path)) {
+    if (guest && const ['/projects', '/assistants', '/collections', '/memories', '/web-search', '/tools', '/skills'].contains(path)) {
       return (
         403,
         {
@@ -195,6 +218,51 @@ class FakeServer extends http.BaseClient {
       );
     }
     switch (path) {
+      case '/skills':
+        return (200, {'skills': skills});
+      case '/session':
+        return (
+          200,
+          {
+            'user': {'role': owner ? 'owner' : 'member'},
+          },
+        );
+      case '/jobs' when method == 'POST':
+        addChat('g', [message('u', 'user', body['goal'] as String), message('a', 'assistant', '')]);
+        return (
+          200,
+          {
+            'job': {'id': 'j1', 'chatId': 'g', 'status': 'planning'},
+          },
+        );
+      case '/jobs':
+        return (200, {'jobs': jobs});
+      case '/schedules' when method == 'POST':
+        schedules.add({...body, 'id': 's1', 'enabled': true});
+        return (200, {'schedule': schedules.last});
+      case '/schedules':
+        return (200, {'schedules': schedules});
+      case '/users' when method == 'POST':
+        users.add({...body, 'id': 'k1', 'usedToday': 0});
+        return (200, {'users': users});
+      case '/users':
+        return (200, {'users': users});
+      case '/studies' when method == 'POST':
+        studies.add({...body, 'id': 'd1', 'fileName': 'not.txt', 'status': 'complete', 'wanted': body['count'], 'count': items.length});
+        return (200, {'study': studies.last});
+      case '/studies':
+        return (200, {'studies': studies});
+      case '/studies/d1':
+        return (200, {'study': studies.last, 'items': items});
+      case '/files/dosya1':
+        return (
+          200,
+          {
+            'parts': [
+              {'label': 'satır 1', 'text': 'Giriş. Hücre canlının en küçük birimidir. Son.'},
+            ],
+          },
+        );
       case '/pairing/claim':
         return body['code'] == '123456'
             ? (200, {'ok': true})

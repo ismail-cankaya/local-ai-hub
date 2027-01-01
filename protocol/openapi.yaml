@@ -492,20 +492,20 @@ paths:
       summary: Kişiler ve bugünkü kullanımları
       responses:
         '200': { description: Tamam }
-        '403': { description: Yalnızca bu bilgisayardan }
+        '403': { description: Yalnızca sahibin cihazından }
     post:
       summary: Kişi ekler ya da değiştirir (name, role, models, dailyLimit, days)
       responses:
         '200': { description: Tamam }
         '400': { description: Bilgi geçersiz }
-        '403': { description: Yalnızca bu bilgisayardan }
+        '403': { description: Yalnızca sahibin cihazından }
   /users/{id}/close:
     parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
     post:
       summary: Erişimi hemen kapatır; veri durur
       responses:
         '200': { description: Tamam }
-        '403': { description: Yalnızca bu bilgisayardan }
+        '403': { description: Yalnızca sahibin cihazından }
         '404': { description: Bulunamadı }
   /users/{id}:
     parameters: [{ name: id, in: path, required: true, schema: { type: string } }]

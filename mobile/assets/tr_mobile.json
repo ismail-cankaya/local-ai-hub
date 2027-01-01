@@ -52,5 +52,13 @@
   "settings.phoneSame": "Bilgisayarda bekleyen yeni sürüm yok.",
   "settings.phoneInstall": "Güncelle",
   "settings.phoneDownloading": "Bilgisayardan indiriliyor. Kurmadan önce Android sorar.",
-  "settings.phoneFailed": "Uygulama indirilemedi ya da kurulamadı. Yeniden dene."
+  "settings.phoneFailed": "Uygulama indirilemedi ya da kurulamadı. Yeniden dene.",
+  "jobs.new": "Yeni görev",
+  "form.folder": "Klasör",
+  "week.short": "Paz,Pzt,Sal,Çar,Per,Cum,Cmt",
+  "schedule.day": "Gün",
+  "schedule.badTime": "Saati 08:30 gibi yaz.",
+  "export.saved": "{name} kaydedildi.",
+  "error.save_failed": "Dosya telefona kaydedilemedi. Başka bir yer seçip yeniden dene.",
+  "users.phoneHelp": "Yeni telefon eşlemek ve birini verisiyle birlikte silmek yalnızca bilgisayardan yapılır."
 }

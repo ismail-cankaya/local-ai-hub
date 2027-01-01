@@ -74,6 +74,16 @@ void main() {
   });
 
   test('dil dosyası web ile aynıdır', () {
+    for (final name in ['tr', 'en']) {
+      final known = {
+        for (final file in ['assets/$name.json', 'assets/${name}_mobile.json']) ...(jsonDecode(File(file).readAsStringSync()) as Map).keys,
+      };
+      final used = {
+        for (final f in Directory('lib').listSync(recursive: true).whereType<File>())
+          for (final m in RegExp(r"\bt\('([^'$]+)'").allMatches(f.readAsStringSync())) m[1],
+      };
+      expect(used.difference(known), isEmpty, reason: '$name: metni olmayan anahtar');
+    }
     expect(File('assets/tr.json').readAsStringSync(), File('../web/src/locales/tr.json').readAsStringSync(), reason: 'web/src/locales/tr.json dosyasını assets/ altına kopyala');
   });
 }
