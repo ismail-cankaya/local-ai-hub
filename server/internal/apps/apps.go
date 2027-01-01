@@ -27,7 +27,7 @@ const (
 // Queue sohbetlerle ortak ekran kartı sırasıdır.
 type Queue interface {
 	Exclusive(ctx context.Context, fn func() error) error
-	ContextTokens() int
+	ContextTokens(model string) int
 }
 
 type Searcher interface {

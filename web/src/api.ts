@@ -366,6 +366,13 @@ export interface Resources {
 
 export type Fit = 'gpu' | 'shared' | 'tooBig'
 
+export interface ModelContext {
+  tokens: number
+  usual: number
+  /** extra: varsayılana göre fazladan bellek, bayt. */
+  choices: { tokens: number; extra: number }[]
+}
+
 export const fitOf = (size: number, limits: Resources['limits']): Fit =>
   size <= limits.gpu ? 'gpu' : size <= limits.any ? 'shared' : 'tooBig'
 
@@ -745,6 +752,8 @@ export const api = {
   regenerate: (id: string, messageId: string, model: string) =>
     request<{ runId: string }>(`/chats/${id}/messages/${messageId}/regenerate`, { model }),
   resources: () => request<Resources>('/system/resources'),
+  modelContext: (model: string) => request<ModelContext>(`/models/context?model=${encodeURIComponent(model)}`),
+  setModelContext: (model: string, tokens: number) => request('/models/context', { model, tokens }),
   releaseGpu: () => request('/system/release-gpu', {}),
   loadModel: (model: string) => request('/models/load', { model }),
   session: () => request<Session>('/session'),

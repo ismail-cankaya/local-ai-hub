@@ -43,7 +43,7 @@ func setup(t *testing.T, f *fake, parts ...store.FilePart) (*Maker, *store.Store
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := New(s, f, direct, 8192)
+	m := New(s, f, direct, func(string) int { return 8192 })
 	t.Cleanup(m.Shutdown)
 	return m, s, file.ID
 }

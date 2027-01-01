@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"net/url"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -38,6 +39,55 @@ func (f *fakeStore) Load(_ context.Context, name string, _ int) error {
 func (f *fakeStore) Unload(_ context.Context, name string) error {
 	f.loaded = slices.DeleteFunc(f.loaded, func(m engine.LoadedModel) bool { return m.Name == name })
 	return nil
+}
+
+func (f *fakeStore) Context(_ context.Context, name string) (engine.ContextInfo, error) {
+	switch name {
+	case "yok":
+		return engine.ContextInfo{}, engine.ErrModelNotFound
+	case "küçük":
+		return engine.ContextInfo{Max: 2048, TokenBytes: 10}, nil
+	case "bilinmiyor":
+		return engine.ContextInfo{}, nil
+	}
+	return engine.ContextInfo{Max: 40960, TokenBytes: 100}, nil
+}
+
+func TestContextLengthPerModel(t *testing.T) {
+	s, err := store.Open(filepath.Join(t.TempDir(), "hub.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := runs.New(s, echoEngine{}, runs.Options{ContextTokens: 8192, FlushEvery: time.Second})
+	t.Cleanup(func() { m.Shutdown(); s.Close() })
+	h := New(Options{Web: testWeb(), Store: s, Engine: echoEngine{}, Runs: m, ModelStore: &fakeStore{}})
+	sizes := func(model string) (tokens float64, out []float64) {
+		got := call(t, h, "GET", "/api/v1/models/context?model="+url.QueryEscape(model), "", 200)
+		for _, c := range got["choices"].([]any) {
+			out = append(out, c.(map[string]any)["tokens"].(float64))
+		}
+		return got["tokens"].(float64), out
+	}
+	if now, all := sizes("m"); now != 8192 || !slices.Equal(all, []float64{4096, 8192, 16384, 32768, 40960}) {
+		t.Fatal(now, all)
+	}
+	if _, all := sizes("küçük"); !slices.Equal(all, []float64{2048}) {
+		t.Fatal(all)
+	}
+	if _, all := sizes("bilinmiyor"); !slices.Equal(all, []float64{4096, 8192}) {
+		t.Fatal(all)
+	}
+	call(t, h, "POST", "/api/v1/models/context", `{"model":"m","tokens":32768}`, 200)
+	if now, _ := sizes("m"); now != 32768 || m.ContextTokens("m") != 32768 || m.ContextTokens("öteki") != 8192 {
+		t.Fatal(now)
+	}
+	call(t, h, "POST", "/api/v1/models/context", `{"model":"m","tokens":8192}`, 200)
+	if m.ContextTokens("m") != 8192 {
+		t.Fatal("varsayılana dönmedi")
+	}
+	call(t, h, "POST", "/api/v1/models/context", `{"model":"m","tokens":65536}`, 400)
+	call(t, h, "POST", "/api/v1/models/context", `{"model":"yok","tokens":4096}`, 502)
+	call(t, h, "GET", "/api/v1/models/context", "", 400)
 }
 
 func TestLoadAndReleaseGPU(t *testing.T) {

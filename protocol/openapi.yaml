@@ -31,6 +31,13 @@ paths:
       responses:
         '200': { description: "ok: true" }
         '404': { description: model_not_found }
+  /models/context:
+    get:
+      summary: "Modelin bağlam uzunluğu ve seçenekleri; ?model="
+      responses: { '200': { description: "tokens, usual, choices: {tokens, extra}[]" }, '502': { description: model_not_found } }
+    post:
+      summary: "Modelin bağlam uzunluğunu değiştirir; gövde {model, tokens}"
+      responses: { '200': { description: "ok: true" }, '400': { description: bad_context } }
   /models/load:
     post:
       summary: "Modeli belleğe alır; gövde {model}"

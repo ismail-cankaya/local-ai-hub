@@ -142,12 +142,11 @@ func run(parent context.Context, cfg config.Config, dir *update.Dir) (end ending
 	toolbox := tools.NewBox(st, slices.Concat(runs.Builtins(st, index, search), []tools.Tool{python.Tool()}, projects.Tools(), computer.Tools(), surfer.Tools())...)
 	connected := connections.New(st, filepath.Join(cfg.DataDir, "connections"))
 	toolbox.Extend(connected.Tools)
-	const contextTokens = 8192
-	manager = runs.New(st, eng, runs.Options{ContextTokens: contextTokens, FlushEvery: 500 * time.Millisecond, Search: index, Web: search, Tools: toolbox, NotifyAfter: 20 * time.Second, AskAfter: 15 * time.Second})
+	manager = runs.New(st, eng, runs.Options{ContextTokens: 8192, FlushEvery: 500 * time.Millisecond, Search: index, Web: search, Tools: toolbox, NotifyAfter: 20 * time.Second, AskAfter: 15 * time.Second})
 	background := jobs.NewManager(st, manager, eng, jobs.Options{Tools: toolbox, Web: search, RetryIn: 20 * time.Second})
 	timetable := schedule.New(st, background)
-	editor := artifacts.New(st, eng, manager.Exclusive, contextTokens)
-	lessons := study.New(st, eng, manager.Exclusive, contextTokens)
+	editor := artifacts.New(st, eng, manager.Exclusive, manager.ContextTokens)
+	lessons := study.New(st, eng, manager.Exclusive, manager.ContextTokens)
 	exams := evals.New(eng, manager, st)
 	downloads := library.New(eng, func() (int64, error) {
 		d, err := hardware.ReadDisk(hardware.ModelsDir())

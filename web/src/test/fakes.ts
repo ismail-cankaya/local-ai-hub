@@ -77,6 +77,7 @@ export class FakeServer {
   workspace: WorkspaceState | null = null
   env: WorkspaceEnv = { status: 'missing', languages: [] }
   moved = false
+  contextTokens = 8192
   bodies: unknown[] = []
   calls: string[] = []
   nextError: { status: number; code: string } | null = null
@@ -199,6 +200,10 @@ export class FakeServer {
     if (path === '/system/release-gpu') {
       this.resources = { ...this.resources, loaded: [] }
       return [200, { ok: true }]
+    }
+    if (path.startsWith('/models/context')) {
+      if (method === 'POST') this.contextTokens = (body as unknown as { tokens: number }).tokens
+      return [200, { tokens: this.contextTokens, usual: 8192, choices: [{ tokens: 8192, extra: 0 }, { tokens: 32768, extra: 2 * 2 ** 30 }] }]
     }
     if (path === '/models/load') {
       this.resources = { ...this.resources, loaded: [{ name: body.model ?? '', size: 4, onGpu: 3 }] }

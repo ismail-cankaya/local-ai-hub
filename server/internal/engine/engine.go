@@ -92,7 +92,14 @@ type ModelStore interface {
 	Delete(ctx context.Context, name string) error
 	Loaded(ctx context.Context) ([]LoadedModel, error)
 	Load(ctx context.Context, name string, contextTokens int) error
+	Context(ctx context.Context, name string) (ContextInfo, error)
 	Unload(ctx context.Context, name string) error
+}
+
+// ContextInfo modelin bağlam sınırıdır. TokenBytes her jetonun bellekte tuttuğu yerin tahminidir; bilinmiyorsa sıfır.
+type ContextInfo struct {
+	Max        int
+	TokenBytes int64
 }
 
 // UnloadAll bellekteki bütün modelleri boşaltır; Open WebUI'nin yüklediği de buna dahildir.

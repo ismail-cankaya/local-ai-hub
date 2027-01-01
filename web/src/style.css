@@ -354,6 +354,9 @@ progress { display: block; width: 100%; height: 0.5rem; margin-block: 0.5rem; ac
 .diff .add { background: color-mix(in srgb, var(--turquoise) 18%, transparent); }
 .diff .del { background: color-mix(in srgb, #c0392b 16%, transparent); }
 .diff .gap { color: var(--muted); }
+.models .context { margin: 0.4rem 0; }
+.models .context summary { cursor: pointer; }
+.models .context select { display: block; max-width: 100%; margin-top: 0.3rem; }
 .job .commands { margin-top: 0.8rem; }
 .job .commands summary { cursor: pointer; }
 .shared { max-width: 44rem; margin: 0 auto; padding: 3rem 1.25rem; }

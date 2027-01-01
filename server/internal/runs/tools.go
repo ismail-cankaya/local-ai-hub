@@ -63,7 +63,7 @@ func (m *Manager) toolsFor(ctx context.Context, model string, c tools.Call) (lis
 		specs = append(specs, engine.ToolSpec{Name: t.Name, Description: t.Description, Parameters: t.Parameters})
 		cost += EstimateTokens(t.Name + t.Description + string(t.Parameters))
 	}
-	if cost > m.opts.ContextTokens/3 {
+	if cost > m.ContextTokens(model)/3 {
 		return nil, nil, 0, ErrToolsTooBig
 	}
 	return list, specs, cost, nil
@@ -90,6 +90,7 @@ func (s *slot) take(ctx context.Context) (err error) {
 
 type toolLoop struct {
 	*Manager
+	size           int // bağlam uzunluğu
 	userID, chatID string
 	turn           store.Turn
 	list           []tools.Tool
@@ -109,11 +110,11 @@ func (l *toolLoop) converse(ctx context.Context, req engine.ChatRequest, used in
 	}
 	for step := 1; ; step++ {
 		if steps > maxSteps {
-			used -= forget(req.Messages, used-l.opts.ContextTokens*2/3)
+			used -= forget(req.Messages, used-l.size*2/3)
 		}
-		req.MaxTokens = max(512, l.opts.ContextTokens-used)
+		req.MaxTokens = max(512, l.size-used)
 		req.Tools = specs
-		if step > steps || l.opts.ContextTokens-used < replyReserve {
+		if step > steps || l.size-used < replyReserve {
 			req.Tools = nil // elindekiyle cevaplasın
 		}
 		var said strings.Builder
@@ -132,7 +133,7 @@ func (l *toolLoop) converse(ctx context.Context, req engine.ChatRequest, used in
 		req.Messages = append(req.Messages, engine.Message{Role: "assistant", Content: said.String(), Calls: res.Calls})
 		used += EstimateTokens(said.String())
 		for _, c := range res.Calls {
-			room := max(100, (l.opts.ContextTokens-used-replyReserve)/2)
+			room := max(100, (l.size-used-replyReserve)/2)
 			text, err := l.call(ctx, c, room)
 			if err != nil {
 				return total, err

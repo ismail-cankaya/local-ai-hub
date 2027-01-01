@@ -2,6 +2,7 @@
 package runs
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -124,11 +125,11 @@ func (m *Manager) ask(ctx context.Context, userID, chatID, content, model, steps
 	if err != nil {
 		return store.Turn{}, err
 	}
-	if !fits(content, instructions+skillText("", steps), m.opts.ContextTokens) {
-		return store.Turn{}, ErrTooLong
-	}
 	if model, err = m.route(ctx, userID, chatID, model, withImage); err != nil {
 		return store.Turn{}, err
+	}
+	if !fits(content, instructions+skillText("", steps), m.ContextTokens(model)) {
+		return store.Turn{}, ErrTooLong
 	}
 	if err := m.remember(ctx, userID, chatID, content); err != nil {
 		return store.Turn{}, err
@@ -289,8 +290,9 @@ func (m *Manager) generate(ctx context.Context, userID, chatID string, turn stor
 	if turn.Spoken {
 		instructions = strings.TrimSpace(instructions + "\n" + spokenStyle)
 	}
-	limit := m.opts.ContextTokens
-	loop := toolLoop{Manager: m, userID: userID, chatID: chatID, turn: turn, slot: gpu, private: privateOrigins(path), question: path[len(path)-1].Content}
+	size := m.ContextTokens(turn.Assistant.Model)
+	limit := size
+	loop := toolLoop{Manager: m, size: size, userID: userID, chatID: chatID, turn: turn, slot: gpu, private: privateOrigins(path), question: path[len(path)-1].Content}
 	var specs []engine.ToolSpec
 	var cost int
 	useTools := path[len(path)-1].Tools
@@ -333,7 +335,7 @@ func (m *Manager) generate(ctx context.Context, userID, chatID string, turn stor
 		return engine.Result{}, err
 	}
 
-	req := engine.ChatRequest{Model: turn.Assistant.Model, Messages: messages, ContextTokens: m.opts.ContextTokens, MaxTokens: maxTokens, Tools: specs}
+	req := engine.ChatRequest{Model: turn.Assistant.Model, Messages: messages, ContextTokens: size, MaxTokens: maxTokens, Tools: specs}
 	if useTools {
 		found := m.found(turn.RunID)
 		loop.sources = len(found)
@@ -527,7 +529,18 @@ func (m *Manager) count(n int) {
 	m.others += n
 }
 
-func (m *Manager) ContextTokens() int { return m.opts.ContextTokens }
+// ContextTokens modelin bağlam uzunluğudur: kullanıcının seçtiği ya da varsayılan (ADR-0049).
+// Aynı modele giden her istek bunu kullanır; yoksa motor modeli her değişimde yeniden yüklerdi.
+func (m *Manager) ContextTokens(model string) int {
+	n, err := m.store.ContextTokens(context.Background(), model)
+	if err != nil {
+		slog.Error("bağlam ayarı okunamadı", "model", model, "hata", err)
+	}
+	return cmp.Or(n, m.opts.ContextTokens)
+}
+
+// DefaultContext ayar yapılmamış modelin bağlam uzunluğudur.
+func (m *Manager) DefaultContext() int { return m.opts.ContextTokens }
 
 // flushLoop yarım metni aralıklarla kaydeder; dönen fonksiyon son yazmanın bitmesini bekler.
 func (m *Manager) flushLoop(runID string) (stop func()) {

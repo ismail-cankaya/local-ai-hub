@@ -100,6 +100,8 @@ func (s *server) routes() []route {
 		{"GET /api/v1/downloads", owner, s.listDownloads},
 		{"GET /api/v1/system/resources", owner, s.resources},
 		{"POST /api/v1/system/release-gpu", owner, s.releaseGPU},
+		{"GET /api/v1/models/context", owner, s.getContext},
+		{"POST /api/v1/models/context", owner, s.setContext},
 		{"POST /api/v1/models/load", owner, s.loadModel},
 		{"POST /api/v1/downloads/cancel", owner, s.cancelDownload},
 		{"GET /api/v1/chats", guest, s.listChats},
