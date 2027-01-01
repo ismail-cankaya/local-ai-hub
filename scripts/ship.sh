@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Çalışma dalını sınar; yalnızca bütün testler geçerse commit eder, sürüm dalına alır ve iter.
 # Kullanım: scripts/ship.sh "<commit iletisi>" "<birleştirme iletisi>" [sürüm dalı]
+# Bilgisayar yüklüyken: SERIAL=1 scripts/ship.sh … (testler aynı anda değil, sırayla çalışır)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 branch=$(git branch --show-current); release=${3:-release/6}
@@ -8,7 +9,9 @@ case "$branch" in feature/*|fix/*) ;; *) echo "çalışma dalında değilsin: $b
 case "$release" in release/*) ;; *) echo "yalnızca release dallarına alınır"; exit 1;; esac
 logs=$(mktemp -d)
 (cd web && npm run check >"$logs/web" 2>&1) & web=$!
+[ -z "${SERIAL:-}" ] || wait $web || true
 (cd server && { [ -z "$(gofmt -l .)" ] || { echo 'gofmt gerekli:'; gofmt -l .; false; }; } && go vet ./... && go test ./...) >"$logs/server" 2>&1 & server=$!
+[ -z "${SERIAL:-}" ] || wait $server || true
 if [ -d mobile ]; then (cd mobile && dart format -l 200 --output none --set-exit-if-changed lib test && flutter analyze --no-pub && flutter test --no-pub) >"$logs/mobile" 2>&1 & mobile=$!; fi
 ok=1
 wait $web || { ok=0; grep -E 'error|×|Error:|Tests ' "$logs/web" | head -40; }

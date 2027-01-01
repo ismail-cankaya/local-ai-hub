@@ -18,7 +18,7 @@ test('yeni sürüm yalnızca istenince sorulur ve kurulur', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'İndir ve kur' }))
   expect((await screen.findByRole('status')).textContent).toBe('İndiriliyor: 5 MB / 20 MB')
   server.update = { ...server.update, phase: '', failed: { version: '6.4.0', at: 1 } }
-  expect(await screen.findByText(/Sürüm 6.4.0 açılamadı/, undefined, { timeout: 4000 })).toBeTruthy()
+  expect(await screen.findByText(/Sürüm 6.4.0 açılamadı/)).toBeTruthy()
 })
 
 test('kendini güncelleyemeyen program bunu söyler', async () => {

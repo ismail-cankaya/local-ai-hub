@@ -62,7 +62,7 @@ test('kurulum onayla başlar, modeller kayıtla karşılaştırılır', async ()
   server.helpers = server.helpers.map((h) => ({ ...h, installed: true }))
   server.helperDownloads = []
   server.speech.ready = true
-  await screen.findByText('Sesle yazma açık.', undefined, { timeout: 3000 })
+  await screen.findByText('Sesle yazma açık.')
   await userEvent.click(screen.getByRole('button', { name: '1. cümleyi oku' }))
   await userEvent.click(await screen.findByRole('button', { name: 'Kaydet' }))
   expect(await screen.findByText('Kayıtlı')).toBeTruthy()

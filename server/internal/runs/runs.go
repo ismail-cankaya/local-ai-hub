@@ -356,6 +356,18 @@ func (m *Manager) gather(ctx context.Context, userID, chatID string, turn store.
 	}
 	budget := limit - replyReserve - EstimateTokens(systemText(instructions)) - messageTokens(path[len(path)-1]) - 16
 	tools := path[len(path)-1].Tools // araçlar açıkken bulunamayanı model kendisi arar
+	question := path[len(path)-1].Content
+	var attached []store.Source
+	for _, msg := range path {
+		for _, f := range msg.Files {
+			attached = append(attached, store.Source{FileID: f.ID, Name: f.Name})
+		}
+	}
+	figures, counted, err := m.withFigures(ctx, attached, question, 1, budget/3)
+	if err != nil {
+		return "", false, err
+	}
+	budget -= EstimateTokens(figures)
 	fromFiles, note, err := m.withFiles(ctx, userID, turn.RunID, turn.Assistant.Model, path, budget*2/3)
 	if err != nil {
 		return "", false, err
@@ -366,12 +378,20 @@ func (m *Manager) gather(ctx context.Context, userID, chatID string, turn store.
 	if web {
 		poolBudget = budget / 3 // sayfalara yer kalsın
 	}
-	fromPool, sources, strict, err := m.withSources(ctx, userID, chatID, path, poolBudget)
+	fromPool, sources, strict, err := m.withSources(ctx, userID, chatID, path, len(counted)+1, poolBudget)
 	if err != nil {
 		return "", false, err
 	}
+	poolFigures, fromTables, err := m.withFigures(ctx, sources, question, len(counted)+len(sources)+1, (budget-EstimateTokens(fromPool))/2)
+	if err != nil {
+		return "", false, err
+	}
+	if len(sources) > 0 {
+		fromPool += poolFigures
+		sources = append(sources, fromTables...)
+	}
 	if web {
-		fromWeb, pages, err := m.withWeb(ctx, turn, path, len(sources)+1, budget-EstimateTokens(fromPool))
+		fromWeb, pages, err := m.withWeb(ctx, turn, path, len(counted)+len(sources)+1, budget-EstimateTokens(fromPool))
 		if err != nil {
 			return "", false, err
 		}
@@ -386,7 +406,7 @@ func (m *Manager) gather(ctx context.Context, userID, chatID string, turn store.
 		m.write(turn.RunID, nothingFound)
 		return "", true, nil
 	}
-	if len(sources) > 0 {
+	if sources = append(counted, sources...); len(sources) > 0 {
 		if err := m.store.SaveSources(ctx, turn.Assistant.ID, sources); err != nil {
 			return "", false, err
 		}
@@ -395,7 +415,7 @@ func (m *Manager) gather(ctx context.Context, userID, chatID string, turn store.
 	if note != "" {
 		m.write(turn.RunID, note)
 	}
-	return fromFiles + fromPool, false, nil
+	return figures + fromFiles + fromPool, false, nil
 }
 
 // found cevaba şimdiye kadar bağlanan kaynaklardır.

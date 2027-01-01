@@ -24,5 +24,6 @@ export default defineConfig({
     // Servis kaynağı denetler; geliştirme sunucusu kendi adresini onunkiyle değiştirir.
     proxy: { '/api': { target: api, changeOrigin: true, headers: { origin: api } } },
   },
-  test: { environment: 'jsdom', setupFiles: './src/test/setup.ts', restoreMocks: true },
+  // Süreler bilgisayar başka işle yüklüyken de yetsin; takılan test yine kırılır.
+  test: { environment: 'jsdom', setupFiles: './src/test/setup.ts', restoreMocks: true, testTimeout: 60_000 },
 })

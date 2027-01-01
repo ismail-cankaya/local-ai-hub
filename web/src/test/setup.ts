@@ -3,7 +3,7 @@ import { afterEach, vi } from 'vitest'
 import { FakeEventSource } from './fakes'
 
 // Servis, web ve telefon sınamaları aynı anda koşarken 1 saniye yetmeyebiliyor.
-configure({ asyncUtilTimeout: 4000 })
+configure({ asyncUtilTimeout: 20_000 })
 vi.stubGlobal('EventSource', FakeEventSource)
 Element.prototype.scrollIntoView = () => {}
 

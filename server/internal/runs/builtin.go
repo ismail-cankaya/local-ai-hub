@@ -107,6 +107,13 @@ func Builtins(s *store.Store, search Searcher, web Web) []tools.Tool {
 				for _, h := range hits[:min(len(hits), 5)] {
 					out.Sources = append(out.Sources, store.Source{FileID: h.FileID, Name: h.Name, Label: h.Label, Text: h.Text})
 				}
+				if len(hits) > 0 { // en uygun dosya tabloysa hesabı da gider
+					if src, err := figureSource(ctx, s, hits[0].FileID, hits[0].Name, in.Query); err != nil {
+						return out, err
+					} else if src.Text != "" {
+						out.Sources = append(out.Sources, src)
+					}
+				}
 				if len(hits) == 0 {
 					out.Text = nothingFound
 				}
@@ -191,6 +198,15 @@ func readPart(ctx context.Context, s *store.Store, userID string, list []store.I
 		label += " ile " + last + " arası"
 	}
 	out.Sources = []store.Source{{FileID: id, Name: full, Label: label, Text: strings.TrimSpace(b.String())}}
+	if start == 1 {
+		src, err := figureSource(ctx, s, id, full, "")
+		if err != nil {
+			return out, err
+		}
+		if src.Text != "" {
+			out.Sources = append([]store.Source{src}, out.Sources...)
+		}
+	}
 	if end < len(parts) {
 		out.Text = fmt.Sprintf("Dosya %d bölüm; devamı için start=%d ver.", len(parts), end+1)
 	}
