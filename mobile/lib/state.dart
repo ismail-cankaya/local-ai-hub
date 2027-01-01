@@ -72,7 +72,7 @@ class LibraryNotifier extends Notifier<Library> {
     return Library();
   }
 
-  static const _paths = ['/chats', '/folders', '/projects', '/assistants', '/collections', '/memories', '/web-search', '/speech', '/voice', '/tools'];
+  static const _paths = ['/chats', '/folders', '/projects', '/assistants', '/collections', '/memories', '/web-search', '/speech', '/voice', '/tools', '/skills', '/session'];
   bool _fresh = false, _syncing = false;
   int _asked = 0, _shown = 0;
 
@@ -90,6 +90,8 @@ class LibraryNotifier extends Notifier<Library> {
     toolModels: r[9]['limited'] == true ? const [] : chatModelsOf(models, tools: true),
     limited: r[9]['limited'] == true,
     toolScores: toolScoresOf(r[9]),
+    skills: namedOf(r[10], 'skills'),
+    owner: (r[11]['user'] as Map?)?['role'] == 'owner',
     engineError: engineError,
   );
 
@@ -465,6 +467,7 @@ Future<String> sendQuestion(
   bool web = false,
   bool tools = false,
   bool spoken = false,
+  String skill = '',
   String? editOf,
 }) async {
   final api = read(apiProvider), library = read(libraryProvider), choices = read(choicesProvider), outbox = read(outboxProvider.notifier);
@@ -498,6 +501,7 @@ Future<String> sendQuestion(
       if (web) 'web': true,
       if (tools) 'tools': true,
       if (spoken) 'spoken': true,
+      if (skill.isNotEmpty) 'skill': skill,
       'editOf': ?editOf,
     },
   );

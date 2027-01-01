@@ -102,6 +102,14 @@ class Api {
     return response.statusCode == 204 ? null : response.bodyBytes;
   }
 
+  /// Servisin hazırladığı belgeyi adıyla birlikte indirir.
+  Future<({String name, String type, Uint8List bytes})> download(String path) async {
+    final r = await _send('GET', path, null, timeout: const Duration(minutes: 5));
+    final header = r.headers['content-disposition'] ?? '', encoded = RegExp(r"filename\*=utf-8''([^;]+)", caseSensitive: false).firstMatch(header)?[1];
+    final name = encoded != null ? Uri.decodeComponent(encoded) : RegExp('filename="?([^";]+)').firstMatch(header)?[1];
+    return (name: name ?? 'belge', type: r.headers['content-type']?.split(';').first ?? 'application/octet-stream', bytes: r.bodyBytes);
+  }
+
   Future<Json> get(String path) => call('GET', path);
   Future<Json> post(String path, [Json body = const {}]) => call('POST', path, body);
 

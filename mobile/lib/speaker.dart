@@ -25,12 +25,19 @@ class Speaker extends Notifier<String?> {
     await ref.read(deviceProvider).silence();
   }
 
-  /// Cevabı cümle cümle okur; biri okunurken sonraki hazırlanır. Kesilmeden bittiyse true döner.
-  Future<bool> read(String chatId, String messageId, {void Function()? onStart}) async {
+  /// Yalnızca bu kimlik okunuyorsa susar.
+  void leave(String id) {
+    if (ref.mounted && state == id) unawaited(stop());
+  }
+
+  Future<bool> read(String chatId, String messageId, {void Function()? onStart}) =>
+      play(messageId, (n) => ref.read(apiProvider).sound('/chats/$chatId/messages/$messageId/speech?n=$n'), onStart: onStart);
+
+  /// Cümle cümle okur; biri okunurken sonraki hazırlanır. Kesilmeden bittiyse true döner.
+  Future<bool> play(String id, Future<Uint8List?> Function(int n) load, {void Function()? onStart}) async {
     await stop();
-    final api = ref.read(apiProvider), device = ref.read(deviceProvider), turn = _turn;
-    Future<Uint8List?> load(int n) => api.sound('/chats/$chatId/messages/$messageId/speech?n=$n');
-    state = messageId;
+    final device = ref.read(deviceProvider), turn = _turn;
+    state = id;
     try {
       var next = load(0);
       for (var n = 1; ; n++) {

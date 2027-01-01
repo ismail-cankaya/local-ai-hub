@@ -344,6 +344,24 @@ func TestLimitsOfAPerson(t *testing.T) {
 	call(t, x.h, "POST", "/api/v1/users", `{"name":"x","role":"guest"}`, 400) // misafirin süresi olmalı
 }
 
+// Sahip kişileri telefonundan da yönetir; kalıcı silme ve eşleme bilgisayarda kalır (ADR-0047).
+func TestOwnerManagesPeopleFromPhone(t *testing.T) {
+	x := newHouse(t, echoEngine{})
+	code := call(t, x.h, "POST", "/api/v1/pairing", `{}`, 200)["code"].(string)
+	w := do(x.h, "POST", "/api/v1/pairing/claim", `{"code":"`+code+`","name":"Telefon"}`, fromRemote(""))
+	mine, _, _ := strings.Cut(w.Header().Get("Set-Cookie"), ";")
+	list := x.as(mine, "POST", "/api/v1/users", `{"name":"Can","role":"member"}`, 200)["users"].([]any)
+	id := list[len(list)-1].(map[string]any)["id"].(string)
+	x.as(mine, "GET", "/api/v1/users", "", 200)
+	x.as(mine, "POST", "/api/v1/users/"+id+"/close", `{}`, 200)
+	x.as(mine, "DELETE", "/api/v1/users/"+id, `{}`, 403)
+	x.as(mine, "POST", "/api/v1/pairing", `{}`, 403)
+	_, member := x.join(`{"name":"Üye","role":"member"}`)
+	x.as(member, "GET", "/api/v1/users", "", 403)
+	x.as(member, "POST", "/api/v1/users", `{"name":"x","role":"member"}`, 403)
+	x.as(member, "POST", "/api/v1/users/"+id+"/close", `{}`, 403)
+}
+
 func TestGuestLeavesWhenTimeIsUp(t *testing.T) {
 	x := newHouse(t, echoEngine{})
 	id, c := x.join(`{"name":"Misafir","role":"guest","days":1}`)

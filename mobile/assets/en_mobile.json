@@ -52,5 +52,13 @@
   "settings.phoneSame": "There is no newer version waiting on the computer.",
   "settings.phoneInstall": "Update",
   "settings.phoneDownloading": "Downloading from the computer. Android asks before installing.",
-  "settings.phoneFailed": "The app could not be downloaded or installed. Try again."
+  "settings.phoneFailed": "The app could not be downloaded or installed. Try again.",
+  "jobs.new": "New task",
+  "form.folder": "Folder",
+  "week.short": "Sun,Mon,Tue,Wed,Thu,Fri,Sat",
+  "schedule.day": "Day",
+  "schedule.badTime": "Write the time like 08:30.",
+  "export.saved": "{name} was saved.",
+  "error.save_failed": "The file could not be saved to the phone. Choose another place and try again.",
+  "users.phoneHelp": "Pairing a new phone and deleting a person with their data can only be done on the computer."
 }

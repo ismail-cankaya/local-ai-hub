@@ -48,5 +48,6 @@
 | [0044](0044-windows-startup.md) | Windows'ta kendiliğinden başlama, tepsi ve kurulum |
 | [0045](0045-exact-figures.md) | Tablodaki hesabı kod yapar |
 | [0046](0046-hidden-instructions.md) | Belgedeki gizli isteği ayırma |
+| [0047](0047-people-from-phone.md) | Kişileri sahibin telefonundan yönetme |
 
 Kullanıcı 2026-12-25'te teknik seçimlerin sorulmadan yapılmasını istedi. 

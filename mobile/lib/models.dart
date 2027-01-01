@@ -59,6 +59,8 @@ class ToolCall {
 class Job {
   Job(Json j)
     : id = j['id'] as String,
+      chatId = j['chatId'] as String? ?? '',
+      goal = j['goal'] as String? ?? '',
       status = j['status'] as String,
       reason = j['reason'] as String? ?? '',
       limitMinutes = j['limitMinutes'] as int? ?? 0,
@@ -72,7 +74,7 @@ class Job {
       checked = (j['review'] as Map?)?['checked'] as int?,
       weak = ((j['review'] as Map?)?['weak'] as List? ?? const []).cast<String>(),
       steps = [for (final s in j['steps'] as List? ?? const []) (title: (s as Map)['title'] as String, status: s['status'] as String)];
-  final String id, status, reason;
+  final String id, chatId, goal, status, reason;
   final int limitMinutes, limitCalls, spentMs, calls, createdAt;
   final int? checked, dueAt;
   final bool research;
@@ -85,6 +87,74 @@ class Job {
 }
 
 Job? jobOf(Json j) => j['job'] == null ? null : Job((j['job'] as Map).cast<String, dynamic>());
+
+/// Zamanı ya da dosyası gelince çalışan kurulu görev.
+class Schedule {
+  Schedule(Json j)
+    : id = j['id'] as String,
+      kind = j['kind'] as String,
+      goal = j['goal'] as String,
+      folder = j['folder'] as String? ?? '',
+      note = j['note'] as String? ?? '',
+      minute = j['minute'] as int? ?? 0,
+      weekdays = j['weekdays'] as int? ?? 0,
+      nextAt = j['nextAt'] as int? ?? 0,
+      enabled = j['enabled'] as bool,
+      lastChatId = j['lastChatId'] as String?;
+  final String id, kind, goal, folder, note;
+  final int minute, weekdays, nextAt; // weekdays: bit 0 pazar
+  final bool enabled;
+  final String? lastChatId;
+}
+
+/// Ders notundan hazırlanan set.
+class Study {
+  Study(Json j)
+    : id = j['id'] as String,
+      fileId = j['fileId'] as String,
+      fileName = j['fileName'] as String,
+      kind = j['kind'] as String,
+      status = j['status'] as String,
+      errorCode = j['errorCode'] as String? ?? 'unknown',
+      wanted = j['wanted'] as int? ?? 0,
+      count = j['count'] as int? ?? 0,
+      due = j['due'] as int? ?? 0,
+      dropped = j['dropped'] as int? ?? 0;
+  final String id, fileId, fileName, kind, status, errorCode;
+  final int wanted, count, due, dropped;
+  bool get running => status == 'running';
+}
+
+class StudyItem {
+  StudyItem(Json j)
+    : n = j['n'] as int,
+      part = j['part'] as int? ?? 0,
+      dueAt = j['dueAt'] as int? ?? 0,
+      question = j['question'] as String? ?? '',
+      answer = j['answer'] as String,
+      label = j['label'] as String? ?? '',
+      quote = j['quote'] as String? ?? '',
+      options = (j['options'] as List? ?? const []).cast<String>();
+  final int n, part, dueAt;
+  final String question, answer, label, quote;
+  final List<String> options;
+}
+
+/// Asistanı kullanan kişi.
+class Person {
+  Person(Json j)
+    : id = j['id'] as String,
+      name = j['name'] as String,
+      role = j['role'] as String,
+      models = (j['models'] as List? ?? const []).cast<String>(),
+      dailyLimit = j['dailyLimit'] as int? ?? 0,
+      usedToday = j['usedToday'] as int? ?? 0,
+      expiresAt = j['expiresAt'] as int? ?? 0;
+  final String id, name, role;
+  final List<String> models;
+  final int dailyLimit, usedToday, expiresAt; // expiresAt 0: süresiz
+  bool get closed => expiresAt > 0 && expiresAt <= DateTime.now().millisecondsSinceEpoch;
+}
 
 class Message {
   Message(Json j)
@@ -134,23 +204,26 @@ class Library {
     this.projects = const [],
     this.assistants = const [],
     this.collections = const [],
+    this.skills = const [],
     this.models = const [],
     this.toolModels = const [],
     this.toolScores = const {},
     this.memories = const [],
     this.limited = false,
+    this.owner = false,
     this.canSearch = false,
     this.canDictate = false,
     this.canSpeak = false,
     this.engineError,
   });
   final List<Chat> chats;
-  final List<Named> folders, projects, assistants, collections;
+  final List<Named> folders, projects, assistants, collections, skills;
   final List<String> models;
   final List<String> toolModels; // araç çağırabilenler
   final Map<String, (int, int)> toolScores; // araç sınamasında doğru ve toplam
   final List<Memory> memories;
   final bool limited; // misafir: web ve araç yok
+  final bool owner; // bilgisayarın sahibinin telefonu
   final bool canSearch, canDictate, canSpeak;
   final String? engineError;
 }
@@ -158,6 +231,11 @@ class Library {
 List<Chat> chatsOf(Json j) => _list(j['chats'], Chat.new);
 List<Named> namedOf(Json j, String key) => _list(j[key], Named.new);
 List<Memory> memoriesOf(Json j) => _list(j['memories'], Memory.new);
+List<Job> jobsOf(Json j) => _list(j['jobs'], Job.new);
+List<Schedule> schedulesOf(Json j) => _list(j['schedules'], Schedule.new);
+List<Study> studiesOf(Json j) => _list(j['studies'], Study.new);
+List<StudyItem> studyItemsOf(Json j) => _list(j['items'], StudyItem.new);
+List<Person> peopleOf(Json j) => _list(j['users'], Person.new);
 List<Message> messagesOf(Json j) => _list(j['messages'], Message.new);
 List<ToolCall> callsOf(Json j) => _list(j['calls'], ToolCall.new);
 Map<String, (int, int)> toolScoresOf(Json j) => {for (final s in (j['scores'] as List? ?? const [])) (s as Map)['model'] as String: (s['passed'] as int, s['total'] as int)};

@@ -119,6 +119,7 @@ class _ComposerState extends ConsumerState<Composer> {
     if (mounted) setState(() => _transcribing = false);
   }
 
+  String _skill = ''; // yalnızca bu soruya
   bool? _tools; // boşsa sohbetin son sorusu nasılsa öyle sürer
 
   bool get _canUseTools => ref.read(libraryProvider).toolModels.contains(ref.read(choicesProvider.notifier).modelFor(ref.read(libraryProvider)));
@@ -151,6 +152,7 @@ class _ComposerState extends ConsumerState<Composer> {
         ],
         web: _web && _canUseWeb,
         tools: _useTools,
+        skill: _skill,
       );
       if (widget.chatId == null) {
         opened.open(id);
@@ -166,6 +168,7 @@ class _ComposerState extends ConsumerState<Composer> {
       _text.clear();
       _added.clear();
       _web = _shared = false;
+      _skill = '';
     });
   }
 
@@ -278,6 +281,13 @@ class _ComposerState extends ConsumerState<Composer> {
                             options: [for (final m in library.models) (m, m)],
                             onPick: (v) => notifier.set(choices.copyWith(model: v)),
                           ),
+                          if (library.skills.isNotEmpty)
+                            _Choice(
+                              label: t('composer.skill'),
+                              value: library.skills.where((s) => s.id == _skill).firstOrNull?.name ?? t('composer.noSkill'),
+                              options: [(t('composer.noSkill'), ''), for (final s in library.skills) (s.name, s.id)],
+                              onPick: (v) => setState(() => _skill = v),
+                            ),
                           if (id == null) ...[
                             if (library.projects.isNotEmpty) choice(t('composer.project'), t('composer.noProject'), library.projects, choices.projectId, (v) => choices.copyWith(projectId: v)),
                             if (library.assistants.isNotEmpty)

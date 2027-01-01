@@ -30,6 +30,8 @@ class DeviceChannel(private val activity: Activity, messenger: BinaryMessenger) 
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private var waiting: MethodChannel.Result? = null
+    private var nothing: Any = emptyList<Any>() // vazgeçilince bekleyene dönecek değer
+    private var saving: ByteArray? = null
     private val photo = File(activity.cacheDir, "camera/photo.jpg")
 
     private val channel = MethodChannel(messenger, "hub/device")
@@ -54,6 +56,11 @@ class DeviceChannel(private val activity: Activity, messenger: BinaryMessenger) 
                 }
                 "name" -> result.success("${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}")
                 "pick" -> start(result, PICK, Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true))
+                "save" -> {
+                    val bytes: ByteArray = call.argument("bytes")!!
+                    start(result, SAVE, Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(call.argument("type")).putExtra(Intent.EXTRA_TITLE, call.argument<String>("name")), false)
+                    if (waiting === result) saving = bytes
+                }
                 "photo" -> {
                     photo.parentFile!!.mkdirs()
                     val target = FileProvider.getUriForFile(activity, "${activity.packageName}.files", photo)
@@ -198,23 +205,35 @@ class DeviceChannel(private val activity: Activity, messenger: BinaryMessenger) 
         main.post { out.fold(result::success) { result.error("device", it.javaClass.simpleName, null) } }
     }
 
-    private fun start(result: MethodChannel.Result, code: Int, intent: Intent) {
-        waiting?.success(emptyList<Any>())
+    private fun start(result: MethodChannel.Result, code: Int, intent: Intent, empty: Any = emptyList<Any>()) {
+        waiting?.success(nothing)
         waiting = result
+        nothing = empty
+        saving = null
         try {
             @Suppress("DEPRECATION")
             activity.startActivityForResult(intent, code)
         } catch (_: ActivityNotFoundException) {
             waiting = null
-            result.success(emptyList<Any>())
+            result.success(empty)
         }
     }
 
     fun onResult(code: Int, status: Int, data: Intent?) {
-        if (code != PICK && code != PHOTO) return
+        if (code != PICK && code != PHOTO && code != SAVE) return
         val result = waiting ?: return
         waiting = null
-        if (status != Activity.RESULT_OK) return result.success(emptyList<Any>())
+        val bytes = saving
+        saving = null
+        if (status != Activity.RESULT_OK) return result.success(nothing)
+        if (code == SAVE) {
+            val target = data?.data
+            if (target == null || bytes == null) return result.success(false)
+            return run(result) {
+                activity.contentResolver.openOutputStream(target, "wt")!!.use { it.write(bytes) }
+                true
+            }
+        }
         val clip = data?.clipData
         val uris = when {
             code == PHOTO -> listOf(Uri.fromFile(photo))
@@ -264,6 +283,7 @@ class DeviceChannel(private val activity: Activity, messenger: BinaryMessenger) 
 
     private companion object {
         const val PICK = 41
+        const val SAVE = 45
         const val MICROPHONE = 44
         const val MAX_SHARED = 9 // 5 dosya, 4 görsel
         const val PHOTO = 42
