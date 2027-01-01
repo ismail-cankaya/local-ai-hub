@@ -473,6 +473,13 @@ paths:
       responses:
         '200': { description: Tamam }
         '403': { description: Yalnızca bu bilgisayardan }
+  /workspaces/{id}/refresh:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      summary: Asıl klasördeki yenilikleri kopyaya alır (behind alınan dosya sayısı, clashes iki tarafta da değişenler)
+      responses:
+        '200': { description: Tamam }
+        '403': { description: Yalnızca bu bilgisayardan }
   /workspaces/{id}/setup:
     parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
     post:

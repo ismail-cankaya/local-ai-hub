@@ -163,6 +163,76 @@ func TestApplyStopsWhenSomethingMoved(t *testing.T) {
 	}
 }
 
+func TestRefreshTakesNewsAndKeepsModelsWork(t *testing.T) {
+	l := start(t)
+	l.edit("src/a.go", "iki", "2")
+	l.edit("yeni.txt", "", "modelin")
+	l.write("src/a.go", "kullanıcı\n") // iki taraf da değiştirdi
+	l.write("src/b.go", "sabit\nek\n") // yalnızca kullanıcı
+	l.write("docs/c.md", "c\n")        // kullanıcı ekledi
+	l.write(".env", "SIR=2")           // hiç kopyalanmaz
+	if err := os.Remove(filepath.Join(l.folder, "logo.png")); err != nil {
+		t.Fatal(err)
+	}
+	if s := l.state(); s.Behind != 3 || strings.Join(s.Clashes, " ") != "src/a.go" {
+		t.Fatalf("%+v", s.News)
+	}
+	out, err := l.Refresh(ctx, store.LocalUserID, l.w.ID)
+	if err != nil || out.Behind != 3 || len(out.Clashes) != 1 {
+		t.Fatalf("%+v %v", out, err)
+	}
+	if files, _ := l.call("code_files", nil); files != ".env.example\ndocs/c.md\nsrc/a.go\nsrc/b.go\nyeni.txt\n" {
+		t.Fatalf("%q", files)
+	}
+	s := l.state()
+	if s.Behind != 0 || len(s.Changes) != 2 || s.Changes[0].Path != "src/a.go" || s.Changes[1].Path != "yeni.txt" {
+		t.Fatalf("%+v", s)
+	}
+	if l.real("src/a.go") != "kullanıcı\n" || l.real("yeni.txt") != "(yok)" {
+		t.Fatal("yenileme asıl klasöre yazdı")
+	}
+	// Yenilenen dosyada model değişiklik yapıp yazabilir.
+	l.edit("src/b.go", "ek", "ek satır")
+	s = l.state()
+	if err := l.Apply(ctx, store.LocalUserID, l.w.ID, []Pick{{s.Changes[1].Path, s.Changes[1].Hash}}); err != nil || l.real("src/b.go") != "sabit\nek satır\n" {
+		t.Fatalf("%v %q", err, l.real("src/b.go"))
+	}
+	// Çakışan öneriden vazgeçilince klasördeki hâli alınır.
+	if err := l.Discard(ctx, store.LocalUserID, l.w.ID, []string{"src/a.go"}); err != nil {
+		t.Fatal(err)
+	}
+	if out, err = l.Refresh(ctx, store.LocalUserID, l.w.ID); err != nil || out.Behind != 1 || len(out.Clashes) != 0 {
+		t.Fatalf("%+v %v", out, err)
+	}
+	if text, _ := l.call("code_read", map[string]any{"path": "src/a.go"}); !strings.Contains(text, "kullanıcı") {
+		t.Fatal(text)
+	}
+	if _, err := l.Refresh(ctx, "baskasi", l.w.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Fatal(err)
+	}
+}
+
+func TestRefreshWhenBothSidesAgreeOrFolderIsGone(t *testing.T) {
+	l := start(t)
+	l.edit("src/b.go", "sabit", "aynı")
+	l.write("src/b.go", "aynı\n")
+	if out, err := l.Refresh(ctx, store.LocalUserID, l.w.ID); err != nil || out.Behind != 1 {
+		t.Fatalf("%+v %v", out, err)
+	}
+	if s := l.state(); len(s.Changes) != 0 || s.Behind != 0 {
+		t.Fatalf("%+v", s)
+	}
+	if err := os.RemoveAll(l.folder); err != nil {
+		t.Fatal(err)
+	}
+	if s := l.state(); s.Behind != 0 {
+		t.Fatal("klasör yokken bütün dosyalar silinmiş sayıldı")
+	}
+	if _, err := l.Refresh(ctx, store.LocalUserID, l.w.ID); !errors.Is(err, knowledge.ErrFolderMissing) {
+		t.Fatal(err)
+	}
+}
+
 func TestPathsStayInside(t *testing.T) {
 	l := start(t)
 	for _, p := range []string{"../x", `..\x`, "/etc/passwd", `C:\Windows\win.ini`, "src/../../x", ".git/hooks/pre-commit", "GIT~1/config", ".git./config", "a:gizli", "con", "", ".ENV"} {

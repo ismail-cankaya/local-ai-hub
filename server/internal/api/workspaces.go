@@ -50,6 +50,11 @@ func (s *server) discardWorkspace(w http.ResponseWriter, r *http.Request) {
 	respond(w, s.Workspaces.Discard(r.Context(), userOf(r).ID, r.PathValue("id"), in.Paths), done)
 }
 
+func (s *server) refreshWorkspace(w http.ResponseWriter, r *http.Request) {
+	out, err := s.Workspaces.Refresh(r.Context(), userOf(r).ID, r.PathValue("id"))
+	respond(w, err, out)
+}
+
 func (s *server) prepareWorkspace(w http.ResponseWriter, r *http.Request) {
 	respond(w, s.Workspaces.Prepare(r.Context(), userOf(r).ID, r.PathValue("id")), done)
 }

@@ -120,6 +120,7 @@ export function WorkspaceCard({ id, version }: { id: string; version: unknown })
   const [left, setLeft] = useState<string[]>([]) // işareti kaldırılanlar
   const [commands, setCommands] = useState<{ setup: string; test: string } | null>(null)
   const [written, setWritten] = useState(0)
+  const [taken, setTaken] = useState(0)
   const { failure, busy, attempt } = useAttempt()
   const load = useCallback(async () => setState(await api.workspace(id)), [id])
   useEffect(() => void load().catch(() => undefined), [load, version])
@@ -136,6 +137,14 @@ export function WorkspaceCard({ id, version }: { id: string; version: unknown })
     <section className={w.changes.length > 0 ? 'job asking' : 'job'} aria-label={t('code.changes')}>
       <h3>{w.changes.length > 0 ? t('code.waiting', { n: w.changes.length }) : t('code.none')}</h3>
       <p className="help">{t('code.where', { folder: w.folder })}{w.skipped > 0 && ` ${t('code.skipped', { n: w.skipped })}`}</p>
+      {!!w.behind && (
+        <div className="buttons">
+          <p>{t('code.behind', { n: w.behind })}</p>
+          <button type="button" className="quiet" disabled={busy} onClick={() => void attempt(async () => { setTaken((await api.refreshWorkspace(id)).behind); await load() })}>{t('code.refresh')}</button>
+        </div>
+      )}
+      {!w.behind && taken > 0 && <p role="status">{t('code.refreshed', { n: taken })}</p>}
+      {!!w.clashes?.length && <p className="note">{t('code.clash', { files: w.clashes.join(', ') })}</p>}
       {w.changes.map((c) => (
         <div key={c.path} className="change">
           <input type="checkbox" aria-label={t('code.pick', { path: c.path })} checked={!left.includes(c.path)} onChange={(e) => setLeft(e.target.checked ? left.filter((p) => p !== c.path) : [...left, c.path])} />

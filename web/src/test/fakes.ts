@@ -323,6 +323,11 @@ export class FakeServer {
     if (path === '/workspaces' && method === 'GET') return [200, { workspaces: [], env: this.env }]
     if (path === '/workspaces') return [200, { workspace: { ...this.workspace, chatId: 'c1' } }]
     if (path === '/workspace-env') return [200, { env: (this.env = { status: 'installing', languages: [] }) }]
+    if (path.endsWith('/refresh')) {
+      const behind = this.workspace!.behind ?? 0
+      this.workspace = { ...this.workspace!, behind: 0 }
+      return [200, { behind }]
+    }
     if (path.endsWith('/apply')) return this.moved ? [409, { error: { code: 'workspace_conflict' } }] : ((this.workspace = { ...this.workspace!, changes: [] }), [200, { ok: true }])
     if (path.startsWith('/workspaces/')) return [200, { workspace: this.workspace, env: this.env }]
     if (path === '/schedules' && method === 'GET') return [200, { schedules: this.schedules }]

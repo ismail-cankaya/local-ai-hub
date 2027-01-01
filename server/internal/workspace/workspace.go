@@ -49,6 +49,7 @@ type State struct {
 	store.Workspace
 	Changes []Change `json:"changes"`
 	SetupAt Setup    `json:"setupState"`
+	News
 }
 
 type Service struct {
@@ -172,6 +173,13 @@ func (s *Service) State(ctx context.Context, userID, id string) (out State, err 
 	s.mu.Lock()
 	out.SetupAt = s.setups[id]
 	s.mu.Unlock()
+	if real, err := os.OpenRoot(out.Folder); err == nil { // klasör taşınmışsa çalışma yine açılır
+		defer real.Close()
+		if out.News, err = news(real, base, work, nil); err != nil {
+			slog.Warn("asıl klasör karşılaştırılamadı", "alan", id, "hata", err)
+			out.News = News{}
+		}
+	}
 	out.Changes, err = changes(base, work)
 	return out, err
 }

@@ -52,3 +52,15 @@ test('klasör seçilip çalışma açılır, ortam kurulur', async () => {
   expect(server.bodies).toContainEqual(expect.objectContaining({ folder: 'D:\\site' }))
   await card()
 })
+
+test('asıl klasördeki yenilikler alınır, çakışan dosya söylenir', async () => {
+  server.workspace = { ...workspace, behind: 3, clashes: ['a.ts'] }
+  render(<App />)
+  const c = await card()
+  c.getByText(/^Hem asıl klasörde hem kopyada değişen dosyalar: a\.ts\./)
+  await userEvent.click(c.getByRole('button', { name: 'Yenilikleri kopyaya al' }))
+  await c.findByText('3 dosya kopyada yenilendi.')
+  expect(server.calls).toContain('POST /api/v1/workspaces/w1/refresh')
+  expect(c.queryByRole('button', { name: 'Yenilikleri kopyaya al' })).toBeNull()
+  c.getByText('2 dosya onayını bekliyor')
+})
