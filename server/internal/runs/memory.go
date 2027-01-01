@@ -148,7 +148,7 @@ func (m *Manager) suggest(ctx context.Context, userID, chatID string, turn store
 	var out strings.Builder
 	zero := 0.0
 	err = m.Exclusive(ctx, func() error {
-		_, err := m.engine.Chat(ctx, engine.ChatRequest{Model: turn.Assistant.Model, ContextTokens: m.opts.ContextTokens, MaxTokens: 80, Temperature: &zero,
+		_, err := m.engine.Chat(ctx, engine.ChatRequest{Model: turn.Assistant.Model, ContextTokens: m.ContextTokens(turn.Assistant.Model), MaxTokens: 80, Temperature: &zero,
 			Messages: suggestMessages(clip(turn.User.Content, 1000))}, func(text string) { out.WriteString(text) })
 		return err
 	})

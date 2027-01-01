@@ -82,7 +82,7 @@ type Maker struct {
 	store     *store.Store
 	engine    engine.Engine
 	exclusive func(context.Context, func() error) error
-	context   int
+	context   func(model string) int
 
 	mu     sync.Mutex
 	jobs   map[string]context.CancelFunc
@@ -90,7 +90,7 @@ type Maker struct {
 	wg     sync.WaitGroup
 }
 
-func New(s *store.Store, e engine.Engine, exclusive func(context.Context, func() error) error, contextTokens int) *Maker {
+func New(s *store.Store, e engine.Engine, exclusive func(context.Context, func() error) error, contextTokens func(model string) int) *Maker {
 	return &Maker{store: s, engine: e, exclusive: exclusive, context: contextTokens, jobs: map[string]context.CancelFunc{}}
 }
 
@@ -286,14 +286,15 @@ func (m *Maker) ask(ctx context.Context, x store.Study, g []piece, count int, ha
 			engine.Message{Role: "assistant", Content: exampleItems})
 	}
 	messages = append(messages, engine.Message{Role: "user", Content: b.String()})
-	room := m.context - 32
+	size := m.context(x.Model)
+	room := size - 32
 	for _, x := range messages {
 		room -= runs.EstimateTokens(x.Content)
 	}
 	var text strings.Builder
 	some := 0.4
 	err := m.exclusive(ctx, func() error {
-		_, err := m.engine.Chat(ctx, engine.ChatRequest{Model: x.Model, ContextTokens: m.context, MaxTokens: max(min(room, 300*count+200), 256), Temperature: &some, Format: k.schema,
+		_, err := m.engine.Chat(ctx, engine.ChatRequest{Model: x.Model, ContextTokens: size, MaxTokens: max(min(room, 300*count+200), 256), Temperature: &some, Format: k.schema,
 			Messages: messages}, func(s string) { text.WriteString(s) })
 		return err
 	})

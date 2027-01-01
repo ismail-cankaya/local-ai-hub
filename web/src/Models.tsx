@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { api, codeOf, fitOf, type Download, type Model, type Resources } from './api'
+import { api, codeOf, fitOf, type Download, type Model, type ModelContext, type Resources } from './api'
 import { catalog } from './catalog'
 import { useDownloads, useResources } from './hooks'
-import { errorText, formatSize, t } from './i18n'
+import { errorText, formatSize, locale, t } from './i18n'
 
 interface Props {
   models: Model[] | null
@@ -131,6 +131,38 @@ function FitNote({ size, limits }: { size: number; limits?: Resources['limits'] 
   return <p className={`fit ${fit}`}>{t(`fit.${fit}`)}</p>
 }
 
+/** Modelin tek seferde okuyabildiği metnin uzunluğu; açılınca okunur. */
+function ContextLength({ model, limits }: { model: Model; limits?: Resources['limits'] }) {
+  const [state, setState] = useState<ModelContext | null>(null)
+  const [failure, setFailure] = useState<string | null>(null)
+  const attempt = (work: () => Promise<ModelContext>) => {
+    setFailure(null)
+    work().then(setState, (e: unknown) => setFailure(codeOf(e)))
+  }
+  const extra = state?.choices.find((c) => c.tokens === state.tokens)?.extra ?? 0
+  return (
+    <details className="context" onToggle={(e) => { if (e.currentTarget.open && !state) attempt(() => api.modelContext(model.name)) }}>
+      <summary>{t('context.title')}</summary>
+      {failure && <p className="note failed" role="alert">{errorText(failure)}</p>}
+      {state && (
+        <>
+          <label>{t('context.label')}
+            <select value={state.tokens} onChange={(e) => { const tokens = Number(e.target.value); attempt(async () => { await api.setModelContext(model.name, tokens); return { ...state, tokens } }) }}>
+              {state.choices.map((c) => (
+                <option key={c.tokens} value={c.tokens}>
+                  {t('context.size', { tokens: c.tokens.toLocaleString(locale), pages: Math.round(c.tokens / 600) })}{c.tokens === state.usual ? ` (${t('context.usual')})` : c.extra > 0 ? ` (+${formatSize(c.extra)})` : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+          <FitNote size={model.sizeBytes + extra} limits={limits} />
+          <p className="help">{t('context.help')}</p>
+        </>
+      )}
+    </details>
+  )
+}
+
 function ModelRow({ model: m, limits, loaded, loading, onLoad, isDefault, onDefault, onDelete }: { model: Model; limits?: Resources['limits']; loaded?: Resources['loaded'][number]; loading: boolean; onLoad?: () => void; isDefault: boolean; onDefault: () => void; onDelete: () => void }) {
   const [asking, setAsking] = useState(false)
   return (
@@ -144,6 +176,7 @@ function ModelRow({ model: m, limits, loaded, loading, onLoad, isDefault, onDefa
       ) : (
         <FitNote size={m.sizeBytes} limits={limits} />
       )}
+      {!m.embedding && <ContextLength model={m} limits={limits} />}
       {asking ? (
         <div className="confirm">
           <p>{t('models.confirm')}</p>

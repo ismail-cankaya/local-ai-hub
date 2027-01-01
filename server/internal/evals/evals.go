@@ -110,7 +110,7 @@ type Chatter interface {
 // GPU sohbetlerle ortak ekran kartı sırasıdır.
 type GPU interface {
 	Exclusive(ctx context.Context, fn func() error) error
-	ContextTokens() int
+	ContextTokens(model string) int
 }
 
 type Runner struct {
@@ -183,7 +183,7 @@ func (r *Runner) run(ctx context.Context, j *Job, questions []Question) {
 func (r *Runner) ask(ctx context.Context, kind string, a *Answer, q Question) {
 	zero := 0.0
 	req := engine.ChatRequest{Model: a.Model, Messages: []engine.Message{{Role: "user", Content: q.Prompt}},
-		ContextTokens: r.gpu.ContextTokens(), MaxTokens: answerTokens, Temperature: &zero}
+		ContextTokens: r.gpu.ContextTokens(a.Model), MaxTokens: answerTokens, Temperature: &zero}
 	if kind == "tools" {
 		req.Tools = toolSpecs()
 	}

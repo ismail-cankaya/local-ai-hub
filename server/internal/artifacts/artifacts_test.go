@@ -50,7 +50,7 @@ func setup(t *testing.T, f *fake) (*Editor, *store.Store, store.Artifact) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return New(s, f, direct, 8192), s, a
+	return New(s, f, direct, func(string) int { return 8192 }), s, a
 }
 
 // span metnin karakter (rune) olarak yerini verir.

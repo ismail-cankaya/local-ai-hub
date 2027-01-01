@@ -46,7 +46,7 @@ type Editor struct {
 	store     *store.Store
 	engine    engine.Engine
 	exclusive func(context.Context, func() error) error
-	context   int
+	context   func(model string) int
 
 	mu     sync.Mutex
 	jobs   map[string]*job
@@ -54,7 +54,7 @@ type Editor struct {
 	wg     sync.WaitGroup
 }
 
-func New(s *store.Store, e engine.Engine, exclusive func(context.Context, func() error) error, contextTokens int) *Editor {
+func New(s *store.Store, e engine.Engine, exclusive func(context.Context, func() error) error, contextTokens func(model string) int) *Editor {
 	return &Editor{store: s, engine: e, exclusive: exclusive, context: contextTokens, jobs: map[string]*job{}}
 }
 
@@ -84,7 +84,8 @@ func (e *Editor) Start(ctx context.Context, userID, id string, in Edit) error {
 		"\n\nBölümden önce:\n" + string(text[max(0, in.From-around):in.From]) +
 		"\n\nBölümden sonra:\n" + string(text[in.To:min(len(text), in.To+around)]) +
 		"\n\nDeğiştirilecek bölüm:\n" + body + "\n\nİstek: " + in.Request
-	room := e.context - runs.EstimateTokens(system) - runs.EstimateTokens(prompt) - 32
+	size := e.context(in.Model)
+	room := size - runs.EstimateTokens(system) - runs.EstimateTokens(prompt) - 32
 	if room < runs.EstimateTokens(body)*5/4+200 {
 		return ErrTooLong
 	}
@@ -103,7 +104,7 @@ func (e *Editor) Start(ctx context.Context, userID, id string, in Edit) error {
 	e.wg.Go(func() {
 		defer cancel()
 		code := ""
-		out, err := e.write(jobCtx, in.Model, prompt, body, room)
+		out, err := e.write(jobCtx, in.Model, prompt, body, size, room)
 		if err == nil {
 			_, err = e.store.AddVersion(context.WithoutCancel(jobCtx), userID, id, in.Base, string(text[:in.From])+lead+out+tail+string(text[in.To:]), in.Request)
 		}
@@ -128,11 +129,11 @@ var errIncomplete = errors.New("model bölümü tamamlayamadı")
 
 var fence = regexp.MustCompile("(?s)^```[^\n]*\n(.*?)\n?```$")
 
-func (e *Editor) write(ctx context.Context, model, prompt, old string, room int) (string, error) {
+func (e *Editor) write(ctx context.Context, model, prompt, old string, size, room int) (string, error) {
 	var b strings.Builder
 	var result engine.Result
 	err := e.exclusive(ctx, func() (err error) {
-		result, err = e.engine.Chat(ctx, engine.ChatRequest{Model: model, ContextTokens: e.context, MaxTokens: room, Messages: []engine.Message{
+		result, err = e.engine.Chat(ctx, engine.ChatRequest{Model: model, ContextTokens: size, MaxTokens: room, Messages: []engine.Message{
 			{Role: "system", Content: system}, {Role: "user", Content: prompt},
 		}}, func(text string) { b.WriteString(text) })
 		return err

@@ -250,7 +250,7 @@ func (s *Service) chat(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	req, err := in.translate(m, s.queue.ContextTokens())
+	req, err := in.translate(m, s.queue.ContextTokens(m.Name))
 	if err != nil {
 		writeError(w, err)
 		return

@@ -59,7 +59,7 @@ func (m *Manager) webQuery(ctx context.Context, model string, path []store.Messa
 		return oneLine(question), nil
 	}
 	var out strings.Builder
-	_, err := m.engine.Chat(ctx, engine.ChatRequest{Model: model, ContextTokens: m.opts.ContextTokens, MaxTokens: 60, Messages: []engine.Message{
+	_, err := m.engine.Chat(ctx, engine.ChatRequest{Model: model, ContextTokens: m.ContextTokens(model), MaxTokens: 60, Messages: []engine.Message{
 		{Role: "system", Content: queryPrompt},
 		{Role: "user", Content: "Önceki soru: " + clip(previous, 500) + "\nSon soru: " + clip(question, 500)},
 	}}, func(text string) { out.WriteString(text) })

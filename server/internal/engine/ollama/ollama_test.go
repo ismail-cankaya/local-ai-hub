@@ -204,3 +204,21 @@ func TestChatSendsToolsAndReturnsCalls(t *testing.T) {
 		t.Fatalf("%+v", sent)
 	}
 }
+
+func TestContextReadsModelFile(t *testing.T) {
+	for _, c := range []struct {
+		info string
+		want engine.ContextInfo
+	}{
+		{`{"general.architecture":"qwen2","qwen2.attention.head_count":28,"qwen2.attention.head_count_kv":4,"qwen2.block_count":28,"qwen2.context_length":32768,"qwen2.embedding_length":3584}`, engine.ContextInfo{Max: 32768, TokenBytes: 57344}},
+		{`{"general.architecture":"q","q.attention.head_count":32,"q.attention.head_count_kv":8,"q.attention.key_length":128,"q.attention.value_length":128,"q.block_count":36,"q.context_length":262144,"q.vision.block_count":2}`, engine.ContextInfo{Max: 262144, TokenBytes: 147456}},
+		{`{"general.architecture":"h","h.attention.head_count":4,"h.attention.head_count_kv":[0,2,2],"h.attention.key_length":10,"h.block_count":3,"h.context_length":100}`, engine.ContextInfo{Max: 100, TokenBytes: 160}},
+		{`{"general.architecture":"x","x.context_length":4096}`, engine.ContextInfo{Max: 4096}},
+		{`{}`, engine.ContextInfo{}},
+	} {
+		e := fake(t, "0.40.25", map[string]http.HandlerFunc{"/api/show": func(w http.ResponseWriter, r *http.Request) { fmt.Fprintf(w, `{"model_info":%s}`, c.info) }})
+		if got, err := e.Context(context.Background(), "m"); err != nil || got != c.want {
+			t.Errorf("%s: %+v %v", c.info, got, err)
+		}
+	}
+}

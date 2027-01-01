@@ -42,7 +42,7 @@ func (s *server) loadModel(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "gpu_busy")
 		return
 	}
-	if err := s.ModelStore.Load(r.Context(), in.Model, s.Runs.ContextTokens()); err != nil {
+	if err := s.ModelStore.Load(r.Context(), in.Model, s.Runs.ContextTokens(in.Model)); err != nil {
 		writeError(w, http.StatusBadGateway, runs.ErrorCode(err))
 		return
 	}

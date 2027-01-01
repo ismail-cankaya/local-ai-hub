@@ -118,3 +118,48 @@ func (c *Client) send(ctx context.Context, method, path string, in any) (*http.R
 	}
 	return resp, nil
 }
+
+// Context modelin dosyasındaki bilgiden bağlam sınırını ve jeton başına belleği çıkarır.
+func (c *Client) Context(ctx context.Context, name string) (out engine.ContextInfo, err error) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	resp, err := c.send(ctx, http.MethodPost, "/api/show", map[string]any{"model": name})
+	if err != nil {
+		return out, err
+	}
+	defer resp.Body.Close()
+	var show struct {
+		Info map[string]any `json:"model_info"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&show); err != nil {
+		return out, err
+	}
+	arch, _ := show.Info["general.architecture"].(string)
+	num := func(key string) float64 { v, _ := show.Info[arch+"."+key].(float64); return v }
+	out.Max = int(num("context_length"))
+	layers, heads := num("block_count"), num("attention.head_count")
+	if layers == 0 || heads == 0 {
+		return out, nil
+	}
+	shared := num("attention.head_count_kv") // katmanların hepsindeki toplamı
+	if shared == 0 {
+		shared = heads
+	}
+	shared *= layers
+	if each, ok := show.Info[arch+".attention.head_count_kv"].([]any); ok {
+		shared = 0
+		for _, v := range each {
+			n, _ := v.(float64)
+			shared += n
+		}
+	}
+	key, value := num("attention.key_length"), num("attention.value_length")
+	if key == 0 {
+		key = num("embedding_length") / heads
+	}
+	if value == 0 {
+		value = key
+	}
+	out.TokenBytes = int64(shared * (key + value) * 2) // 16 bitlik sayılar
+	return out, nil
+}

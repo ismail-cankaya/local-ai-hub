@@ -382,7 +382,7 @@ func (m *Manager) ask(ctx context.Context, j store.Job, system, question string,
 	var text strings.Builder
 	zero := 0.0
 	err := m.runs.Exclusive(ctx, func() error {
-		_, err := m.engine.Chat(ctx, engine.ChatRequest{Model: j.Model, ContextTokens: m.runs.ContextTokens(), MaxTokens: tokens, Temperature: &zero, Format: format,
+		_, err := m.engine.Chat(ctx, engine.ChatRequest{Model: j.Model, ContextTokens: m.runs.ContextTokens(j.Model), MaxTokens: tokens, Temperature: &zero, Format: format,
 			Messages: []engine.Message{{Role: "system", Content: system}, {Role: "user", Content: question}}}, func(s string) { text.WriteString(s) })
 		return err
 	})

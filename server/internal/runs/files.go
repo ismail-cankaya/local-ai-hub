@@ -89,7 +89,7 @@ func (m *Manager) withFiles(ctx context.Context, userID, runID, model string, pa
 
 // readLong bağlama sığmayan bölümleri sırayla modele okutur ve soruyla ilgili notları toplar.
 func (m *Manager) readLong(ctx context.Context, runID, model, question string, pieces []piece, budget int) (notes, note string, err error) {
-	room := m.opts.ContextTokens - noteTokens - EstimateTokens(readerPrompt) - EstimateTokens(question) - 64
+	room := m.ContextTokens(model) - noteTokens - EstimateTokens(readerPrompt) - EstimateTokens(question) - 64
 	groups := group(pieces, room)
 	if len(groups) > maxPasses {
 		chosen := choose(pieces, question, room*maxPasses*4/5) // gruplar tam dolmaz
@@ -101,7 +101,7 @@ func (m *Manager) readLong(ctx context.Context, runID, model, question string, p
 	for i, g := range groups {
 		m.setReading(runID, i, len(groups))
 		var out strings.Builder
-		_, err := m.engine.Chat(ctx, engine.ChatRequest{Model: model, ContextTokens: m.opts.ContextTokens, MaxTokens: noteTokens, Messages: []engine.Message{
+		_, err := m.engine.Chat(ctx, engine.ChatRequest{Model: model, ContextTokens: m.ContextTokens(model), MaxTokens: noteTokens, Messages: []engine.Message{
 			{Role: "system", Content: readerPrompt},
 			{Role: "user", Content: render(g) + "\nSoru: " + question},
 		}}, func(text string) { out.WriteString(text) })

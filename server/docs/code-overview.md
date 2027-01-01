@@ -55,7 +55,7 @@ Tek Go programı. API'yi ve web arayüzünü sunar, veriyi SQLite'ta tutar.
 - **export:** Markdown metnini Word (`word.go`), sunum (`slides.go`) ve yazdırılacak sayfa (`page.go`) yapar; ortak ara yapı `blocks.go` (ADR-0042). PDF'yi `browser/print.go` yazdırır.
 - **study:** Ders notundan kart, soru ve özet çıkarır (ADR-0043). `locate.go` alıntıyı notta arar; bulunamayan madde atılır.
 - **engine, engine/ollama:** Motor arayüzü ve Ollama uygulaması (ADR-0003). Her çağrıdan önce sürüm denetlenir. `done` gelmeden biten akış hata sayılır.
-- **runs:** Üretimi yürütür (ADR-0005). Sıra önemlidir: önce sonuç kaydedilir, sonra `done` yayımlanır. `context.go` geçmişi bağlama sığdırır; parça sayısı tahminîdir ve bilerek yüksektir.
+- **runs:** Üretimi yürütür (ADR-0005). Sıra önemlidir: önce sonuç kaydedilir, sonra `done` yayımlanır. `context.go` geçmişi bağlama sığdırır; parça sayısı tahminîdir ve bilerek yüksektir. Uzunluk modele göre seçilir; motora giden her istek `ContextTokens(model)` kullanır (ADR-0049).
 - **Açılış sırası:** Kapı alınmadan eski üretimler `interrupted` yapılmaz, yoksa ikinci kopya çalışan servisi bozardı.
 - **library:** Model indirmeleri (ADR-0007). Katmanların toplamı ilerlemeyi verir; her yeni katmanda boş alan denetlenir.
 - **hardware:** `nvidia-smi` ve Windows çağrılarıyla salt okunur ölçüm. Uygunluk sınırı `limits.go` içinde, dayanağı ADR-0008'de.

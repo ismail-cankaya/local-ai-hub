@@ -50,5 +50,6 @@
 | [0046](0046-hidden-instructions.md) | Belgedeki gizli isteği ayırma |
 | [0047](0047-people-from-phone.md) | Kişileri sahibin telefonundan yönetme |
 | [0048](0048-refresh-copy.md) | Kod çalışmasında kopyayı yenileme |
+| [0049](0049-context-length.md) | Bağlam uzunluğu modele göre |
 
 Kullanıcı 2026-12-25'te teknik seçimlerin sorulmadan yapılmasını istedi. 

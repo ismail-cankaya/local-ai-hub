@@ -20,7 +20,7 @@ type scripted struct {
 }
 
 func (s *scripted) Exclusive(ctx context.Context, fn func() error) error { return fn() }
-func (s *scripted) ContextTokens() int                                   { return 8192 }
+func (s *scripted) ContextTokens(string) int                             { return 8192 }
 func (s *scripted) Chat(ctx context.Context, r engine.ChatRequest, on func(string)) (engine.Result, error) {
 	if s.hold {
 		<-ctx.Done()

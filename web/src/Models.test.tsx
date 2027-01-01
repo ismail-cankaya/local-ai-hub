@@ -89,3 +89,15 @@ test('önerilen model adı yazılmadan indirilir, kurulu olan önerilmez', async
   expect(screen.queryByRole('button', { name: 'qwen3.5:4b indir' })).toBeNull()
   expect((screen.getByRole('button', { name: 'gemma4:e4b indir' }) as HTMLButtonElement).disabled).toBe(true)
 })
+
+test('bağlam uzunluğu modele göre değişir ve sığıp sığmadığı söylenir', async () => {
+  render(<App />)
+  const li = within(await row('qwen2.5:7b'))
+  await li.findByText('Ekran kartına sığar, hızlı çalışır')
+  await userEvent.click(li.getByText('Bağlam uzunluğu'))
+  const select = await li.findByLabelText(/^Bir seferde okuyabildiği/)
+  within(select).getByRole('option', { name: '8.192 jeton, yaklaşık 14 sayfa (varsayılan)' })
+  await userEvent.selectOptions(select, '32768')
+  expect(server.bodies).toContainEqual({ model: 'qwen2.5:7b', tokens: 32768 })
+  await li.findByText(/^Bir kısmı işlemcide çalışır/)
+})
