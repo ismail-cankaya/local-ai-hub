@@ -5,6 +5,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/xml"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -22,6 +23,7 @@ type run struct {
 	bold, italic, code, strike bool
 	link                       string
 	br                         bool
+	pic                        *Picture // yazısı görselin açıklamasıdır
 }
 
 type cell struct {
@@ -38,6 +40,7 @@ const (
 	code
 	table
 	rule
+	picture // tek görsel; runs açıklamasını taşır
 )
 
 type block struct {
@@ -45,6 +48,7 @@ type block struct {
 	level   int // başlık ya da liste derinliği
 	runs    []run
 	quote   bool
+	note    bool // konuşmacı notu (ADR-0050)
 	inList  bool // maddenin sonraki paragrafı
 	list    int  // sıralı listenin numarası; işaretli listede 0
 	number  int  // maddenin sırası
@@ -53,9 +57,9 @@ type block struct {
 	rows    [][]cell
 }
 
-func parse(source string) []block {
+func parse(source string, find Pictures) []block {
 	src := []byte(strings.ToValidUTF8(source, "\ufffd"))
-	p := &parser{src: src}
+	p := &parser{src: src, find: limited(find)}
 	p.blocks(markdown.Parser().Parse(text.NewReader(src)), block{})
 	return p.out
 }
@@ -64,6 +68,7 @@ type parser struct {
 	src   []byte
 	out   []block
 	lists int
+	find  Pictures
 }
 
 func (p *parser) blocks(parent ast.Node, in block) {
@@ -73,7 +78,13 @@ func (p *parser) blocks(parent ast.Node, in block) {
 		case *ast.Heading:
 			b.kind, b.level, b.runs = heading, n.Level, p.runs(n, run{})
 		case *ast.Paragraph, *ast.TextBlock:
-			b.runs = p.runs(n, run{})
+			for _, piece := range apart(p.runs(n, run{})) {
+				if b.kind, b.runs = paragraph, piece; len(piece) == 1 && piece[0].pic != nil {
+					b.kind = picture
+				}
+				p.out = append(p.out, b)
+			}
+			continue
 		case *ast.HTMLBlock:
 			b.runs = []run{{text: p.html(n)}}
 		case *ast.FencedCodeBlock, *ast.CodeBlock:
@@ -82,7 +93,13 @@ func (p *parser) blocks(parent ast.Node, in block) {
 			b.kind = rule
 		case *ast.Blockquote:
 			b.quote = true
+			from := len(p.out)
 			p.blocks(n, b)
+			if from < len(p.out) && noteStart.MatchString(flat(p.out[from].runs)) {
+				for i := from; i < len(p.out); i++ {
+					p.out[i].note = true
+				}
+			}
 			continue
 		case *ast.List:
 			p.list(n, in)
@@ -163,7 +180,7 @@ func isBreak(tag string) bool { return strings.EqualFold(strings.Trim(tag, "</> 
 
 func (p *parser) runs(parent ast.Node, in run) (out []run) {
 	add := func(r run) {
-		if last := len(out) - 1; last >= 0 && !r.br && !out[last].br {
+		if last := len(out) - 1; last >= 0 && !r.br && !out[last].br && r.pic == nil {
 			prev := out[last]
 			prev.text = r.text
 			if prev == r {
@@ -171,7 +188,7 @@ func (p *parser) runs(parent ast.Node, in run) (out []run) {
 				return
 			}
 		}
-		if r.text != "" || r.br {
+		if r.text != "" || r.br || r.pic != nil {
 			out = append(out, r)
 		}
 	}
@@ -215,6 +232,12 @@ func (p *parser) runs(parent ast.Node, in run) (out []run) {
 			r.strike = true
 		case *ast.CodeSpan:
 			r.code = true
+		case *ast.Image:
+			if pic := p.find(string(n.Destination)); pic != nil {
+				r.text, r.pic = flat(p.runs(n, run{})), pic
+				out = append(out, r)
+				continue
+			}
 		case *ast.Link:
 			r.link = safe(string(n.Destination))
 		}
@@ -248,13 +271,45 @@ func esc(s string) string {
 	return b.String()
 }
 
+// noteStart sunumda slayta değil notlara yazılan alıntının başıdır.
+var noteStart = regexp.MustCompile(`^(?i:konuşmacı notu|speaker notes?)\s*:\s*`)
+
+func flat(runs []run) string {
+	var b strings.Builder
+	for _, r := range runs {
+		if r.br {
+			b.WriteString(" ")
+		}
+		b.WriteString(r.text)
+	}
+	return b.String()
+}
+
+// apart paragrafın görsellerini ayrı parçalara ayırır.
+func apart(runs []run) (out [][]run) {
+	from := 0
+	for i, r := range runs {
+		if r.pic == nil {
+			continue
+		}
+		if strings.TrimSpace(flat(runs[from:i])) != "" {
+			out = append(out, runs[from:i])
+		}
+		out, from = append(out, runs[i:i+1]), i+1
+	}
+	if from == 0 || strings.TrimSpace(flat(runs[from:])) != "" {
+		out = append(out, runs[from:])
+	}
+	return out
+}
+
 type part struct{ name, kind, body string }
 
 const declaration = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` + "\n"
 
 // pack parçaları ve türlerini Office paketine yazar.
 func pack(parts []part) ([]byte, error) {
-	types := `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>`
+	types := `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/>`
 	for _, p := range parts {
 		if p.kind != "" {
 			types += `<Override PartName="/` + p.name + `" ContentType="application/vnd.openxmlformats-` + p.kind + `+xml"/>`
@@ -265,7 +320,10 @@ func pack(parts []part) ([]byte, error) {
 	for _, p := range append([]part{{"[Content_Types].xml", "", types + "</Types>"}}, parts...) {
 		w, err := z.Create(p.name)
 		if err == nil {
-			_, err = w.Write([]byte(declaration + p.body))
+			if strings.HasSuffix(p.name, ".xml") || strings.HasSuffix(p.name, ".rels") {
+				p.body = declaration + p.body
+			}
+			_, err = w.Write([]byte(p.body))
 		}
 		if err != nil {
 			return nil, err

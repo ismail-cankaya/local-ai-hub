@@ -1,10 +1,16 @@
 package api
 
 import (
+	"bytes"
+	"image"
+	"image/color"
+	gifenc "image/gif"
 	"mime"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/ismail-cankaya/local-ai-hub/server/internal/store"
 )
 
 func TestArtifactFlow(t *testing.T) {
@@ -51,7 +57,8 @@ func TestArtifactFlow(t *testing.T) {
 }
 
 func TestArtifactExport(t *testing.T) {
-	h := chatServer(t, echoEngine{})
+	o, _ := fullOptions(t, echoEngine{}, 0)
+	h, s := New(o), o.Store
 	chat := call(t, h, "POST", "/api/v1/chats", `{"model":"m"}`, 201)["chat"].(map[string]any)["id"].(string)
 	add := func(language string) string {
 		a := call(t, h, "POST", "/api/v1/artifacts", `{"chatId":"`+chat+`","title":"Çay: rapor","language":"`+language+`","content":"# Bir"}`, 200)["artifact"].(map[string]any)
@@ -68,6 +75,25 @@ func TestArtifactExport(t *testing.T) {
 	}
 	if w := do(h, "GET", path+"/export?v=1", "", nil); w.Body.String() != "# Bir" {
 		t.Fatal(w.Body)
+	}
+	// Belgedeki görsel yalnızca sahibininse dosyaya girer.
+	var gif bytes.Buffer
+	_ = gifenc.Encode(&gif, image.NewPaletted(image.Rect(0, 0, 3, 2), color.Palette{color.White}), nil)
+	mine, err := s.AddImage(t.Context(), store.LocalUserID, "image/gif", 3, 2, gif.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	guest, err := s.SaveUser(t.Context(), store.User{Name: "Ayşe", Role: "guest"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := s.AddImage(t.Context(), guest.ID, "image/gif", 3, 2, gif.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	call(t, h, "POST", path+"/versions", `{"base":2,"content":"![a](/api/v1/images/`+mine.ID+`) ![b](/api/v1/images/`+other.ID+`) ![c](/api/v1/images/yok)"}`, 200)
+	if page := do(h, "GET", path+"/export?format=pdf", "", nil).Body.String(); strings.Count(page, `<img src="data:image/png;base64,`) != 1 {
+		t.Fatal(page)
 	}
 	for _, bad := range []string{path + "/export?format=exe", add("html") + "/export?format=docx"} {
 		if c := errorCode(call(t, h, "GET", bad, ``, 400)); c != "bad_format" {

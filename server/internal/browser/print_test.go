@@ -17,7 +17,7 @@ func TestPrintMakesReadablePDFAndLeavesNothing(t *testing.T) {
 	if b.path == "" {
 		t.Skip("tarayıcı yok")
 	}
-	data, err := b.Print(t.Context(), export.Page("Ders", "# İklim ğüşıöç\n\n| a | b |\n|---|---|\n| bir | iki |"))
+	data, err := b.Print(t.Context(), export.Page("Ders", "# İklim ğüşıöç\n\n| a | b |\n|---|---|\n| bir | iki |", nil))
 	if err != nil {
 		t.Fatal(err)
 	}

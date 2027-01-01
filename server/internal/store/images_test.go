@@ -61,6 +61,16 @@ func TestImagesAreRemovedWithTheirChatOrWhenUnused(t *testing.T) {
 	if err := s.PruneImages(ctx, time.Now().Add(time.Hour)); err != nil || count() != 1 {
 		t.Fatalf("kullanılmayan kaldı: %d %v", count(), err)
 	}
+	// Belgede geçen görsel durur, belge silinince gider.
+	used := must(s.AddImage(ctx, LocalUserID, "image/png", 1, 1, []byte("belgede")))
+	a := must(s.AddArtifact(ctx, LocalUserID, c.ID, "b", "markdown", "![x](/api/v1/images/"+used.ID+")"))
+	if err := s.PruneImages(ctx, time.Now().Add(time.Hour)); err != nil || count() != 2 {
+		t.Fatalf("belgedeki görsel silindi: %d %v", count(), err)
+	}
+	_ = s.DeleteArtifact(ctx, LocalUserID, a.ID)
+	if err := s.PruneImages(ctx, time.Now().Add(time.Hour)); err != nil || count() != 1 {
+		t.Fatalf("belgesi silinen görsel kaldı: %d %v", count(), err)
+	}
 	_ = s.TrashChat(ctx, LocalUserID, c.ID)
 	if err := s.DeleteChat(ctx, LocalUserID, c.ID); err != nil || count() != 0 {
 		t.Fatalf("%d %v", count(), err)

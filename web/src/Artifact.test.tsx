@@ -75,3 +75,18 @@ test('metin kaydedilip Word olarak iner, hata sayfada görünür', async () => {
   expect((await within(panel).findByRole('alert')).textContent).toContain('PDF hazırlanamadı')
   click.mockRestore()
 })
+
+test('galeriden görsel ve konuşmacı notu imlecin yerine eklenir, önizlemede görsel görünür', async () => {
+  server.pictures = [{ id: 'p1', status: 'complete', kind: 'create', prompt: 'mavi [kuş]', model: 'm', width: 4, height: 3, seed: 1, imageId: 'IMG1', createdAt: 1 }]
+  const panel = await openPanel('Bir\n\nİki')
+  const box = within(panel).getByRole('textbox', { name: 'Metin' }) as HTMLTextAreaElement
+  box.setSelectionRange(3, 3)
+  await userEvent.click(within(panel).getByRole('button', { name: 'Görsel ekle' }))
+  await userEvent.click(await within(panel).findByRole('button', { name: 'mavi [kuş]' }))
+  expect(box.value).toBe('Bir\n\n![mavi kuş](/api/v1/images/IMG1)\n\nİki')
+  box.setSelectionRange(box.value.length, box.value.length)
+  await userEvent.click(within(panel).getByRole('button', { name: 'Konuşmacı notu ekle' }))
+  expect(box.value.endsWith('İki\n\n> Konuşmacı notu: ')).toBe(true)
+  await userEvent.click(within(panel).getByRole('button', { name: 'Önizle' }))
+  expect((await within(panel).findByRole('img', { name: 'mavi kuş' })).getAttribute('src')).toBe('/api/v1/images/IMG1')
+})

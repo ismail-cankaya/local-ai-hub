@@ -2,6 +2,7 @@
 
 | Alan | Değer |
 |---|---|
+| 6.9 | [Çıktı ve dil](releases/6.9-output-and-language.md): 🚧 yapılıyor |
 | 6.8 | [Günlük kullanım](releases/6.8-daily-use.md): 👀 gerçek modelle deneme bekliyor |
 | 6.7 | [Telefondaki eksikler](releases/6.7-phone-gaps.md): 👀 gerçek telefonda deneme bekliyor |
 | 6.6 | [Doğruluk](releases/6.6-accuracy.md): 👀 gerçek modelle deneme bekliyor |

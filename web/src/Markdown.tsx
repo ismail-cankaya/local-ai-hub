@@ -35,7 +35,7 @@ function CodeBlock({ children, onOpen }: { children?: ReactNode; onOpen?: OpenAr
   )
 }
 
-/** Model çıktısı güvenilmezdir: ham HTML işlenmez, uzaktaki görsel yerine bağlantı gösterilir. */
+/** Model çıktısı güvenilmezdir: ham HTML işlenmez, uzaktaki görsel yerine bağlantı gösterilir, kullanıcının buradaki görseli görünür. */
 export const Markdown = memo(function Markdown({ text, sources = 0, onSource, onOpen }: { text: string; sources?: number; onOpen?: OpenArtifact; onSource?: (n: number) => void }) {
   const plugins = useMemo(() => [remarkGfm, remarkCitations(new Set(Array.from({ length: sources }, (_, i) => i + 1)))], [sources])
   return (
@@ -46,7 +46,7 @@ export const Markdown = memo(function Markdown({ text, sources = 0, onSource, on
         components={{
           pre: ({ children }) => <CodeBlock onOpen={onOpen}>{children}</CodeBlock>,
           a: ({ href, children }) => href?.startsWith('#source-') && onSource ? <button type="button" className="cite" aria-label={t('source.open', { n: href.slice(8) })} onClick={() => onSource(Number(href.slice(8)))}>{children}</button> : <a href={href} target="_blank" rel="noreferrer noopener">{children}</a>,
-          img: ({ src, alt }) => <a href={typeof src === 'string' ? src : undefined} target="_blank" rel="noreferrer noopener">{alt || String(src)}</a>,
+          img: ({ src, alt }) => typeof src === 'string' && /^\/api\/v1\/images\/\w+$/.test(src) ? <img src={src} alt={alt ?? ''} loading="lazy" /> : <a href={typeof src === 'string' ? src : undefined} target="_blank" rel="noreferrer noopener">{alt || String(src)}</a>,
           table: ({ children }) => <div className="table"><table>{children}</table></div>,
         }}
       >
