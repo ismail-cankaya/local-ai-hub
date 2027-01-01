@@ -54,36 +54,64 @@ func (s *Service) Run(ctx context.Context) {
 }
 
 func (s *Service) Add(ctx context.Context, x store.Schedule) (store.Schedule, error) {
-	x.Goal = strings.TrimSpace(x.Goal)
-	if err := jobs.Check(x.Goal, x.Minutes, x.Calls); err != nil {
+	x, seen, err := s.prepare(x)
+	if err != nil {
 		return x, err
 	}
-	var seen map[string]store.Item
+	return s.store.AddSchedule(ctx, x, seen)
+}
+
+// Edit kurulu görevi değiştirir; kapalıysa kapalı kalır. Çalışıp bitmiş tek seferlik görev yeni zamanıyla yeniden açılır.
+func (s *Service) Edit(ctx context.Context, x store.Schedule) (store.Schedule, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	old, err := s.store.Schedule(ctx, x.UserID, x.ID)
+	if err != nil {
+		return x, err
+	}
+	x, seen, err := s.prepare(x)
+	if err != nil {
+		return x, err
+	}
+	if old.Kind == store.OnFile && x.Kind == store.OnFile && filepath.Clean(old.Folder) == filepath.Clean(x.Folder) {
+		seen = nil // bu arada gelen dosya atlanmasın
+	} else {
+		delete(s.pending, x.ID)
+	}
+	x.Enabled, x.LastChat = old.Enabled || old.Kind == store.Once && old.NextAt == 0, old.LastChat
+	return x, s.store.EditSchedule(ctx, x, seen)
+}
+
+// prepare bilgiyi denetler, sıradaki anı ve klasörde şu an duran dosyaları bulur.
+func (s *Service) prepare(x store.Schedule) (_ store.Schedule, seen map[string]store.Item, err error) {
+	x.Goal = strings.TrimSpace(x.Goal)
+	if err := jobs.Check(x.Goal, x.Minutes, x.Calls); err != nil {
+		return x, nil, err
+	}
 	x.Note = ""
 	switch x.Kind {
 	case store.Once:
 		if x.NextAt <= s.now().UnixMilli() {
-			return x, ErrInput
+			return x, nil, ErrInput
 		}
 		x.Minute, x.Weekdays, x.Folder = 0, 0, ""
 	case store.Weekly:
 		if x.Minute < 0 || x.Minute >= 24*60 || x.Weekdays < 1 || x.Weekdays > allDays {
-			return x, ErrInput
+			return x, nil, ErrInput
 		}
 		x.NextAt, x.Folder = next(x, s.now()).UnixMilli(), ""
 	case store.OnFile:
 		if err := knowledge.CheckFolder(x.Folder); err != nil {
-			return x, err
+			return x, nil, err
 		}
-		var err error
 		if seen, err = knowledge.Scan(x.Folder); err != nil {
-			return x, err
+			return x, nil, err
 		}
 		x.Minute, x.Weekdays, x.NextAt, x.AllowWeb = 0, 0, 0, false
 	default:
-		return x, ErrInput
+		return x, nil, ErrInput
 	}
-	return s.store.AddSchedule(ctx, x, seen)
+	return x, seen, nil
 }
 
 // Enable kapalıyken gelen dosyaları ve geçen saatleri atlayarak açar.

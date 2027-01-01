@@ -228,3 +228,76 @@ func TestNewFileStartsJob(t *testing.T) {
 		t.Fatal(string(raw))
 	}
 }
+
+func (c *clock) edit(x store.Schedule) store.Schedule {
+	c.Helper()
+	x.UserID = store.LocalUserID
+	if _, err := c.Edit(ctx, x); err != nil {
+		c.Fatal(err)
+	}
+	got, err := c.st.Schedule(ctx, store.LocalUserID, x.ID)
+	if err != nil {
+		c.Fatal(err)
+	}
+	return got
+}
+
+func TestEditKeepsStateAndMovesTime(t *testing.T) {
+	c := start(t)
+	x := c.add(store.Schedule{Kind: store.Weekly, Minute: 8 * 60, Weekdays: allDays})
+	if err := c.Enable(ctx, store.LocalUserID, x.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	x.Goal, x.Minute = "Haber", 9*60
+	got := c.edit(x)
+	if got.Goal != "Haber" || got.Enabled || time.UnixMilli(got.NextAt).Hour() != 9 {
+		t.Fatalf("%+v", got)
+	}
+	// Çalışıp bitmiş tek seferlik görev yeni zamanıyla yeniden çalışır.
+	x.Kind, x.NextAt = store.Once, c.at.Add(time.Minute).UnixMilli()
+	x = c.edit(x)
+	if err := c.Enable(ctx, store.LocalUserID, x.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	c.at = c.at.Add(2 * time.Minute)
+	if len(c.tick()) != 1 {
+		t.Fatal("düzenlenen görev çalışmadı")
+	}
+	x.NextAt = c.at.Add(time.Minute).UnixMilli()
+	if x = c.edit(x); !x.Enabled || x.LastChat == "" {
+		t.Fatalf("%+v", x)
+	}
+	c.at = c.at.Add(2 * time.Minute)
+	if len(c.tick()) != 2 {
+		t.Fatal("yeniden kurulan görev çalışmadı")
+	}
+	x.UserID = "baskasi"
+	if _, err := c.Edit(ctx, x); !errors.Is(err, store.ErrNotFound) {
+		t.Fatal(err)
+	}
+}
+
+func TestEditingFolderJobLosesNoFile(t *testing.T) {
+	c := start(t)
+	dir, other := t.TempDir(), t.TempDir()
+	put := func(dir, name string) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(name), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(other, "eski.txt")
+	x := c.add(store.Schedule{Kind: store.OnFile, Folder: dir})
+	put(dir, "yeni.txt")
+	x.Goal = "Başka"
+	x = c.edit(x)
+	c.tick()
+	if list := c.tick(); len(list) != 1 || !strings.Contains(list[0].Goal, "yeni.txt") {
+		t.Fatalf("%+v", list)
+	}
+	x.Folder = other
+	c.edit(x)
+	c.tick()
+	if len(c.tick()) != 1 {
+		t.Fatal("klasör değişince eski dosyalar yeni sayıldı")
+	}
+}

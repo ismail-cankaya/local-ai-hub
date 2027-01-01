@@ -67,6 +67,12 @@ void main() {
     await tap(tester, find.text('Görevi kur'));
     expect(server.bodies.last, {'goal': 'Haberleri topla', 'model': 'qwen2.5:7b', 'minutes': 30, 'calls': 30, 'allowWeb': false, 'kind': 'weekly', 'minute': 465, 'weekdays': 62});
     expect(find.text('Pzt, Sal, Çar, Per, Cum, saat 07:45.'), findsOneWidget);
+    await tap(tester, find.byTooltip('Düzenle'));
+    expect(find.text('Haberleri topla'), findsOneWidget);
+    await write(tester, 'Saat', '9:00');
+    await tap(tester, find.text('Kaydet'));
+    expect(server.calls, contains('PUT /schedules/s1'));
+    expect(server.bodies.last, {'goal': 'Haberleri topla', 'model': 'qwen2.5:7b', 'minutes': 30, 'calls': 30, 'allowWeb': false, 'kind': 'weekly', 'minute': 540, 'weekdays': 62});
     await tap(tester, find.byType(Switch));
     expect(server.bodies.last, {'enabled': false});
     await tap(tester, find.byTooltip('Kurulu görevi sil'));

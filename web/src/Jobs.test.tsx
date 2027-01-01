@@ -77,6 +77,23 @@ test('kurulu görev zamanını ve atlanma nedenini gösterir, kapatılır', asyn
   expect(server.bodies).toContainEqual({ enabled: false })
 })
 
+test('kurulu görev silinmeden düzenlenir', async () => {
+  const at = new Date(2030, 4, 6, 9, 30).getTime()
+  server.schedules = [{ id: 's1', kind: 'once', goal: 'Özet', model: 'silinmiş', minutes: 5, calls: 6, allowWeb: true, nextAt: at, enabled: true }]
+  history.replaceState(null, '', '/jobs')
+  render(<App />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Düzenle' }))
+  const form = within(screen.getByRole('form', { name: 'Kurulu görevi düzenle' }))
+  expect((form.getByLabelText('Gün ve saat') as HTMLInputElement).value).toBe('2030-05-06T09:30')
+  expect(form.queryByRole('option', { name: 'Şimdi' })).toBeNull()
+  await userEvent.type(form.getByLabelText('Ne yapılsın?'), ' çıkar')
+  await userEvent.click(form.getByRole('button', { name: 'Kaydet' }))
+  expect(server.calls).toContain('PUT /api/v1/schedules/s1')
+  expect(server.bodies).toContainEqual({ kind: 'once', goal: 'Özet çıkar', model: 'silinmiş', minutes: 5, calls: 6, allowWeb: true, nextAt: at })
+  await screen.findByRole('button', { name: 'Görevi başlat' })
+  expect((screen.getByLabelText('Ne yapılsın?') as HTMLTextAreaElement).value).toBe('')
+})
+
 test('geç başlayan görev bunu söyler', async () => {
   server.task = { ...fakeJob, dueAt: 1_700_000_000_000, createdAt: 1_700_010_000_000 }
   history.replaceState(null, '', '/chats/c1')
