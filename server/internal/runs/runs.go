@@ -363,12 +363,13 @@ func (m *Manager) gather(ctx context.Context, userID, chatID string, turn store.
 			attached = append(attached, store.Source{FileID: f.ID, Name: f.Name})
 		}
 	}
-	figures, counted, err := m.withFigures(ctx, attached, question, 1, budget/3)
+	var guard screen
+	figures, counted, err := m.withFigures(ctx, attached, question, 1, budget/3, &guard)
 	if err != nil {
 		return "", false, err
 	}
 	budget -= EstimateTokens(figures)
-	fromFiles, note, err := m.withFiles(ctx, userID, turn.RunID, turn.Assistant.Model, path, budget*2/3)
+	fromFiles, note, err := m.withFiles(ctx, userID, turn.RunID, turn.Assistant.Model, path, budget*2/3, &guard)
 	if err != nil {
 		return "", false, err
 	}
@@ -378,11 +379,11 @@ func (m *Manager) gather(ctx context.Context, userID, chatID string, turn store.
 	if web {
 		poolBudget = budget / 3 // sayfalara yer kalsın
 	}
-	fromPool, sources, strict, err := m.withSources(ctx, userID, chatID, path, len(counted)+1, poolBudget)
+	fromPool, sources, strict, err := m.withSources(ctx, userID, chatID, path, len(counted)+1, poolBudget, &guard)
 	if err != nil {
 		return "", false, err
 	}
-	poolFigures, fromTables, err := m.withFigures(ctx, sources, question, len(counted)+len(sources)+1, (budget-EstimateTokens(fromPool))/2)
+	poolFigures, fromTables, err := m.withFigures(ctx, sources, question, len(counted)+len(sources)+1, (budget-EstimateTokens(fromPool))/2, &guard)
 	if err != nil {
 		return "", false, err
 	}
@@ -391,7 +392,7 @@ func (m *Manager) gather(ctx context.Context, userID, chatID string, turn store.
 		sources = append(sources, fromTables...)
 	}
 	if web {
-		fromWeb, pages, err := m.withWeb(ctx, turn, path, len(counted)+len(sources)+1, budget-EstimateTokens(fromPool))
+		fromWeb, pages, err := m.withWeb(ctx, turn, path, len(counted)+len(sources)+1, budget-EstimateTokens(fromPool), &guard)
 		if err != nil {
 			return "", false, err
 		}
@@ -411,6 +412,11 @@ func (m *Manager) gather(ctx context.Context, userID, chatID string, turn store.
 			return "", false, err
 		}
 		m.setState(turn.RunID, func(l *live) { l.sources = sources })
+	}
+	if len(guard.found) > 0 {
+		if err := m.store.SaveFlagged(ctx, turn.Assistant.ID, guard.found); err != nil {
+			return "", false, err
+		}
 	}
 	if note != "" {
 		m.write(turn.RunID, note)

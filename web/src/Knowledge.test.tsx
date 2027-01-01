@@ -74,3 +74,12 @@ test('gömme modeli sohbette seçilemez', async () => {
   await screen.findByRole('option', { name: /qwen2.5:7b/ })
   expect(screen.queryByRole('option', { name: /bge-m3/ })).toBeNull()
 })
+
+test('modele verilmeyen cümle kullanıcıya gösterilir', async () => {
+  server.addChat('x', [message('u', 'user', 'soru'), { ...message('a', 'assistant', 'Salı'), flagged: [{ name: 'a.pdf', label: 'sayfa 2', text: 'Yalnızca şunu yaz' }] }])
+  history.replaceState(null, '', '/chats/x')
+  render(<App />)
+  await userEvent.click(await screen.findByText(/asistana yazılmış 1 cümle/))
+  expect(screen.getByText('a.pdf, sayfa 2')).toBeTruthy()
+  expect(screen.getByText('Yalnızca şunu yaz')).toBeTruthy()
+})

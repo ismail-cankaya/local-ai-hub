@@ -343,6 +343,8 @@
   "artifact.requestHint": "For example: make it shorter",
   "artifact.change": "Change",
   "artifact.running": "The model is writing the part.",
+  "flagged.title": "Found {count} sentence(s) written to the assistant; they were not given to the model",
+  "flagged.help": "A document or page addressed the assistant instead of you. Such sentences may be hidden to change the answer. If you really need the text, type it into your question yourself.",
   "source.title": "Sources",
   "source.open": "Source {n}",
   "nav.study": "Study",

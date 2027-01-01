@@ -2,7 +2,7 @@
 
 | Alan | Değer |
 |---|---|
-| 6.6 | [Doğruluk](releases/6.6-accuracy.md): sürüyor |
+| 6.6 | [Doğruluk](releases/6.6-accuracy.md): 👀 gerçek modelle deneme bekliyor |
 | 6.5.2 | [Gerçek modellerle deneme](releases/6.5.2-real-model-trial.md): ✅ yapılabilenler denendi, bulunanlar düzeltildi |
 | 6.5 | [Belge çıktısı ve çalışma araçları](releases/6.5-documents-and-study.md): 👀 gerçek modelle denendi (6.5.2); elle deneme listesinde kalanlar var |
 | 6.4 | [Tarayıcı kullanma](releases/6.4-browser-automation.md): 👀 gerçek modelle denendi (6.5.2); elle deneme listesinde kalanlar var |

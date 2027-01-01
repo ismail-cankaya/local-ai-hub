@@ -120,6 +120,13 @@ function Answer({ message: m, onRegenerate, onBranch, onOpen, onSpeak }: { messa
       {m.content ? <Markdown text={m.content} sources={m.sources?.length} onSource={setSource} onOpen={m.status === 'running' ? undefined : onOpen} /> : m.status === 'running' && !m.calls?.some((c) => c.status === 'waiting') && (m.reading?.total ? <p className="waiting" role="status">{t('answer.reading', { at: String(m.reading.done + 1), total: String(m.reading.total) })}</p> : m.searchQuery ? <p className="waiting" role="status">{t(m.searchQuery.startsWith('http') ? 'web.opening' : 'web.running', { query: m.searchQuery })}</p> : m.queued ? <p className="waiting" role="status">{t('answer.queued')}</p> : <Waiting />)}
       {text && <p className={m.status === 'failed' ? 'note failed' : 'note'}>{text}</p>}
       {m.searchQuery && m.status !== 'running' && <p className="note">{t(m.searchQuery.startsWith('http') ? 'web.opened' : 'web.sent', { query: m.searchQuery })}</p>}
+      {m.flagged && m.status !== 'running' && (
+        <details className="flagged">
+          <summary>{t('flagged.title', { count: m.flagged.length })}</summary>
+          <p className="help">{t('flagged.help')}</p>
+          <ul>{m.flagged.map((f, i) => <li key={i}><strong>{[f.name, f.label].filter(Boolean).join(', ')}</strong><blockquote>{f.text}</blockquote></li>)}</ul>
+        </details>
+      )}
       <Sources message={m} open={source} onToggle={setSource} />
       {m.status === 'running' && m.content && onSpeak && <footer><SpeakButton id={m.id} onSpeak={onSpeak} /></footer>}
       {m.status !== 'running' && (

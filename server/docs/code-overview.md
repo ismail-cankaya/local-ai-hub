@@ -18,6 +18,7 @@ Tek Go programı. API'yi ve web arayüzünü sunar, veriyi SQLite'ta tutar.
 - **Talimat:** `store.Instructions` genel ve asistan talimatını birleştirir, `runs/context.go` bağlamdan düşer.
 - **Görsel:** `store/images.go` ve `runs.route` (ADR-0014). Görsel baytları ancak bağlama sığan mesajlar için okunur.
 - **Belge:** `documents` metni yer adıyla çıkarır, `runs/files.go` bağlama sığdırır ya da parça parça okutur (ADR-0015).
+- **Gizli istek:** `runs/screen.go` belge metninden asistana yazılmış cümleleri ayırır; `messages.flagged` kullanıcıya gösterilir (ADR-0046). Yeni kalıp eklenince iki örnek listesi de sınanmalı.
 - **Hesap:** `documents/figures.go` tablo dosyasının toplam, ortalama ve dökümünü kodla çıkarır, `runs/figures.go` numaralı kaynak yapar (ADR-0045). `numbers.go` sayı yazımını sütuna bakarak anlar.
 - **Bilgi havuzu:** `knowledge` klasörleri dizinler ve arar, `runs/sources.go` bulunanları numaralayıp soruya ekler (ADR-0016).
 - **Proje:** `store/projects.go`; her projenin yalnızca kendine açık bir havuzu vardır (ADR-0017).

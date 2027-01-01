@@ -307,6 +307,17 @@ class MessageView extends ConsumerWidget {
               padding: const EdgeInsets.only(top: 8),
               child: Text(t(m.searchQuery.startsWith('http') ? 'web.opened' : 'web.sent', {'query': m.searchQuery}), style: theme.textTheme.bodySmall),
             ),
+          if (m.flagged.isNotEmpty)
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              leading: Icon(Icons.warning_amber_outlined, color: scheme.error),
+              title: Text(t('flagged.title', {'count': '${m.flagged.length}'}), style: theme.textTheme.bodyMedium),
+              expandedCrossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(t('flagged.help'), style: theme.textTheme.bodySmall),
+                for (final f in m.flagged) Padding(padding: const EdgeInsets.only(top: 8), child: SelectableText('${f.place}\n${f.text}')),
+              ],
+            ),
           for (final s in citedSources(m))
             InkWell(
               onTap: () => _showSource(context, ref, s),

@@ -101,9 +101,11 @@ class Message {
       sources = _list(j['sources'], Source.new),
       searchQuery = j['searchQuery'] as String? ?? '',
       tools = j['tools'] as bool? ?? false,
-      calls = _list(j['calls'], ToolCall.new);
+      calls = _list(j['calls'], ToolCall.new),
+      flagged = _list(j['flagged'], (x) => (place: [x['name'], x['label']].where((s) => s != '').join(', '), text: x['text'] as String));
 
   final String id, role, model;
+  final List<({String place, String text})> flagged; // belgede asistana yazıldığı için modele verilmeyenler
   final List<String> siblings;
   final List<Attachment> images, files;
   final String? runId;

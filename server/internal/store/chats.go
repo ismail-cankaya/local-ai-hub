@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 )
@@ -65,6 +66,14 @@ type Message struct {
 	Skill       string     `json:"skill,omitempty"` // soruyla seçilen becerinin adı
 	SkillSteps  string     `json:"-"`
 	Calls       []ToolCall `json:"calls,omitempty"`
+	Flagged     []Passage  `json:"flagged,omitempty"` // belgede asistana yazıldığı için modele verilmeyenler
+}
+
+// Passage bir belgenin yeriyle birlikte alınmış bölümüdür.
+type Passage struct {
+	Name  string `json:"name"`
+	Label string `json:"label"`
+	Text  string `json:"text"`
 }
 
 type Turn struct {
@@ -190,7 +199,7 @@ func (s *Store) PathTo(ctx context.Context, userID, chatID, leafID string) ([]Me
 		       coalesce(r.error_code, ''), coalesce(r.id, ''), coalesce(r.model, ''), m.created_at, m.web, m.search_query,
 		       (SELECT group_concat(id, ',' ORDER BY created_at, rowid) FROM messages WHERE chat_id = m.chat_id AND parent_id IS m.parent_id),
 		       (SELECT coalesce(group_concat(i.id || ':' || i.width || ':' || i.height, ' ' ORDER BY mi.position), '')
-		        FROM message_images mi JOIN images i ON i.id = mi.image_id WHERE mi.message_id = m.id), `+filesOf+`, `+sourcesOf+`, m.tools, m.skill, m.skill_steps, `+callsOf+`
+		        FROM message_images mi JOIN images i ON i.id = mi.image_id WHERE mi.message_id = m.id), `+filesOf+`, `+sourcesOf+`, m.tools, m.skill, m.skill_steps, `+callsOf+`, m.flagged
 		FROM path JOIN messages m ON m.id = path.id LEFT JOIN runs r ON r.message_id = m.id
 		ORDER BY depth DESC`, leafID, chatID, userID)
 	if err != nil {
@@ -200,8 +209,8 @@ func (s *Store) PathTo(ctx context.Context, userID, chatID, leafID string) ([]Me
 	out := []Message{}
 	for rows.Next() {
 		var m Message
-		var siblings, images, files, sources, calls string
-		if err := rows.Scan(&m.ID, &m.ParentID, &m.Role, &m.Content, &m.Status, &m.ErrorCode, &m.RunID, &m.Model, &m.CreatedAt, &m.Web, &m.SearchQuery, &siblings, &images, &files, &sources, &m.Tools, &m.Skill, &m.SkillSteps, &calls); err != nil {
+		var siblings, images, files, sources, calls, flagged string
+		if err := rows.Scan(&m.ID, &m.ParentID, &m.Role, &m.Content, &m.Status, &m.ErrorCode, &m.RunID, &m.Model, &m.CreatedAt, &m.Web, &m.SearchQuery, &siblings, &images, &files, &sources, &m.Tools, &m.Skill, &m.SkillSteps, &calls, &flagged); err != nil {
 			return nil, err
 		}
 		if m.Images, err = parseImages(images); err != nil {
@@ -217,6 +226,11 @@ func (s *Store) PathTo(ctx context.Context, userID, chatID, leafID string) ([]Me
 		}
 		if calls != "[]" {
 			if err := json.Unmarshal([]byte(calls), &m.Calls); err != nil {
+				return nil, err
+			}
+		}
+		if flagged != "[]" {
+			if err := json.Unmarshal([]byte(flagged), &m.Flagged); err != nil {
 				return nil, err
 			}
 		}
@@ -336,6 +350,31 @@ func (s *Store) GetRun(ctx context.Context, userID, id string) (r Run, err error
 		err = ErrNotFound
 	}
 	return r, err
+}
+
+// SaveFlagged cevaba modele verilmeyen bölümleri ekler.
+func (s *Store) SaveFlagged(ctx context.Context, messageID string, more []Passage) error {
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		var raw string
+		if err := tx.QueryRowContext(ctx, `SELECT flagged FROM messages WHERE id = ?`, messageID).Scan(&raw); err != nil {
+			return err
+		}
+		var all []Passage
+		if err := json.Unmarshal([]byte(raw), &all); err != nil {
+			return err
+		}
+		for _, p := range more {
+			if !slices.Contains(all, p) {
+				all = append(all, p)
+			}
+		}
+		out, err := json.Marshal(all)
+		if err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE messages SET flagged = ? WHERE id = ?`, string(out), messageID)
+		return err
+	})
 }
 
 func (s *Store) SaveProgress(ctx context.Context, runID, content string) error {

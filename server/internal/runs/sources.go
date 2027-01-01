@@ -26,7 +26,7 @@ const projectRules = "Aşağıdaki numaralı kaynaklar projenin dosyalarındand�
 	"Kaynaktan aldığın bilginin hemen ardına numarasını köşeli ayraçla yaz, örneğin [1]. Kaynaklar soruyla ilgisizse onları anma."
 
 // withSources sohbetin bilgi havuzundan ilgili bölümleri first'ten başlayarak numaralayıp verir. strict, cevabın yalnızca kaynaklara dayanması gerektiğini söyler.
-func (m *Manager) withSources(ctx context.Context, userID, chatID string, path []store.Message, first, budget int) (block string, sources []store.Source, strict bool, err error) {
+func (m *Manager) withSources(ctx context.Context, userID, chatID string, path []store.Message, first, budget int, guard *screen) (block string, sources []store.Source, strict bool, err error) {
 	if m.opts.Search == nil {
 		return "", nil, false, nil
 	}
@@ -46,7 +46,7 @@ func (m *Manager) withSources(ctx context.Context, userID, chatID string, path [
 	budget -= EstimateTokens(rules)
 	var b strings.Builder
 	for _, h := range hits {
-		text := fmt.Sprintf("[%d] %s, %s\n%s\n\n", first+len(sources), h.Name, h.Label, h.Text)
+		text := fmt.Sprintf("[%d] %s, %s\n%s\n\n", first+len(sources), h.Name, h.Label, guard.clean(h.Name, h.Label, h.Text))
 		if budget -= EstimateTokens(text); budget < 0 || len(sources) == maxSources {
 			break
 		}
