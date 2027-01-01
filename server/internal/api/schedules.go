@@ -21,6 +21,16 @@ func (s *server) addSchedule(w http.ResponseWriter, r *http.Request) {
 	respond(w, err, map[string]any{"schedule": x})
 }
 
+func (s *server) editSchedule(w http.ResponseWriter, r *http.Request) {
+	var in store.Schedule
+	if !readJSON(w, r, &in) || !requireModel(w, in.Model) || !s.allowFolder(w, r, in.Folder) {
+		return
+	}
+	in.ID, in.UserID = r.PathValue("id"), userOf(r).ID
+	x, err := s.Schedules.Edit(r.Context(), in)
+	respond(w, err, map[string]any{"schedule": x})
+}
+
 func (s *server) enableSchedule(w http.ResponseWriter, r *http.Request) {
 	var in struct{ Enabled bool }
 	if !readJSON(w, r, &in) {

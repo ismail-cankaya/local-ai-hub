@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, useRef, type FormEvent } from 'react'
 import { api, codeOf, type Job, type JobAction, type Model, type Schedule } from './api'
 import { follow, navigate } from './hooks'
 import { errorText, locale, t, textOr } from './i18n'
@@ -73,6 +73,8 @@ const week = [1, 2, 3, 4, 5, 6, 0] // pazartesiden
 const dayName = (day: number, weekday: 'long' | 'short') => new Date(2024, 0, 7 + day).toLocaleDateString(locale, { weekday })
 const moment = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
 const clock = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`
+/** datetime-local alanının beklediği yerel saat. */
+const localTime = (at: number) => { const d = new Date(at); return new Date(at - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16) }
 
 function whenText(s: Schedule) {
   if (s.kind === 'folder') return t('schedule.onFile', { folder: s.folder ?? '' })
@@ -98,6 +100,9 @@ export function JobsPage({ local, models, model, onModel, version, onStarted }: 
   const [days, setDays] = useState(127)
   const [once, setOnce] = useState('')
   const [folder, setFolder] = useState('')
+  const [editing, setEditing] = useState<{ id: string; model: string } | null>(null)
+  const form = useRef<HTMLFormElement>(null)
+  const used = editing?.model ?? model
   const load = useCallback(() => Promise.all([api.jobs(), api.schedules()]).then(([j, s]) => { setJobs(j); setSchedules(s) }, (e: unknown) => setFailure(codeOf(e))), [])
   useEffect(() => void load(), [load, version])
   const attempt = async (work: () => Promise<unknown>) => {
@@ -107,6 +112,25 @@ export function JobsPage({ local, models, model, onModel, version, onStarted }: 
     } catch (e) {
       setFailure(codeOf(e))
     }
+  }
+  const edit = (s: Schedule) => {
+    setEditing({ id: s.id, model: s.model })
+    setKind('task')
+    setGoal(s.goal)
+    setWhen(s.kind)
+    setLimit({ minutes: s.minutes, calls: s.calls })
+    setAllowWeb(s.allowWeb)
+    if (s.kind === 'weekly') { setTime(clock(s.minute ?? 0)); setDays(s.weekdays ?? 127) }
+    setOnce(s.kind === 'once' && s.nextAt ? localTime(s.nextAt) : '')
+    setFolder(s.folder ?? '')
+    form.current?.querySelector('textarea')?.focus()
+  }
+  const reset = () => {
+    setEditing(null)
+    setGoal('')
+    setWhen('now')
+    setAllowWeb(false)
+    setLimit({ minutes: 30, calls: 30 })
   }
   const start = (e: FormEvent) => {
     e.preventDefault()
@@ -118,20 +142,21 @@ export function JobsPage({ local, models, model, onModel, version, onStarted }: 
         return
       }
       const [hours = 0, mins = 0] = time.split(':').map(Number)
-      await api.addSchedule({
-        kind: when, goal, model, ...limit, allowWeb: allowWeb && when !== 'folder',
+      const schedule = {
+        kind: when, goal, model: used, ...limit, allowWeb: allowWeb && when !== 'folder',
         ...(when === 'weekly' && { minute: hours * 60 + mins, weekdays: days }),
         ...(when === 'once' && { nextAt: new Date(once).getTime() }),
         ...(when === 'folder' && { folder: folder.trim().replace(/^"(.*)"$/, '$1') }),
-      })
-      setGoal('')
+      }
+      await (editing ? api.editSchedule(editing.id, schedule) : api.addSchedule(schedule))
+      reset()
       await load()
     })
   }
   const number = (key: 'minutes' | 'calls', max: number) => (
     <label>{t(`job.${key}`)}<input type="number" min={1} max={max} value={limit[key]} onChange={(e) => setLimit({ ...limit, [key]: e.target.valueAsNumber || 1 })} /></label>
   )
-  const tools = models?.find((m) => m.name === model)?.tools
+  const tools = models?.find((m) => m.name === used)?.tools
   const timed = when === 'now' || (when === 'weekly' ? time && days : when === 'once' ? once : folder.trim())
   return (
     <main className="page">
@@ -139,18 +164,19 @@ export function JobsPage({ local, models, model, onModel, version, onStarted }: 
         <h1>{t('jobs.title')}</h1>
         <p className="lead">{t('jobs.lead')}</p>
         {failure && <p className="warning" role="alert">{errorText(failure)}</p>}
-        <form className="fields" onSubmit={start}>
-          <label>{t('job.kind')}
+        <form className="fields" ref={form} aria-label={editing ? t('schedule.editing') : undefined} onSubmit={start}>
+          {editing && <h2>{t('schedule.editing')}</h2>}
+          {!editing && <label>{t('job.kind')}
             <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
               <option value="task">{t('job.kind.task')}</option>
               <option value="research">{t('job.kind.research')}</option>
             </select>
-          </label>
+          </label>}
           {research && <p className="help">{t('research.help')}</p>}
           <label>{t(research ? 'research.question' : 'job.goal')}<textarea rows={4} maxLength={4000} value={goal} onChange={(e) => setGoal(e.target.value)} /></label>
           {!research && <label>{t('schedule.when')}
             <select value={when} onChange={(e) => setWhen(e.target.value as When)}>
-              {(['now', 'once', 'weekly', 'folder'] as const).filter((w) => local || w !== 'folder').map((w) => <option key={w} value={w}>{t(`schedule.kind.${w}`)}</option>)}
+              {(['now', 'once', 'weekly', 'folder'] as const).filter((w) => (local || w !== 'folder') && !(editing && w === 'now')).map((w) => <option key={w} value={w}>{t(`schedule.kind.${w}`)}</option>)}
             </select>
           </label>}
           {when === 'once' && <label>{t('schedule.at')}<input type="datetime-local" value={once} onChange={(e) => setOnce(e.target.value)} /></label>}
@@ -166,14 +192,17 @@ export function JobsPage({ local, models, model, onModel, version, onStarted }: 
           {when === 'folder' && <label>{t('schedule.folder')}<input value={folder} placeholder={t('knowledge.folderHint')} onChange={(e) => setFolder(e.target.value)} /></label>}
           {when !== 'now' && <p className="help">{t(when === 'folder' ? 'schedule.folderHelp' : 'schedule.help')}</p>}
           <label>{t('composer.model')}
-            <select value={model} onChange={(e) => onModel(e.target.value)}>{models?.map((m) => <option key={m.name}>{m.name}</option>)}</select>
+            <select value={used} onChange={(e) => editing ? setEditing({ ...editing, model: e.target.value }) : onModel(e.target.value)}>
+              {editing && models && !models.some((m) => m.name === used) && <option>{used}</option>}
+              {models?.map((m) => <option key={m.name}>{m.name}</option>)}
+            </select>
           </label>
           {models && !tools && !research && <p className="help">{t('job.noTools')}</p>}
           {number('minutes', 600)}
           {!research && number('calls', 500)}
           {when === 'now' && !research && <label className="check"><input type="checkbox" checked={askPlan} onChange={(e) => setAskPlan(e.target.checked)} />{t('job.askPlan')}</label>}
           {when !== 'folder' && !research && <label className="check"><input type="checkbox" checked={allowWeb} onChange={(e) => setAllowWeb(e.target.checked)} />{t('job.allowWeb')}</label>}
-          <div className="buttons"><button type="submit" className="send" disabled={!goal.trim() || !model || !timed}>{t(research ? 'research.start' : when === 'now' ? 'job.start' : 'schedule.save')}</button></div>
+          <div className="buttons"><button type="submit" className="send" disabled={!goal.trim() || !used || !timed}>{t(editing ? 'form.save' : research ? 'research.start' : when === 'now' ? 'job.start' : 'schedule.save')}</button>{editing && <button type="button" className="quiet" onClick={reset}>{t('models.keep')}</button>}</div>
         </form>
         {schedules.length > 0 && (
           <>
@@ -187,7 +216,8 @@ export function JobsPage({ local, models, model, onModel, version, onStarted }: 
                   <div className="buttons">
                     {(s.enabled || s.kind !== 'once') && <label className="toggle"><input type="checkbox" checked={s.enabled} onChange={(e) => { const on = e.target.checked; void attempt(async () => { await api.enableSchedule(s.id, on); await load() }) }} />{t('schedule.enabled')}</label>}
                     {s.lastChatId && <a href={`/chats/${s.lastChatId}`} onClick={follow}>{t('schedule.last')}</a>}
-                    <button type="button" className="quiet" onClick={() => void attempt(async () => { await api.deleteSchedule(s.id); await load() })}>{t('schedule.delete')}</button>
+                    {(local || s.kind !== 'folder') && <button type="button" className="quiet" onClick={() => edit(s)}>{t('form.edit')}</button>}
+                    <button type="button" className="quiet" onClick={() => void attempt(async () => { await api.deleteSchedule(s.id); if (editing?.id === s.id) reset(); await load() })}>{t('schedule.delete')}</button>
                   </div>
                 </li>
               ))}

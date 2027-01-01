@@ -100,10 +100,14 @@ class Schedule {
       weekdays = j['weekdays'] as int? ?? 0,
       nextAt = j['nextAt'] as int? ?? 0,
       enabled = j['enabled'] as bool,
+      model = j['model'] as String? ?? '',
+      minutes = j['minutes'] as int? ?? 30,
+      calls = j['calls'] as int? ?? 30,
+      allowWeb = j['allowWeb'] as bool? ?? false,
       lastChatId = j['lastChatId'] as String?;
-  final String id, kind, goal, folder, note;
-  final int minute, weekdays, nextAt; // weekdays: bit 0 pazar
-  final bool enabled;
+  final String id, kind, goal, folder, note, model;
+  final int minute, weekdays, nextAt, minutes, calls; // weekdays: bit 0 pazar
+  final bool enabled, allowWeb;
   final String? lastChatId;
 }
 

@@ -792,6 +792,7 @@ export const api = {
   decideJob: (id: string, action: JobAction, steps?: string[]) => request(`/jobs/${id}`, { action, ...(steps && { steps }) }),
   schedules: () => request<{ schedules: Schedule[] }>('/schedules').then((r) => r.schedules),
   addSchedule: (s: NewSchedule) => request('/schedules', s),
+  editSchedule: (id: string, s: NewSchedule) => request(`/schedules/${id}`, s, 'PUT'),
   enableSchedule: (id: string, enabled: boolean) => request(`/schedules/${id}`, { enabled }, 'PATCH'),
   deleteSchedule: (id: string) => request(`/schedules/${id}`, {}, 'DELETE'),
   workspaces: () => request<{ workspaces: Workspace[]; env: WorkspaceEnv }>('/workspaces'),

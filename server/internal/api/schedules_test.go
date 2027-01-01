@@ -14,6 +14,12 @@ func TestScheduleEndpoints(t *testing.T) {
 	if len(list) != 1 || list[0].(map[string]any)["enabled"] != false {
 		t.Fatal(list)
 	}
+	call(t, h, "PUT", path, `{"kind":"weekly","goal":"Haber","model":"m","minute":480,"weekdays":0,"minutes":5,"calls":5}`, 400)
+	edited := call(t, h, "PUT", path, `{"kind":"weekly","goal":"Haber","model":"m","minute":490,"weekdays":1,"minutes":6,"calls":7}`, 200)["schedule"].(map[string]any)
+	if edited["goal"] != "Haber" || edited["enabled"] != false || edited["id"] != x["id"] {
+		t.Fatal(edited)
+	}
 	call(t, h, "DELETE", path, `{}`, 200)
 	call(t, h, "PATCH", path, `{"enabled":true}`, 404)
+	call(t, h, "PUT", path, good, 404)
 }

@@ -43,7 +43,7 @@ Tek Go programı. API'yi ve web arayüzünü sunar, veriyi SQLite'ta tutar.
 - **connections:** MCP sunucularına bağlanır (yerel program ya da HTTPS), araç tanımlarının özetini saklar, onaylı araçları `tools.Box`a katar (ADR-0029).
 - **sandbox:** `run_python` aracı. İşi `/events` ile duyurur, açık bir ekran alıp kapalı çerçevede (`frame.html`) çalıştırır, sonucu geri gönderir (ADR-0030).
 - **jobs:** Arka plan görevleri ve derin araştırma: plan, adımlar, sınırlar, rapor ve kaynak denetimi; açılışta `Resume` sürdürür (ADR-0031).
-- **schedule:** Zamanı ya da dosyası gelen görevi başlatır; kaçanı açılışta bir kez çalıştırır (ADR-0032).
+- **schedule:** Zamanı ya da dosyası gelen görevi başlatır; kaçanı açılışta bir kez çalıştırır (ADR-0032). `Edit` açık/kapalı durumunu ve aynı klasörde bekleyen dosyaları korur.
 - **workspace:** proje klasörünün kopyası, fark, onayla yazma ve kod araçları; `wsl_windows.go` testin çalıştığı kapalı WSL2 ortamı (ADR-0034).
 - **Kişiler (`store/users.go`, `api/users.go`, `api/guard.go`):** roller, günlük sınır, süre, paylaşım. Her uç `api.go` içindeki listede düzeyiyle yazılır; `userOf(r)` isteğin sahibidir (ADR-0035).
 - **Uygulamalara açık API (`apps/`, `store/apps.go`, `api/apps.go`):** `/v1` ve `/mcp`, `guard` içinde cihaz denetiminden önce ayrılır ve yalnızca uygulama anahtarıyla açılır (ADR-0036).

@@ -40,6 +40,7 @@
   "schedule.folder": "Folder to watch",
   "schedule.save": "Schedule the task",
   "schedule.list": "Scheduled tasks",
+  "schedule.editing": "Edit scheduled task",
   "schedule.weekly": "{days} at {time}.",
   "schedule.everyDay": "Every day",
   "schedule.onFile": "When a file arrives in {folder}.",

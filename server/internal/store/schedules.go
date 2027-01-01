@@ -45,6 +45,23 @@ func (s *Store) AddSchedule(ctx context.Context, x Schedule, seen map[string]Ite
 	})
 }
 
+// EditSchedule görevi yeni bilgisiyle yazar. seen nil değilse klasörde görülenler onunla değişir.
+func (s *Store) EditSchedule(ctx context.Context, x Schedule, seen map[string]Item) error {
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		if err := oneRow(tx.ExecContext(ctx, `UPDATE schedules SET kind = ?, goal = ?, model = ?, minute = ?, weekdays = ?, folder = ?, allow_web = ?, limit_minutes = ?, limit_calls = ?, next_at = nullif(?, 0), enabled = ?, note = ''
+			WHERE id = ? AND user_id = ?`, x.Kind, x.Goal, x.Model, x.Minute, x.Weekdays, x.Folder, x.AllowWeb, x.Minutes, x.Calls, x.NextAt, x.Enabled, x.ID, x.UserID)); err != nil {
+			return err
+		}
+		if seen == nil && x.Kind == OnFile {
+			return nil
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM schedule_files WHERE schedule_id = ?`, x.ID); err != nil {
+			return err
+		}
+		return seeFiles(ctx, tx, x.ID, seen)
+	})
+}
+
 func seeFiles(ctx context.Context, tx *sql.Tx, id string, seen map[string]Item) error {
 	for path, f := range seen {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO schedule_files (schedule_id, path, size, modified_at) VALUES (?, ?, ?, ?)

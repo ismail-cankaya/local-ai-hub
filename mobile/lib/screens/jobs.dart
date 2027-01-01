@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,8 +42,8 @@ class _JobsScreenState extends ConsumerState<JobsScreen> {
     if (mounted) await _load();
   }
 
-  Future<void> _form() async {
-    if (await openPage<bool>(context, const JobForm()) ?? false) await _load();
+  Future<void> _form([Schedule? s]) async {
+    if (await openPage<bool>(context, JobForm(schedule: s)) ?? false) await _load();
   }
 
   static String _when(Schedule s) {
@@ -88,6 +89,7 @@ class _JobsScreenState extends ConsumerState<JobsScreen> {
                         label: t('schedule.enabled'),
                         child: Switch(value: s.enabled, onChanged: (on) => unawaited(_change('PATCH', s, {'enabled': on}))),
                       ),
+                    if (s.kind != 'folder') IconButton(tooltip: t('form.edit'), icon: const Icon(Icons.edit_outlined), onPressed: () => unawaited(_form(s))),
                     IconButton(
                       tooltip: t('schedule.delete'),
                       icon: const Icon(Icons.delete_outline),
@@ -119,19 +121,31 @@ class _JobsScreenState extends ConsumerState<JobsScreen> {
   }
 }
 
-/// Görevi hemen başlatır ya da zamanlar. Kurulan görev için true döner.
+/// Görevi hemen başlatır, zamanlar ya da kurulu olanı değiştirir. Kurulan görev için true döner.
 class JobForm extends ConsumerStatefulWidget {
-  const JobForm({super.key});
+  const JobForm({super.key, this.schedule});
+  final Schedule? schedule;
   @override
   ConsumerState<JobForm> createState() => _JobFormState();
 }
 
 class _JobFormState extends ConsumerState<JobForm> {
-  final _goal = TextEditingController(), _time = TextEditingController(text: '08:00');
-  final _minutes = TextEditingController(text: '30'), _calls = TextEditingController(text: '30');
-  bool _research = false, _askPlan = true, _allowWeb = false, _busy = false;
-  String _when = 'now';
-  int _day = 0, _days = 127;
+  late final _old = widget.schedule;
+  late final _at = (_old?.nextAt ?? 0) > 0 ? DateTime.fromMillisecondsSinceEpoch(_old!.nextAt) : null;
+  late final _goal = TextEditingController(text: _old?.goal);
+  late final _time = TextEditingController(text: _old == null || _old.kind == 'once' && _at == null ? '08:00' : clock(_at == null ? _old.minute : _at.hour * 60 + _at.minute));
+  late final _minutes = TextEditingController(text: '${_old?.minutes ?? 30}'), _calls = TextEditingController(text: '${_old?.calls ?? 30}');
+  bool _research = false, _askPlan = true, _busy = false;
+  late bool _allowWeb = _old?.allowWeb ?? false;
+  late String _when = _old?.kind ?? 'now';
+  late String _model = _old?.model ?? ''; // yalnızca düzenlerken
+  late int _days = _old?.kind == 'weekly' ? _old!.weekdays : 127;
+  late int _day = _old?.kind == 'once' && _at != null ? max(0, _daysUntil(_at)) : 0;
+
+  static int _daysUntil(DateTime d) {
+    final now = DateTime.now();
+    return DateTime.utc(d.year, d.month, d.day).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
+  }
 
   @override
   void dispose() {
@@ -158,7 +172,7 @@ class _JobFormState extends ConsumerState<JobForm> {
         return;
       }
       final day = _date(_day);
-      await api.post('/schedules', {
+      await api.call(_old == null ? 'POST' : 'PUT', _old == null ? '/schedules' : '/schedules/${_old.id}', {
         ...common,
         'kind': when,
         if (when == 'weekly') ...{'minute': minute, 'weekdays': _days},
@@ -171,14 +185,14 @@ class _JobFormState extends ConsumerState<JobForm> {
 
   @override
   Widget build(BuildContext context) {
-    final library = ref.watch(libraryProvider), model = ref.read(choicesProvider.notifier).modelFor(library);
+    final library = ref.watch(libraryProvider), model = _old == null ? ref.read(choicesProvider.notifier).modelFor(library) : _model;
     ref.watch(choicesProvider);
     final when = _research ? 'now' : _when, quiet = Theme.of(context).textTheme.bodySmall;
     final ready = _goal.text.trim().isNotEmpty && model.isNotEmpty && (when == 'now' || minuteOf(_time.text) != null && (when != 'weekly' || _days != 0));
     return FormPage(
-      title: t('jobs.new'),
+      title: t(_old == null ? 'jobs.new' : 'schedule.editing'),
       children: [
-        Pick(label: t('job.kind'), value: _research, options: [(t('job.kind.task'), false), (t('job.kind.research'), true)], onChanged: (v) => setState(() => _research = v)),
+        if (_old == null) Pick(label: t('job.kind'), value: _research, options: [(t('job.kind.task'), false), (t('job.kind.research'), true)], onChanged: (v) => setState(() => _research = v)),
         if (_research) Text(t('research.help'), style: quiet),
         TextField(
           controller: _goal,
@@ -194,11 +208,11 @@ class _JobFormState extends ConsumerState<JobForm> {
             label: t('schedule.when'),
             value: _when,
             options: [
-              for (final w in const ['now', 'once', 'weekly']) (t('schedule.kind.$w'), w),
+              for (final w in [if (_old == null) 'now', 'once', 'weekly']) (t('schedule.kind.$w'), w),
             ],
             onChanged: (v) => setState(() => _when = v),
           ),
-        if (when == 'once') Pick(label: t('schedule.day'), value: _day, options: [for (var i = 0; i < 90; i++) (shortDate(_date(i)), i)], onChanged: (v) => setState(() => _day = v)),
+        if (when == 'once') Pick(label: t('schedule.day'), value: _day, options: [for (var i = 0; i <= max(90, _day); i++) (shortDate(_date(i)), i)], onChanged: (v) => setState(() => _day = v)),
         if (when != 'now')
           TextField(
             controller: _time,
@@ -214,7 +228,17 @@ class _JobFormState extends ConsumerState<JobForm> {
             ],
           ),
         if (when != 'now') Text(t('schedule.help'), style: quiet),
-        const ModelPick(),
+        if (_old == null)
+          const ModelPick()
+        else
+          Pick(
+            label: t('composer.model'),
+            value: _model,
+            options: [
+              for (final m in {_old.model, ...library.models}) (m, m),
+            ],
+            onChanged: (v) => setState(() => _model = v),
+          ),
         if (!_research && model.isNotEmpty && !library.toolModels.contains(model)) Text(t('job.noTools'), style: quiet),
         NumberField(label: t('job.minutes'), controller: _minutes),
         if (!_research) NumberField(label: t('job.calls'), controller: _calls),
@@ -224,7 +248,9 @@ class _JobFormState extends ConsumerState<JobForm> {
           onPressed: _busy || !ready ? null : () => unawaited(_save(model)),
           child: Text(
             t(
-              _research
+              _old != null
+                  ? 'form.save'
+                  : _research
                   ? 'research.start'
                   : when == 'now'
                   ? 'job.start'

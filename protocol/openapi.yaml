@@ -431,6 +431,7 @@ paths:
       responses: { "200": { description: "schedule" }, "400": { description: "bad_schedule, bad_job, folder_missing" }, "403": { description: local_only } }
   /schedules/{id}:
     parameters: [{ $ref: '#/components/parameters/Id' }]
+    put: { summary: "Kurulu görevi değiştirir; alanlar POST ile aynı, açık ya da kapalı oluşu korunur", responses: { "200": { description: "schedule" }, "400": { description: "bad_schedule, bad_job, folder_missing" }, "404": { description: Bulunamadı } } }
     patch: { summary: "Açar ya da kapatır: enabled", responses: { "200": { description: "ok: true" } } }
     delete: { summary: Kurulu görevi siler; başlattığı görevler kalır, responses: { "200": { description: "ok: true" } } }
   /workspaces:

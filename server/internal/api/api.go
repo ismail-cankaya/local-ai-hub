@@ -209,6 +209,7 @@ func (s *server) routes() []route {
 		{"POST /api/v1/jobs/{id}", member, s.decideJob},
 		{"GET /api/v1/schedules", member, s.listSchedules},
 		{"POST /api/v1/schedules", member, s.addSchedule},
+		{"PUT /api/v1/schedules/{id}", member, s.editSchedule},
 		{"PATCH /api/v1/schedules/{id}", member, s.enableSchedule},
 		{"DELETE /api/v1/schedules/{id}", member, s.deleteSchedule},
 		{"GET /api/v1/workspaces", local, s.listWorkspaces},
