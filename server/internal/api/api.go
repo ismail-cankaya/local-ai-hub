@@ -218,6 +218,7 @@ func (s *server) routes() []route {
 		{"PATCH /api/v1/workspaces/{id}", local, s.setWorkspaceCommands},
 		{"POST /api/v1/workspaces/{id}/apply", local, s.applyWorkspace},
 		{"POST /api/v1/workspaces/{id}/discard", local, s.discardWorkspace},
+		{"POST /api/v1/workspaces/{id}/refresh", local, s.refreshWorkspace},
 		{"POST /api/v1/workspaces/{id}/setup", local, s.prepareWorkspace},
 		{"POST /api/v1/workspace-env", local, s.installWorkspaceEnv},
 		{"GET /api/v1/tool-calls", member, s.toolCalls},

@@ -49,5 +49,6 @@
 | [0045](0045-exact-figures.md) | Tablodaki hesabı kod yapar |
 | [0046](0046-hidden-instructions.md) | Belgedeki gizli isteği ayırma |
 | [0047](0047-people-from-phone.md) | Kişileri sahibin telefonundan yönetme |
+| [0048](0048-refresh-copy.md) | Kod çalışmasında kopyayı yenileme |
 
 Kullanıcı 2026-12-25'te teknik seçimlerin sorulmadan yapılmasını istedi. 

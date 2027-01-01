@@ -178,6 +178,10 @@ export interface Workspace {
 }
 
 export interface WorkspaceState extends Workspace {
+  /** Asıl klasörde değişmiş, kopyaya alınabilecek dosya sayısı. */
+  behind?: number
+  /** Hem asıl klasörde hem kopyada değişmiş dosyalar. */
+  clashes?: string[]
   changes: Change[]
   setupState: { status: '' | 'running' | 'done' | 'failed'; output?: string }
 }
@@ -801,6 +805,7 @@ export const api = {
   setWorkspaceCommands: (id: string, commands: { setup: string; test: string }) => request(`/workspaces/${id}`, commands, 'PATCH'),
   applyWorkspace: (id: string, files: { path: string; hash: string }[]) => request(`/workspaces/${id}/apply`, { files }),
   discardWorkspace: (id: string, paths: string[]) => request(`/workspaces/${id}/discard`, { paths }),
+  refreshWorkspace: (id: string) => request<{ behind: number; clashes?: string[] }>(`/workspaces/${id}/refresh`, {}),
   prepareWorkspace: (id: string) => request(`/workspaces/${id}/setup`, {}),
   installWorkspaceEnv: (languages: string[]) => request('/workspace-env', { languages }),
   tools: () => request<Tools>('/tools'),
